@@ -1,0 +1,99 @@
+/* Campaign popovers share one illuminated landscape and one reading plane. */
+#modal-content:has(> .journey) {
+  width:min(760px, 96vw);
+  max-height:94vh;
+  padding:7px;
+  overflow-y:auto;
+  background:#0a2228;
+  color:#e3eadf;
+}
+#modal-content:has(> .atlas) {width:min(1090px,96vw)}
+#modal-backdrop.open:has(.journey) ~ #toast-container .toast-pill:not([data-priority="urgent"]) {display:none}
+.journey {position:relative;isolation:isolate;flex-shrink:0;font-size:14px;line-height:1.75}
+.journey header,.journey footer {
+  position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;
+  gap:20px;padding:20px 28px
+}
+.journey header {min-height:140px;overflow:hidden;border-bottom:1px solid #c7b88a66}
+.journey-land {position:absolute;z-index:-3;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 32%;pointer-events:none}
+.journey header:before,.journey.atlas:before {content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,#061923f5,#0619238c 54%,#03151f2e 72%,#03151f6e)}
+.journey header > div {position:relative;text-shadow:0 1px 9px #000}
+.journey header small {color:#dfc389;letter-spacing:.15em;font-size:14px;font-family:var(--font-serif)}
+#modal-content .journey h2 {font-size:clamp(23px,2vw,30px);margin:4px 0;color:#ffebb7;line-height:1.5;font-weight:normal}
+.journey .btn-ghost {background:#071921a6;border-color:#e9d29c66;color:#e9d7af}
+.journey .btn-gold,.journey .btn-jade {min-height:40px;font-size:15px;letter-spacing:.12em;white-space:nowrap;padding-inline:24px}
+.journey footer {border-top:1px solid #d9cfa847;font-size:14px;color:#ace3d6;line-height:1.65}
+.journey p {margin:0;color:#dfebdf}
+.journey b {color:#ebd49e;font-weight:normal}
+.recap-record {color:#c5d8d5;font-size:13px}
+.recap-foe {position:absolute;right:14%;bottom:-16%;height:118%;width:34%;object-fit:contain;z-index:-1;filter:drop-shadow(0 0 10px #0006);opacity:.92;pointer-events:none}
+.recap-mark {transform:rotate(-9deg);border:2px solid #fab48f;outline:1px solid #fddaa6;outline-offset:-6px;background:#963822de;color:#ffe2ad;font:italic 48px/72px Georgia,serif;width:66px;text-align:center;box-shadow:0 4px 22px #2f100d8a}
+.recap-score,.recap-requirements {display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:13px 28px}
+.recap-score {background:linear-gradient(90deg,#33514640,transparent);border-bottom:1px solid #b0c2be25;font-size:14px}
+.recap-score b {font:20px Georgia,serif;letter-spacing:.06em}
+.recap-requirements {color:#98b2b3}
+.recap-requirements span::before {content:"◇";padding-right:.55em}
+.recap-requirements .achieved {color:#e4d099}
+.recap-requirements .achieved::before {content:"◆"}
+.recap p {font:17px/1.85 var(--font-serif);padding:4px 28px 14px}
+#volume-recap-companion-echo {padding:0 28px 20px;color:#b2c5c6}
+#volume-recap-companion-echo strong {color:#ead39c;margin-right:20px;font-weight:normal}
+.ritual {padding-bottom:15px}
+.ritual .trib-prep-grid {gap:18px;align-items:stretch;margin:0 26px 18px}
+.ritual #trib-prep-lifespan-preview {padding:14px 28px}
+.ritual #trib-prep-lifespan-preview strong {color:#ffb586}
+.trial-route {display:grid;grid-template-rows:auto 1fr auto;gap:12px;padding:18px;border-block:1px solid #75cab699;background:linear-gradient(160deg,#2057499e,#071d25)}
+.trial-route img {float:left;width:52px;height:52px;object-fit:contain;margin-right:12px}
+.trial-route small {font-size:13px;color:#afd3cd}
+.trial-route.hazardous {border-color:#df9a718c;background:linear-gradient(160deg,#70393b9e,#251f29)}
+.hazardous small {color:#e2bdb3}
+.ritual h3 {font:normal 20px var(--script);color:#b6f6de;letter-spacing:.15em;margin:0}
+.hazardous h3 {color:#f5cfaf}
+.trial-first {display:flex;align-items:center;gap:24px;margin:0 28px 18px;padding:18px 0;border-block:1px solid #75cab650}
+.trial-first h3 {margin-bottom:5px}
+.ritual :is(#trib-rule-comparison,.trial-aid,#trib-vol5-bridge-note) {color:#c4d1c8;padding:3px 28px;font-size:13px}
+.ritual #trib-vol5-bridge-note {color:#a6e8d6}
+.atlas:before {background:linear-gradient(#061b24bb,#061b2466 20%,#051e24bd 60%,#031722df)!important}
+.atlas header {min-height:94px}
+.atlas header:before {background:linear-gradient(90deg,#06192485,#04152138)}
+.atlas-here {margin-left:auto;display:grid;text-align:right;font-size:13px}
+.atlas-here b {font-size:16px;color:#ffda89}
+.atlas-scroll {overflow-x:auto}
+.atlas .dmap-stage {background:none;border:0;min-width:750px;padding:18px 10px}
+.atlas .dmap-layers-grid {gap:12px;align-items:stretch}
+.atlas .dmap-col {gap:24px;position:relative;justify-content:center;align-items:center;padding-top:36px}
+.atlas .dmap-col-hdr {position:absolute;top:0;color:#d9ded2;font:15px var(--font-serif);text-shadow:0 1px 5px #000;letter-spacing:.2em}
+.atlas .dmap-node-card {
+  color:#e7e3d0;border:0;background:none;display:flex;align-items:center;gap:0;
+  padding:0 4px 5px;box-shadow:none;opacity:1;line-height:1.52;
+  text-shadow:0 1px 4px #020b12,0 1px 10px #020b12;font-size:13px;
+}
+.atlas .dmap-node-card strong {font:normal 18px/1.55 var(--script);letter-spacing:.1em;color:#ffebba}
+.atlas .dmap-node-card small {font-size:12px;color:#cbdbd4}
+.atlas .dmap-node-card.locked {opacity:.79}
+.atlas .dmap-node-card.locked img {filter:grayscale(.6)}
+.atlas .route-token {
+  display:grid;place-items:center;width:70px;height:70px;position:relative;
+  border:1px solid #b3aa7a;border-radius:50%;outline:1px solid #b3aa7a55;outline-offset:4px;
+  margin:5px 0 12px;background:radial-gradient(#2c494e,#07161e 85%);
+  box-shadow:0 0 0 5px #06182082;
+}
+.route-token img {width:57px;height:57px;object-fit:contain;pointer-events:none}
+.route-token i {
+  position:absolute;bottom:-7px;border:1px solid #a78a55;background:#16282a;
+  color:#e6ce97;font:12px/19px var(--font-serif);letter-spacing:.1em;padding:0 10px
+}
+.atlas .current .route-token {outline-color:#92e7cd;box-shadow:0 0 25px #5ce6c88c;border-color:#b0e7d1}
+.atlas .current .route-token i {background:#185051;border-color:#92e7cd;color:#baffec}
+.atlas .selectable .route-token {outline-color:#ffe59c;border-color:#ffdc79;box-shadow:inset 0 0 14px #ffca668c,0 0 26px #ffca6685}
+.atlas .selectable .route-token i {background:#ecce93;color:#2c241d;text-shadow:none;font-weight:700}
+.atlas .selectable:hover,.atlas .selectable:focus-visible {transform:translateY(-3px);filter:brightness(1.2)}
+.atlas .selectable:hover .route-token {box-shadow:0 0 42px #ffc15a}
+.atlas footer {padding-block:15px;background:#031b22b8;color:#d2cfb8}
+@media (max-width:780px){
+ .journey header,.journey footer,.recap-score,.recap-requirements,.recap p,#volume-recap-companion-echo {padding-inline:14px}
+ .atlas header,.atlas footer,.trial-first {flex-wrap:wrap;gap:8px}
+ .atlas-here {order:3;margin:0;text-align:left}
+ .ritual .trib-prep-grid {margin-inline:16px;grid-template-columns:1fr}
+}
+
