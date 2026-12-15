@@ -1,198 +1,348 @@
-  // Local, pigment-based Canvas compositor. All spatial arguments are in arena
-  // coordinates. Brush strips are transported along a parametrised centre line.
-  const pigment=(()=>{
-    const tau=Math.PI*2, {sin,cos,atan2,hypot}=Math;
-    const clamp=x=>Math.min(1,Math.max(0,x)), lift=x=>1-(1-clamp(x))**3;
-    const hue={azure:"#79fff1",iris:"#dcabff",ivory:"#ffdf8d",blood:"#ff8659",ink:"#061827"};
-    const ready=im=>im?.complete&&im.naturalWidth>0;
-    function tint(col){
-      if(hue[col])return col;
-      if(!col||typeof col!=="string")return "azure";
-      if(/ff[1-9a-b]|red|asura|fire/.test(col))return "blood";
-      if(/gold|ff[d-f]|ffe|sun/.test(col))return "ivory";
-      if(/thunder|purple|violet|#[bdce][679ab]../.test(col))return "iris";
+  // Local, painterly guofeng Canvas compositor. All spatial arguments are in arena coordinates.
+  // Composites bespoke painted V5 VFX plates, weapon sprites, and calligraphic silk brushwork.
+  const pigment = (() => {
+    const tau = Math.PI * 2, { sin, cos, atan2, hypot } = Math;
+    const clamp = x => Math.min(1, Math.max(0, x)), lift = x => 1 - (1 - clamp(x)) ** 3;
+    const hue = { azure: "#79fff1", iris: "#dcabff", ivory: "#ffdf8d", blood: "#ff8659", ink: "#061827", cinnabar: "#a4392b" };
+    const ready = im => Boolean(im && im.complete && im.naturalWidth > 0);
+
+    function tint(col) {
+      if (hue[col]) return col;
+      if (!col || typeof col !== "string") return "azure";
+      if (/ff[1-9a-b]|red|asura|fire/.test(col)) return "blood";
+      if (/gold|ff[d-f]|ffe|sun/.test(col)) return "ivory";
+      if (/thunder|purple|violet|#[bdce][679ab]../.test(col)) return "iris";
       return "azure";
     }
-    function place(x,y,a=0,opacity=1) {
-      ctx.save();ctx.translate(x,y);ctx.rotate(a);
-      ctx.globalAlpha*=clamp(opacity);
+
+    function place(x, y, a = 0, opacity = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.globalAlpha *= clamp(opacity);
     }
-    function plate(name,x,y,w,h,a=0,alpha=1,blend="source-over",reverse=false) {
-      const im=IMG_CACHE[name];
-      if(!ready(im)||alpha<=0||!(w>0)||!(h>0))return;
-      place(x,y,a,alpha);
-      if(reverse)ctx.scale(-1,1);
-      ctx.globalCompositeOperation=blend;
-      ctx.drawImage(im,-w/2,-h/2,w,h);
+
+    function plate(name, x, y, w, h, a = 0, alpha = 1, blend = "source-over", reverse = false) {
+      const im = IMG_CACHE[name];
+      if (!ready(im) || alpha <= 0 || !(w > 0) || !(h > 0)) return;
+      place(x, y, a, alpha);
+      if (reverse) ctx.scale(-1, 1);
+      ctx.globalCompositeOperation = blend;
+      ctx.drawImage(im, -w / 2, -h / 2, w, h);
       ctx.restore();
     }
-    function glow(x,y,r,k="azure",a=1,skew=1,rot=0) {
-      plate("bloom_"+tint(k),x,y,2*r,2*r*skew,rot,a,"lighter");
+
+    function glow(x, y, r, k = "azure", a = 1, skew = 1, rot = 0) {
+      plate("bloom_" + tint(k), x, y, 2 * r, 2 * r * skew, rot, a, "lighter");
     }
-    function line(x,y,X,Y,w,k="azure",a=1) {
-      if(!(w>0&&a>0))return;
-      ctx.save();ctx.globalAlpha*=clamp(a);ctx.strokeStyle=hue[k]||k;ctx.lineWidth=w;
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.stroke();ctx.restore();
-    }
-    function silk(x,y,X,Y,thickness,k="azure",a=1,haze=false) {
-      const dist=hypot(X-x,Y-y);
-      if(dist<1||thickness<=0)return;
-      plate("silk_"+k,(x+X)*.5,(y+Y)*.5,dist,thickness,atan2(Y-y,X-x),a,haze?"lighter":"source-over");
-    }
-    function curve(path,start,end,size,k,a=1,n=20,light=false) {
-      const ink=IMG_CACHE["silk_"+k];
-      if(!ready(ink)||!(a>.005&&end-start>.004&&size>0))return;
-      let [x,y]=path(start);
-      const steps=Math.max(6,Math.ceil(n*(end-start)));
-      const stride=ink.naturalWidth/steps,h=ink.naturalHeight;
+
+    function line(x, y, X, Y, w, k = "azure", a = 1) {
+      if (!(w > 0 && a > 0)) return;
       ctx.save();
-      ctx.globalCompositeOperation=light?"lighter":"source-over";
-      ctx.globalAlpha*=clamp(a);
-      for(let i=0;i<steps;i++) {
-        const [u,v]=path(start+(end-start)*(i+1)/steps);
-        const dx=u-x,dy=v-y,d=hypot(dx,dy);
-        if(d>.1) {
-          const ux=dx/d,uy=dy/d;
+      ctx.globalAlpha *= clamp(a);
+      ctx.strokeStyle = hue[k] || k;
+      ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(X, Y); ctx.stroke();
+      ctx.restore();
+    }
+
+    function silk(x, y, X, Y, thickness, k = "azure", a = 1, haze = false) {
+      const dist = hypot(X - x, Y - y);
+      if (dist < 1 || thickness <= 0) return;
+      plate("silk_" + tint(k), (x + X) * .5, (y + Y) * .5, dist, thickness, atan2(Y - y, X - x), a, haze ? "lighter" : "source-over");
+    }
+
+    function curve(path, start, end, size, k, a = 1, n = 20, light = false) {
+      const key = k === "ink" ? "silk_ink" : "silk_" + tint(k);
+      const ink = IMG_CACHE[key];
+      if (!ready(ink) || !(a > .005 && end - start > .004 && size > 0)) return;
+      let [x, y] = path(start);
+      const steps = Math.max(6, Math.ceil(n * (end - start)));
+      const stride = ink.naturalWidth / steps, h = ink.naturalHeight;
+      ctx.save();
+      ctx.globalCompositeOperation = light ? "lighter" : "source-over";
+      ctx.globalAlpha *= clamp(a);
+      for (let i = 0; i < steps; i++) {
+        const [u, v] = path(start + (end - start) * (i + 1) / steps);
+        const dx = u - x, dy = v - y, d = hypot(dx, dy);
+        if (d > .1) {
+          const ux = dx / d, uy = dy / d;
           ctx.save();
-          ctx.transform(ux,uy,-uy,ux,x,y);
-          ctx.drawImage(ink,stride*i,0,stride,h,-.66,-size/2,d+1.32,size);
+          ctx.transform(ux, uy, -uy, ux, x, y);
+          ctx.drawImage(ink, stride * i, 0, stride, h, -.66, -size / 2, d + 1.32, size);
           ctx.restore();
         }
-        x=u;y=v;
+        x = u; y = v;
       }
       ctx.restore();
     }
-    function shard(x,y,a,r,k,opacity=1) {
-      if(!(r>.2))return;
-      place(x,y,a,opacity);ctx.fillStyle=hue[k]||k;
-      ctx.beginPath();ctx.moveTo(-r*.75,0);ctx.lineTo(0,-r*.15);ctx.lineTo(r,0);ctx.lineTo(0,r*.13);ctx.closePath();ctx.fill();
-      ctx.fillStyle="#fffbe2";ctx.beginPath();ctx.moveTo(-r*.72,0);ctx.lineTo(r*.04,-r*.13);ctx.lineTo(r,0);ctx.fill();
+
+    // Tapered calligraphy needle spark (replaces flat diamonds with razor ink-backed flecks)
+    function shard(x, y, a, r, k, opacity = 1) {
+      if (!(r > .2)) return;
+      place(x, y, a, opacity);
+      ctx.fillStyle = "#061827";
+      ctx.beginPath();
+      ctx.moveTo(-r * .82, 0); ctx.lineTo(-r * .05, -r * .19); ctx.lineTo(r * 1.08, 0); ctx.lineTo(-r * .05, r * .17);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = hue[k] || k;
+      ctx.beginPath();
+      ctx.moveTo(-r * .72, 0); ctx.lineTo(0, -r * .13); ctx.lineTo(r, 0); ctx.lineTo(0, r * .11);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#fffbe8";
+      ctx.beginPath();
+      ctx.moveTo(-r * .45, 0); ctx.lineTo(r * .12, -r * .07); ctx.lineTo(r * .95, 0); ctx.lineTo(r * .12, r * .06);
+      ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-    function spray(x,y,t,a,r,n,k) {
-      if(t<0||t>=1)return;
-      for(let i=1;i<=n;i++) {
-        const ang=a+sin(i*5.11)*1.19+(i%5===0?Math.PI:0),rad=r*(.25+.75*((19*i)%29)/29)*lift(t);
-        const px=x+cos(ang)*rad,py=y+sin(ang)*rad*.78+53*t*t;
-        shard(px,py,ang+t*.44,(1-t)*(3+i%7*1.3),i%4?k:"ivory",1-t*t);
+
+    function spray(x, y, t, a, r, n, k) {
+      if (t < 0 || t >= 1) return;
+      for (let i = 1; i <= n; i++) {
+        const ang = a + sin(i * 5.11) * 1.19 + (i % 5 === 0 ? Math.PI : 0);
+        const rad = r * (.24 + .76 * ((19 * i) % 29) / 29) * lift(t);
+        const px = x + cos(ang) * rad, py = y + sin(ang) * rad * .76 + 48 * t * t;
+        shard(px, py, ang + t * .38, (1 - t) * (3.2 + (i % 7) * 1.45), i % 4 ? k : "ivory", (1 - t * t));
       }
     }
-    function sabre(x,y,a,length,k,alpha=1) {
-      if(length<2)return;
-      place(x,y,a,alpha);
-      const w=length*.042;
-      ctx.scale(length/120,length/120);
-      ctx.fillStyle=hue[k];ctx.strokeStyle="#ecffe8";ctx.lineWidth=1;
-      ctx.beginPath();ctx.moveTo(-33,-4);ctx.lineTo(49,-2.8);ctx.lineTo(71,0);ctx.lineTo(49,2.8);ctx.lineTo(-33,4);ctx.closePath();ctx.fill();ctx.stroke();
-      line(-30,0,65,0,1.4,"#fffdf4");line(-57,0,-29,0,5,"#0e2934");
-      line(-57,0,-29,0,2,"ivory");line(-32,-10,-32,10,3,"ivory");shard(-32,0,0,10,"ivory");
+
+    // Bespoke painted xianxia spirit sword (uses vfx_sword_blade_spirit.webp instead of crude polygon!)
+    function sabre(x, y, a, length, k = "azure", alpha = 1) {
+      if (length < 2 || alpha <= 0.01) return;
+      const im = IMG_CACHE.vfx_sword_blade_spirit;
+      if (ready(im)) {
+        const w = length * 1.15;
+        const h = w * (im.naturalHeight / Math.max(1, im.naturalWidth));
+        place(x, y, a, alpha);
+        // Subtle tint halo along blade spine so ivory/blood/iris variants remain distinguishable
+        if (k && k !== "azure") {
+          const glowCol = tint(k);
+          plate("bloom_" + glowCol, w * .12, 0, w * .92, h * 1.3, 0, 0.36, "lighter");
+        }
+        ctx.drawImage(im, -w * .45, -h * .5, w, h);
+        ctx.restore();
+        return;
+      }
+      // Safe fallback
+      place(x, y, a, alpha);
+      ctx.scale(length / 120, length / 120);
+      ctx.fillStyle = hue[k] || hue.azure;
+      ctx.beginPath(); ctx.moveTo(-33, -3.5); ctx.lineTo(49, -2.5); ctx.lineTo(71, 0); ctx.lineTo(49, 2.5); ctx.lineTo(-33, 3.5); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-    function glyph(x,y,c,size,k,alpha=1) {
-      place(x,y,0,alpha);
-      ctx.font="bold "+Math.round(size)+"px KaiTi, STKaiti, serif";
-      ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.strokeStyle="#071323ab";ctx.lineWidth=3;ctx.strokeText(c,0,0);
-      ctx.fillStyle=hue[k]||k;ctx.fillText(c,0,0);ctx.restore();
+
+    // Bespoke painted dragon-spine spear sprite
+    function spearSprite(x, y, a, length, k = "ivory", alpha = 1) {
+      if (length < 4 || alpha <= 0.01) return;
+      const im = IMG_CACHE.vfx_spear_blade_spirit;
+      if (ready(im)) {
+        const w = length * 1.2;
+        const h = w * (im.naturalHeight / Math.max(1, im.naturalWidth));
+        place(x, y, a, alpha);
+        plate("bloom_" + tint(k), w * .28, 0, w * .52, h * 1.1, 0, 0.32, "lighter");
+        ctx.drawImage(im, -w * .52, -h * .5, w, h);
+        ctx.restore();
+        return;
+      }
+      sabre(x, y, a, length, k, alpha);
     }
-    function seal(x,y,r,angle,k,opacity,squash=.56) {
-      place(x,y,0,opacity);ctx.scale(1,squash);
-      plate("gilt_astrolabe",0,0,r*2,r*2,angle,.85,"lighter");
-      glow(0,0,r*.85,k,.66);
+
+    // Bespoke painted spinning chakram wheel sprite
+    function chakramSprite(x, y, a, radius, k = "iris", alpha = 1, squash = 1) {
+      if (radius < 4 || alpha <= 0.01) return;
+      const im = IMG_CACHE.vfx_chakram_wheel_spirit;
+      if (ready(im)) {
+        place(x, y, 0, alpha);
+        if (squash !== 1) ctx.scale(1, squash);
+        ctx.rotate(a);
+        const sz = radius * 2.08;
+        ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+        return;
+      }
+      seal(x, y, radius, a, k, alpha, squash);
+    }
+
+    function glyph(x, y, c, size, k, alpha = 1) {
+      place(x, y, 0, alpha);
+      ctx.font = "bold " + Math.round(size) + "px KaiTi, STKaiti, serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.strokeStyle = "#071323d0"; ctx.lineWidth = 3.6; ctx.strokeText(c, 0, 0);
+      ctx.fillStyle = hue[k] || k; ctx.fillText(c, 0, 0);
       ctx.restore();
     }
-    function bird(s,still,low) {
-      const v=clamp((s.age-.19)/.49),f=clamp(s.age/.16)*clamp((1.12-s.age)/.37);
-      if(f<=0)return;
-      const t=still?.45:v,b=s.angle,h=Math.sin(v*Math.PI),side=cos(b)<0?-1:1;
-      const x=s.x+cos(b)*s.distance*t,y=s.y+sin(b)*s.distance*t;
-      if(!still){
-        for(let j=-2;j<=2;j++){
-          if(low&&Math.abs(j)===1)continue;
-          const ribbon=u=>{
-            const d=s.distance*u, l=j*(12+26*sin(u*Math.PI))+sin(10*u+j)*18;
-            return [s.x+cos(b)*d-sin(b)*l,s.y+sin(b)*d+cos(b)*l-23-41*sin(u*Math.PI)];
-          };
-          curve(ribbon,clamp(t-.78),t,j===0?99:41,j%2?"ivory":"azure",f*(j===0?.9:.74),18,true);
-        }
-      }
-      const belly=y-44-h*44;
-      glow(x,belly,175,"azure",.58*f);
-      if(!low&&!still){
-        for(let n=0;n<16;n++){
-          const k=n%2===0?1:-1,d=(18+n*10)*(1.18-v*.33);
-          const xx=x-cos(b)*d*.41-sin(b)*d*k,yy=belly-sin(b)*d*.56+cos(b)*d*k*.64;
-          shard(xx,yy,b-k*.32,16+7*sin(n),n%3?"azure":"ivory",f*.9);
-        }
-      }
-      plate("spirit_crane",x,belly,264+112*h,167+73*h,still?0:sin(2*b)*.22-.12*side,f,"screen",side<0);
-      if(!still) {
-        const q=clamp((s.age-.4)/.49);
-        if(q>0){
-          const fx=s.x+cos(b)*s.distance*q,fy=s.y+sin(b)*s.distance*q;
-          for(const sign of [-1,1])silk(fx-cos(b)*78+sin(b)*s.r*sign,fy-sin(b)*78-cos(b)*s.r*sign,fx,fy,45,"ivory",f,true);
-        }
-      }
+
+    // Thematic painted ground formation seal (distinct sprites for lotus, dharma, bagua, carp, meteor!)
+    function seal(x, y, r, angle, k, opacity, squash = .56, tex = "vfx_relic_dharma_wheel") {
+      place(x, y, 0, opacity);
+      ctx.scale(1, squash);
+      const name = ready(IMG_CACHE[tex]) ? tex : "gilt_astrolabe";
+      plate(name, 0, 0, r * 2.06, r * 2.06, angle, .90, "source-over");
+      plate(name, 0, 0, r * 2.02, r * 2.02, angle, .32, "lighter");
+      glow(0, 0, r * .72, k, .38);
+      ctx.restore();
     }
-    function fish(s,still,low) {
-      const x=s.tx,y=s.ty, t=still?.69:s.age,r=s.r;
-      const fade=clamp(t/.17)*clamp((s.duration-t)/.41);
-      const phase=clamp(t/1.17);
-      const arc=(u,side)=>{
-        const a=side+u*7.6,dist=(1-u**3)*r;
-        return [x+cos(a)*dist,y+sin(a)*dist*.65-43*sin(u*Math.PI)];
-      };
-      seal(x,y+12,r*.91,t*.84,"blood",.47*fade);
-      for(let i=0;i<2;i++){
-        const a=i*Math.PI;const p=arc(phase,a);
-        if(!still){
-          curve(u=>arc(u,a),Math.max(0,phase-.43),phase,113,i?"ivory":"blood",fade*.9,44);
-          if(!low)curve(u=>arc(u,a),Math.max(0,phase-.62),phase,52,"ivory",fade*.75,50,true);
-        }
-        const next=arc(phase+.001,a);
-        const ang=atan2(next[1]-p[1],next[0]-p[0]);
-        glow(p[0],p[1],88,"blood",fade*.68);
-        plate("spirit_carp",p[0],p[1],160,105,ang,fade*clamp((1.2-t)*5),"screen");
+
+    // 青鸾引风: crisp anticipation -> front wing sweep -> 0.21s-delayed rear golden wing -> live return
+    // In reduced motion (`still`), follows REAL simulation progress (never freezes at 0.45!)
+    function bird(s, still, low) {
+      const age = s.age;
+      const v = clamp((age - .19) / .49);
+      const f = clamp(age / .15) * clamp((1.12 - age) / .30);
+      if (f <= 0) return;
+      const b = s.angle, ux = cos(b), uy = sin(b), side = ux < 0 ? -1 : 1;
+
+      // 0 - 0.19s: Anticipation jade-ink unfurl at cast origin (zero impact sparks)
+      if (age < .22) {
+        const p0 = clamp(age / .19);
+        const r0 = 74 * (1 - p0 * 0.42);
+        plate("vfx_ink_dragon_slash", s.x, s.y - 12, r0 * 2.2, r0 * 1.25, b, 0.55 * (1 - p0 * 0.3), "source-over");
+        plate("spirit_crane", s.x + ux * 18 * p0, s.y - 34, 150 + 85 * p0, 96 + 52 * p0, 0, 0.82 * p0, "screen", side < 0);
+        return;
       }
-      if(t>=1.17){
-        const q=(t-1.17)/.48;
-        glow(x,y,223*lift(q*4),"ivory",fade);
-        for(let j=0;j<10;j++){
-          const a=tau*j/10;
-          silk(x,y,x+cos(a)*r*lift(q*2),y+sin(a)*r*.7*lift(q*2)-56*sin(q*Math.PI),40,"blood",fade,true);
+
+      const x = s.x + ux * s.distance * v;
+      const y = s.y + uy * s.distance * v;
+      const arcLift = still ? 26 : (38 + Math.sin(v * Math.PI) * 34);
+      const belly = y - arcLift;
+
+      // Painted crane wind-blade gale sweeping at the real leading edge
+      const gustAlpha = f * clamp(1.3 - v * 0.55);
+      plate("vfx_crane_wing_gust", x - ux * 58, belly + 6, 300, 178, b, gustAlpha * 0.94, "source-over", false);
+      if (!low && !still) {
+        plate("vfx_crane_wing_gust", x - ux * 42, belly + 4, 270, 152, b, gustAlpha * 0.42, "lighter", false);
+        // Trailing jade & ivory feathers (restrained count, zero clutter)
+        for (let n = 0; n < 7; n++) {
+          const sign = n % 2 === 0 ? 1 : -1;
+          const lag = 28 + n * 24;
+          const fx = x - ux * lag - uy * sign * (22 + n * 7);
+          const fy = belly - uy * lag * .58 + ux * sign * (16 + n * 5);
+          shard(fx, fy, b + sign * 0.18, 12 + (n % 3) * 3, n % 3 ? "azure" : "ivory", f * 0.72 * (1 - n / 9));
         }
-        const p=arena.player;
-        const u=lift(q*1.5);
-        curve(f=>[x+(p.x-x)*f,y+(p.y-y)*f-89*sin(f*Math.PI)],clamp(u-.53),u,33,"ivory",fade,24,true);
       }
-    }
-    function companion(still,low,danger) {
-      const s=rainSpirits.current;
-      if(!s)return;
-      ctx.save();
-      ctx.globalAlpha*=danger?.56:.96;
-      if(s.k==="crane")bird(s,still,low);
-      else fish(s,still,low);
-      const q=s.reply;
-      if(q && q.t<.65){
-        const v=still?.58:clamp(q.t/.44),a=clamp((.65-q.t)*5);
-        const x=q.x+v*(q.tx-q.x),y=q.y+v*(q.ty-q.y)-41;
-        const koi=s.k==="carp";
-        const path=u=>[q.x+u*(q.tx-q.x),q.y+u*(q.ty-q.y)-41-68*sin(Math.PI*u)];
-        curve(path,Math.max(0,v-.63),v,73,koi?"blood":"ivory",.94*a,18,true);
-        if(koi){
-          const p=arena.player;
-          for(const side of [0,Math.PI]){
-            const angle=side+v*4.35;
-            curve(u=>[p.x+72*cos(angle+u*2.59),p.y-39+84*sin(angle+u*2.59)],0,1,38,"ivory",a,20,true);
-            plate("spirit_carp",p.x+72*cos(angle),p.y-39+77*sin(angle),107,72,angle+1.5,a,"screen");
+
+      // Heroic crane plate anchored to live sweep progress
+      plate("spirit_crane", x, belly, 248 + (still ? 0 : 76 * Math.sin(v * Math.PI)), 156 + (still ? 0 : 48 * Math.sin(v * Math.PI)),
+        still ? 0 : sin(2 * b) * .16 - .08 * side, f * 0.96, "screen", side < 0);
+
+      // 0.40 - 0.89s: Distinct 0.21s-delayed rear golden wing echo
+      const q = clamp((age - .40) / .49);
+      if (q > 0 && age < .94) {
+        const qFade = clamp(q * 6) * clamp((.94 - age) * 4.5);
+        const rx = s.x + ux * s.distance * q;
+        const ry = s.y + uy * s.distance * q;
+        plate("vfx_slash_heavy", rx - ux * 36, ry - 18, 250, 148, b, qFade * 0.82, "source-over", false);
+        if (!still) {
+          for (const sgn of [-1, 1]) {
+            silk(rx - ux * 68 + uy * s.r * .78 * sgn, ry - uy * 68 - ux * s.r * .78 * sgn, rx, ry - 12, 26, "ivory", qFade * 0.75, true);
           }
-        }else{
-          plate("spirit_crane",x,y-68*sin(Math.PI*v),205,136,0,a,"screen",q.tx<q.x);
-          if(v===1&&!still)spray(x,y,clamp((q.t-.44)/.21),-1.57,77,10,"ivory");
+        }
+      }
+    }
+
+    // 赤鲤回潮: water splash -> painted swirling koi pool + 4 inward pull rings -> final tide + true heal stream
+    // In reduced motion (`still`), follows REAL `s.age` (never freezes at 0.69!)
+    function fish(s, still, low) {
+      const x = s.tx, y = s.ty, t = s.age, r = s.r;
+      const fade = clamp(t / .16) * clamp((s.duration - t) / .38);
+      if (fade <= 0) return;
+      const phase = clamp(t / 1.17);
+
+      // Painted swirling carp water-vortex pool (0.71 aspect matches real hitbox!)
+      seal(x, y + 6, r * (0.94 + 0.06 * lift(t * 4)), still ? 0 : t * 0.62, "blood", 0.78 * fade, 0.71, "vfx_carp_ripple");
+
+      // 4 distinct inward pull ripple pulses synchronized with exact simulation ticks
+      if (s.pulseTimes && s.pulseTimes.length) {
+        for (const pt of s.pulseTimes) {
+          const dtP = t - pt;
+          if (dtP < 0 || dtP > 0.34) continue;
+          const u = dtP / 0.34;
+          const pr = r * (1.02 - u * 0.64);
+          ctx.save();
+          ctx.translate(x, y + 6);
+          ctx.scale(1, 0.71);
+          ctx.beginPath(); ctx.arc(0, 0, Math.max(8, pr), 0, tau);
+          ctx.strokeStyle = "#79fff1";
+          ctx.globalAlpha = (1 - u) * 0.78 * fade;
+          ctx.lineWidth = 2.6 * (1 - u * 0.5);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Twin luminous koi circling inside the pool
+      if (t < 1.24) {
+        const koiAlpha = fade * clamp((1.24 - t) * 4.5);
+        for (let i = 0; i < 2; i++) {
+          const side = i * Math.PI;
+          const a = side + (still ? phase * 2.2 : phase * 6.8);
+          const dist = r * (0.86 - 0.52 * phase ** 2);
+          const px = x + cos(a) * dist;
+          const py = y + sin(a) * dist * 0.66 - (still ? 16 : 26 * sin(phase * Math.PI));
+          const aNext = a + 0.14;
+          const nx = x + cos(aNext) * dist, ny = y + sin(aNext) * dist * 0.66;
+          const ang = atan2(ny - py, nx - px);
+          plate("spirit_carp", px, py, 148, 96, ang, koiAlpha * 0.94, "screen");
+        }
+      }
+
+      // 1.17s Final Tide outward wave burst + heal stream ONLY if real HP was healed!
+      if (t >= 1.17) {
+        const q = clamp((t - 1.17) / .48);
+        const burstR = r * (0.45 + 0.78 * lift(q * 2.2));
+        seal(x, y + 6, burstR, q * 0.45, "ivory", (1 - q) * 0.85, 0.71, "vfx_sky_meteor_plunge");
+        if (s.finalHealed && arena.player) {
+          const p = arena.player;
+          const u = lift(q * 1.45);
+          const path = f => [x + (p.x - x) * f, y + (p.y - y) * f - (still ? 28 : 76 * sin(f * Math.PI))];
+          curve(path, clamp(u - .48), u, 30, "azure", (1 - q * 0.85), low ? 10 : 20, true);
+          const tip = path(u);
+          glow(tip[0], tip[1], 44, "azure", (1 - q) * 0.85);
+        }
+      }
+    }
+
+    function companion(still, low, dangerWeight = 0) {
+      const s = rainSpirits.current;
+      if (!s) return;
+      const dw = typeof dangerWeight === "number" ? dangerWeight : (dangerWeight ? 1 : 0);
+      ctx.save();
+      // Smooth overlap attenuation (down to ~44% during imminent boss telegraphs, recovering over 120ms)
+      ctx.globalAlpha *= (0.96 - dw * 0.52);
+      if (s.k === "crane") bird(s, still, low);
+      else fish(s, still, low);
+
+      const q = s.reply;
+      if (q && q.t < .65) {
+        const v = clamp(q.t / .44);
+        const a = clamp((.65 - q.t) * 4.5);
+        const koi = s.k === "carp";
+        if (koi) {
+          // 锦鳞护身: translucent jade-gold koi shield wrapping player while pool stays on floor
+          const p = arena.player;
+          seal(p.x, p.y - 22, 62 + 12 * lift(v * 2), still ? 0 : v * 1.4, "ivory", a * 0.82, 0.92, "vfx_switch_yin_yang");
+          for (const side of [0, Math.PI]) {
+            const angle = side + (still ? 0 : v * 4.2);
+            plate("spirit_carp", p.x + 58 * cos(angle), p.y - 34 + 44 * sin(angle), 94, 62, angle + 1.5, a * 0.92, "screen");
+          }
+        } else {
+          // 回风: sleek narrower reverse-facing crane silhouette along locked return vector
+          const dx = q.tx - q.x, dy = q.ty - q.y;
+          const retAng = atan2(dy, dx);
+          const x = q.x + v * dx, y = q.y + v * dy - (still ? 22 : 34 + 46 * sin(Math.PI * v));
+          plate("vfx_crane_wing_gust", x - cos(retAng) * 32, y + 6, 215, 114, retAng, a * 0.9, "source-over", false);
+          plate("spirit_crane", x, y, 186, 122, 0, a * 0.95, "screen", dx < 0);
+          if (v >= 0.96 && !still) {
+            plate("vfx_blade_clash_sparks", q.tx, q.ty - 24, 130, 130, 0, clamp((.65 - q.t) * 4.5), "lighter");
+          }
         }
       }
       ctx.restore();
     }
-    return {tau,sin,cos,atan2,hypot,clamp,lift,hue,tint,place,plate,glow,line,silk,curve,shard,sabre,spray,glyph,seal,companion};
+
+    return {
+      tau, sin, cos, atan2, hypot, clamp, lift, hue, tint,
+      place, plate, glow, line, silk, curve, shard, sabre, spearSprite, chakramSprite,
+      spray, glyph, seal, companion
+    };
   })();

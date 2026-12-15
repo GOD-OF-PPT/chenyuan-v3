@@ -278,8 +278,8 @@
       "key": "weapon_arsenal_trio",
       "file": "src/assets/actors/weapon_arsenal_trio.webp",
       "mime": "image/webp",
-      "bytes": 38242,
-      "sha256": "83ea168e81cd14f760063a17446ffcb9c10b34d4cbbe883d6fdf8b8d3b2d1a6a"
+      "bytes": 16548,
+      "sha256": "098f3cbc2edefb6638abd2cbfe052d4ce679eb39a31bd040a118eb250b0ef408"
     },
     {
       "key": "anvil_tiangong_forge",
@@ -355,8 +355,8 @@
       "key": "blink_sword",
       "file": "src/assets/interface/blink_sword.webp",
       "mime": "image/webp",
-      "bytes": 16156,
-      "sha256": "33e2df4938b2d8000edd1d119cb2d5b8d1beaa015ee1e461ae941861d15d51dc"
+      "bytes": 15642,
+      "sha256": "cb704e8094ccdd3cb966f6db2da3dfe534d9514d0619d06cea24cc7dbca871e7"
     },
     {
       "key": "bloom_azure",
@@ -439,8 +439,8 @@
       "key": "gilt_astrolabe",
       "file": "src/assets/interface/gilt_astrolabe.webp",
       "mime": "image/webp",
-      "bytes": 424008,
-      "sha256": "6cad6a0e2e8d8f5fd823cab670a4d23ca05d1ce65a1f5a4c97d3351605ae7e30"
+      "bytes": 174932,
+      "sha256": "ae48b16f4426bf90672012b307a059b6dfe606c27ac084becd3d690e3abe2a20"
     },
     {
       "key": "heaven_gate",
@@ -453,29 +453,36 @@
       "key": "icon_blade",
       "file": "src/assets/interface/icon_blade.webp",
       "mime": "image/webp",
-      "bytes": 21620,
-      "sha256": "b86c95e8be33c8ff40f27ab1ffb9ecf02f445513e6ab1fa3afa69cafb288ec5e"
+      "bytes": 13268,
+      "sha256": "1a3f8d62d12ead3159ed02c8468419e8fd936e601e37e07a38a9117a4255fde2"
+    },
+    {
+      "key": "icon_dash",
+      "file": "src/assets/interface/icon_dash.webp",
+      "mime": "image/webp",
+      "bytes": 10714,
+      "sha256": "2502933a6efab89dabeac00251ca9305a02b59790724365e7ce976079f956463"
     },
     {
       "key": "icon_heart",
       "file": "src/assets/interface/icon_heart.webp",
       "mime": "image/webp",
-      "bytes": 11392,
-      "sha256": "3a8b592c43907c0a78ffebbefad8f242a11d9c1ec8fceb6b36809cd2dc50e3f6"
+      "bytes": 10100,
+      "sha256": "8f57e3f2496570f693265eb148cf056c400c2d013541741ba840cf1b46488618"
     },
     {
       "key": "icon_scroll",
       "file": "src/assets/interface/icon_scroll.webp",
       "mime": "image/webp",
-      "bytes": 13530,
-      "sha256": "4f7cc55e35733a78e06a30464886803c14012ba1da8c4dcd917aa554b2981db3"
+      "bytes": 11934,
+      "sha256": "88ae476b0deb6ccf35964b87a0ca65a055ed62528831a6b55f6eec644a9cb656"
     },
     {
       "key": "icon_seal",
       "file": "src/assets/interface/icon_seal.webp",
       "mime": "image/webp",
-      "bytes": 18852,
-      "sha256": "710e318a2e546df909614efcbbc7166e9bad2cdb57e7c866310799b46038e5a5"
+      "bytes": 18146,
+      "sha256": "ce3211093cbe684837d667573d67d5de5d64e876ad4dc097e456e033cdd49792"
     },
     {
       "key": "item_ascension_seal",
@@ -712,29 +719,29 @@
       "key": "relic_cloud_mirror",
       "file": "src/assets/interface/relic_cloud_mirror.webp",
       "mime": "image/webp",
-      "bytes": 40920,
-      "sha256": "e3dbbf3ee1ee66d6f57254550ca875507bcc6acc1b3b673fa4e17b8015990db1"
+      "bytes": 18794,
+      "sha256": "20b50df0659f2f80ae0dcb94ba5f66dde3bc3e923681455e9061a040f95c4cd7"
     },
     {
       "key": "relic_frost_sword",
       "file": "src/assets/interface/relic_frost_sword.webp",
       "mime": "image/webp",
-      "bytes": 31710,
-      "sha256": "23a0a4c90e39e3797f11d1110a16db1219ef0a86696a09fea680ce20424cf217"
+      "bytes": 14646,
+      "sha256": "f19842e65a113ec93f6370a27af4c3563c1cf23b9cb63132367e0c439661b079"
     },
     {
       "key": "relic_jade_seal",
       "file": "src/assets/interface/relic_jade_seal.webp",
       "mime": "image/webp",
-      "bytes": 16094,
-      "sha256": "94e35d14eb45eb781671d3875b6b3a0a5cf0a8e8c544b49d415090dd46e503c5"
+      "bytes": 20256,
+      "sha256": "9ffc235034983cc54c401ccaaeae6f9d8fa44d9b531871d90b2e1a6a2e32e37f"
     },
     {
       "key": "relic_soul_lamp",
       "file": "src/assets/interface/relic_soul_lamp.webp",
       "mime": "image/webp",
-      "bytes": 8134,
-      "sha256": "9bd783759e9422749be56a772bfa4558060b48a4848f47e3995adaa8a15cb6f2"
+      "bytes": 15050,
+      "sha256": "72a3a0db216dafd927a5415c8083a7aab85ad59deb087b8a4ab9d8edce7d5891"
     },
     {
       "key": "scene_opening",
@@ -817,36 +824,36 @@
       "key": "spirit_seal_emblem",
       "file": "src/assets/interface/spirit_seal_emblem.webp",
       "mime": "image/webp",
-      "bytes": 118024,
-      "sha256": "e76f8304ea92e19f365d4c803cabee65d46ceadadcae6a12bddf51e80505764a"
+      "bytes": 157850,
+      "sha256": "4900aa63facc5c44bfa7527271492ddee63f160f5a894ce5be8578d571681ea9"
     },
     {
       "key": "splash_ink",
       "file": "src/assets/interface/splash_ink.webp",
       "mime": "image/webp",
-      "bytes": 90456,
-      "sha256": "d8173c1a8de5d0f0da2d0d4bc9d7f9e5e26aa0827ba8d97006243baeebd7885c"
+      "bytes": 85772,
+      "sha256": "37925d90f429ad15e985ca5969fc6b51c511e39a64e8d885fd08d7bbc7c9c286"
     },
     {
       "key": "stance_dragons",
       "file": "src/assets/interface/stance_dragons.webp",
       "mime": "image/webp",
-      "bytes": 13012,
-      "sha256": "cfcddad561b4b215a91e0aea59ebd2764b0a332e6ee8139c9c44a9329232e197"
+      "bytes": 13536,
+      "sha256": "7434124e79263cce901b0bc1c5ae435d090e5c823c00a5618e292061d25618bf"
     },
     {
       "key": "stance_orbit",
       "file": "src/assets/interface/stance_orbit.webp",
       "mime": "image/webp",
-      "bytes": 17220,
-      "sha256": "c87ec52ba25952f4e61536a8de727783e86efa76047f9ecae0bb15ec37034be5"
+      "bytes": 15292,
+      "sha256": "580dd7e6a4825731f7bb96f2e85c01b147fab19e395a2b66e75a2274f2963409"
     },
     {
       "key": "stance_summit",
       "file": "src/assets/interface/stance_summit.webp",
       "mime": "image/webp",
-      "bytes": 10946,
-      "sha256": "34eff3bc4cb4750e8c04ed38f6581dd811936360e0411b97946a1b603dfebb0d"
+      "bytes": 18444,
+      "sha256": "c08d893a0c39c42db6ffcc2154c701ec3997941fc198628f0157a92962abd703"
     },
     {
       "key": "still_home",
@@ -887,50 +894,106 @@
       "key": "vfx_blade_clash_sparks",
       "file": "src/assets/interface/vfx_blade_clash_sparks.webp",
       "mime": "image/webp",
-      "bytes": 95566,
-      "sha256": "cf8b4b18e7167473d7709d5dd979d0861c689b5f1b99e5ad6fe38d99e1dcbef3"
+      "bytes": 64830,
+      "sha256": "825ec0c034154da85fb9c88b336556f443738a6a053827eee2202769b6c25380"
+    },
+    {
+      "key": "vfx_carp_ripple",
+      "file": "src/assets/interface/vfx_carp_ripple.webp",
+      "mime": "image/webp",
+      "bytes": 121172,
+      "sha256": "266ceeb2c18db7c73429c3f987c9f6920ff05e09418402d95322e4853cb17112"
     },
     {
       "key": "vfx_celestial_time_dial",
       "file": "src/assets/interface/vfx_celestial_time_dial.webp",
       "mime": "image/webp",
-      "bytes": 115510,
-      "sha256": "b60419db1c9058205c8820beb0fff77e2d276c300ed374650fca77588fc93d52"
+      "bytes": 157850,
+      "sha256": "4900aa63facc5c44bfa7527271492ddee63f160f5a894ce5be8578d571681ea9"
+    },
+    {
+      "key": "vfx_chakram_wheel_spirit",
+      "file": "src/assets/interface/vfx_chakram_wheel_spirit.webp",
+      "mime": "image/webp",
+      "bytes": 56246,
+      "sha256": "df43067db1d20eb509563f00495351e050b7ddc8426044f4ab49f5208a02e7f2"
+    },
+    {
+      "key": "vfx_crane_wing_gust",
+      "file": "src/assets/interface/vfx_crane_wing_gust.webp",
+      "mime": "image/webp",
+      "bytes": 54302,
+      "sha256": "97dba47d61d79912567fe40aa292239d714515aa73127b03b9fc54c8fea049b0"
     },
     {
       "key": "vfx_ink_dragon_slash",
       "file": "src/assets/interface/vfx_ink_dragon_slash.webp",
       "mime": "image/webp",
-      "bytes": 63496,
-      "sha256": "9ad216b4135d9ac48f47c80700dd496109ca72217ee50c4cff9e86892ee53fbd"
+      "bytes": 123160,
+      "sha256": "dddbeb87ddc7b8892fcc4ee352342122f18d015ebd43d52244afec918843cddd"
     },
     {
       "key": "vfx_qimen_bagua_dial",
       "file": "src/assets/interface/vfx_qimen_bagua_dial.webp",
       "mime": "image/webp",
-      "bytes": 119174,
-      "sha256": "1265925941a9298774ad5c63df705243fcb2d46f6ff09ed65700fe0235647aed"
+      "bytes": 173414,
+      "sha256": "89402721689f000be80ec7aa598fd029bc79fae1130e84fc901eb28587d719fa"
     },
     {
       "key": "vfx_relic_dharma_wheel",
       "file": "src/assets/interface/vfx_relic_dharma_wheel.webp",
       "mime": "image/webp",
-      "bytes": 123386,
-      "sha256": "0cb463920f5b666ad70425ccb713c1743231dbf4876eda5edd0723f78e5f1f11"
+      "bytes": 174932,
+      "sha256": "ae48b16f4426bf90672012b307a059b6dfe606c27ac084becd3d690e3abe2a20"
     },
     {
       "key": "vfx_sky_meteor_plunge",
       "file": "src/assets/interface/vfx_sky_meteor_plunge.webp",
       "mime": "image/webp",
-      "bytes": 86704,
-      "sha256": "0edeca9d6e2d8e2a6b60db431d291334d131814a1222cee84df61b823320619a"
+      "bytes": 138514,
+      "sha256": "71e320ef64fe9953787f04d67a4505707d84f171756deae0e6be9ab9a169cd12"
+    },
+    {
+      "key": "vfx_slash_crescent",
+      "file": "src/assets/interface/vfx_slash_crescent.webp",
+      "mime": "image/webp",
+      "bytes": 44188,
+      "sha256": "e7ec0313e7e0efb44a9747ab70787e095fd9f8dc8f649c7643a5f9fd2e219c18"
+    },
+    {
+      "key": "vfx_slash_heavy",
+      "file": "src/assets/interface/vfx_slash_heavy.webp",
+      "mime": "image/webp",
+      "bytes": 69240,
+      "sha256": "a62e9b8ebda440568bd56faaf4fe0ec7e3b7cc03ca077f03bf320e1f3f287798"
+    },
+    {
+      "key": "vfx_spear_blade_spirit",
+      "file": "src/assets/interface/vfx_spear_blade_spirit.webp",
+      "mime": "image/webp",
+      "bytes": 33594,
+      "sha256": "41e573d07ff22eeda117848f0996025b06984bd15d34096419936b0a30a8d6b5"
     },
     {
       "key": "vfx_switch_yin_yang",
       "file": "src/assets/interface/vfx_switch_yin_yang.webp",
       "mime": "image/webp",
-      "bytes": 97918,
-      "sha256": "393331562afd3b1428c602de23e80c8ce68a88f8dcd999b7891df654d7bce449"
+      "bytes": 62906,
+      "sha256": "844943bb7bdce90f4312cb035ae5db85f8477f5df6c33af9ced9cefc494237db"
+    },
+    {
+      "key": "vfx_sword_blade_spirit",
+      "file": "src/assets/interface/vfx_sword_blade_spirit.webp",
+      "mime": "image/webp",
+      "bytes": 20100,
+      "sha256": "636b696a75e98fc3dba469bfc9af14c168054edbb5920796fe55234ccc8cd89e"
+    },
+    {
+      "key": "vfx_thrust_lance",
+      "file": "src/assets/interface/vfx_thrust_lance.webp",
+      "mime": "image/webp",
+      "bytes": 61780,
+      "sha256": "f7899ffc10b81e82253e3fedf5f68beca9bfd077405c2ed6e1b221b34cc89b52"
     },
     {
       "key": "warship_lingxiao_ark",
@@ -1118,50 +1181,50 @@
       "key": "world_vfx_blade_clash_sparks",
       "file": "src/assets/world/world_vfx_blade_clash_sparks.webp",
       "mime": "image/webp",
-      "bytes": 51306,
-      "sha256": "27468ec1fef2a961778ce8e27562a3b00352ce1b7f55bbc1f314b416f7042b4f"
+      "bytes": 62384,
+      "sha256": "cc87b8926d9423e75b1beea71d4d04ecfbf64eef6eccae3eded22363b35ace1a"
     },
     {
       "key": "world_vfx_celestial_time_dial",
       "file": "src/assets/world/world_vfx_celestial_time_dial.webp",
       "mime": "image/webp",
-      "bytes": 119566,
-      "sha256": "d844e2b06007a5a4f76d6016727da11365794205a535bc48ec6632a539c2d7bb"
+      "bytes": 153746,
+      "sha256": "6f1547b83db9640a44933a1ad6021c8c8ba710be06cec4db38393a1386934b14"
     },
     {
       "key": "world_vfx_ink_dragon_slash",
       "file": "src/assets/world/world_vfx_ink_dragon_slash.webp",
       "mime": "image/webp",
-      "bytes": 45138,
-      "sha256": "37c7cafed09a5ff726da6a40e93ea5b2c15016bdf017dd8cea8c22d1ccfd7b38"
+      "bytes": 119260,
+      "sha256": "38aa2bb358dcafc217811db632773d8e22d2ef309476321daaa85d3684e31aec"
     },
     {
       "key": "world_vfx_qimen_bagua_dial",
       "file": "src/assets/world/world_vfx_qimen_bagua_dial.webp",
       "mime": "image/webp",
-      "bytes": 101986,
-      "sha256": "c66fee1b8028eae0ebcb5371f9309e94f29414a0bf86e820bbd00dc85649bc09"
+      "bytes": 168572,
+      "sha256": "6553d54c7d20354c584a57a34ce86c08caec2d3ed07bcdc6afd4873898e9ad05"
     },
     {
       "key": "world_vfx_relic_dharma_wheel",
       "file": "src/assets/world/world_vfx_relic_dharma_wheel.webp",
       "mime": "image/webp",
-      "bytes": 104048,
-      "sha256": "98c648c96423fd869c54c2444611eb7e9ed1cb5013f8c01483d0c41d64c8401c"
+      "bytes": 169608,
+      "sha256": "8fec7f493e136120592a05101fe17585de590d40c065144de98e72106a623375"
     },
     {
       "key": "world_vfx_sky_meteor_plunge",
       "file": "src/assets/world/world_vfx_sky_meteor_plunge.webp",
       "mime": "image/webp",
-      "bytes": 73906,
-      "sha256": "538fb0b99e18e1138c4a6fad0505cdc50b280c8246736488671cce553f59edcc"
+      "bytes": 134906,
+      "sha256": "9a00597d5811f89d486985c28e5765cf2b8404b0678458dd11964534aded438f"
     },
     {
       "key": "world_vfx_switch_yin_yang",
       "file": "src/assets/world/world_vfx_switch_yin_yang.webp",
       "mime": "image/webp",
-      "bytes": 23954,
-      "sha256": "c606dc745f2a165df93fa8ae62d9c3137d731398f2a3f5cb3e26f9857ffcfdd0"
+      "bytes": 61014,
+      "sha256": "271175e94e7189bcfa1ea874178ca1821121deee2037fed9898784d98b33fcb0"
     }
   ]
 }

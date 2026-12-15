@@ -1,4 +1,16 @@
   // ==================== 12. INPUTS & MAIN 60FPS LOOP ====================
+  let smeltAllConfirm = null; // { sig, expiresAt, timer, btn, prevText }
+  function clearSmeltAllConfirm() {
+    if (smeltAllConfirm) {
+      if (smeltAllConfirm.timer) clearTimeout(smeltAllConfirm.timer);
+      if (smeltAllConfirm.btn && smeltAllConfirm.btn.isConnected && smeltAllConfirm.prevText) {
+        smeltAllConfirm.btn.textContent = smeltAllConfirm.prevText;
+        smeltAllConfirm.btn.classList.remove("confirm-armed");
+      }
+    }
+    smeltAllConfirm = null;
+  }
+
   window.addEventListener("keydown", (ev) => {
     GamepadSystem.setMode("kb");
     if (!ev.repeat && ev.code) physicalKeysDown.add(ev.code);
@@ -6,13 +18,21 @@
     // 1. Keybind rebind capture mode (must work inside Settings modal, Escape cancels capture without closing modal)
     if (rebindListeningAction) {
       ev.preventDefault();
+      if (["MetaLeft", "MetaRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "ShiftLeft", "ShiftRight"].includes(ev.code)) {
+        return;
+      }
+      const targetAct = rebindListeningAction;
       if (ev.code === "Escape") {
         rebindListeningAction = null;
       } else {
-        applyKeybindRemap(rebindListeningAction, ev.code);
+        applyKeybindRemap(targetAct, ev.code);
         rebindListeningAction = null;
       }
       openSettingsModal();
+      const rebindBtn = document.querySelector(`[data-rebind-act="${targetAct}"], [data-rebind-action="${targetAct}"]`);
+      if (rebindBtn && isElementFocusable(rebindBtn)) {
+        try { rebindBtn.focus({ preventScroll: true }); } catch (e) {}
+      }
       return;
     }
 
@@ -155,7 +175,6 @@
       return;
     }
 
-    keysDown[ev.code] = true;
     const wsKeyEl = document.getElementById("welcome-screen");
     const onWelcomeKey = !game || (wsKeyEl && wsKeyEl.style.display !== "none");
     if (ev.code === keybinds.telemetry.kb) {
@@ -172,16 +191,6 @@
         photoMode.uiHidden = !photoMode.uiHidden;
         document.body.classList.toggle("photo-ui-hidden", photoMode.uiHidden);
         return;
-      }
-      return;
-    }
-    const pavPop = document.getElementById("pavilion-popover");
-    if (!onWelcomeKey && ev.code === "Escape" && pavPop && pavPop.classList.contains("open")) {
-      ev.preventDefault();
-      closePavilionPopover();
-      const pavBtn = document.getElementById("btn-pavilion-menu");
-      if (pavBtn && isElementFocusable(pavBtn)) {
-        try { pavBtn.focus({ preventScroll: true }); } catch (e) {}
       }
       return;
     }
@@ -204,6 +213,40 @@
       ev.preventDefault();
       dismissActiveUnlockCard();
       return;
+    }
+    if (!onWelcomeKey && ev.code === "Escape") {
+      const arcanaWrapEsc = document.getElementById("arcana-vault-wrap");
+      if (arcanaWrapEsc && arcanaWrapEsc.classList.contains("open")) {
+        ev.preventDefault();
+        arcanaWrapEsc.classList.remove("open");
+        if (typeof syncProgressiveSkillVisibility === "function") syncProgressiveSkillVisibility(false);
+        const arcanaBtnEsc = document.getElementById("btn-toggle-arcana");
+        if (arcanaBtnEsc && isElementFocusable(arcanaBtnEsc)) {
+          try { arcanaBtnEsc.focus({ preventScroll: true }); } catch (e) {}
+        } else {
+          focusBattlefield();
+        }
+        return;
+      }
+      const teleEsc = document.getElementById("action-telemetry-panel");
+      if (teleEsc && teleEsc.classList.contains("open")) {
+        ev.preventDefault();
+        toggleTelemetryPanel(false);
+        return;
+      }
+      const recapEsc = document.getElementById("stage-recap-card");
+      if (recapEsc && recapEsc.classList.contains("open")) {
+        ev.preventDefault();
+        renderStageDamageRecap(false);
+        return;
+      }
+      const gearCmpEsc = document.getElementById("gear-compare-card");
+      if (gearCmpEsc && (gearCmpEsc.classList.contains("show") || (gearCmpEsc.style.display !== "none" && pendingCompareGear))) {
+        ev.preventDefault();
+        gearCmpEsc.classList.remove("show");
+        dismissGearCompareCard();
+        return;
+      }
     }
     if (!game || arena.paused || onWelcomeKey) return;
     if (ev.code === "Escape" && !ev.repeat) {
@@ -240,9 +283,15 @@
       ev.preventDefault();
       return;
     }
-    if (ev.code === "Digit0" && !Object.values(keybinds).some(bind=>bind.kb==="Digit0")) {
+    keysDown[ev.code] = true;
+    const spiritCrestKb = (keybinds.spiritCrest && keybinds.spiritCrest.kb) ? keybinds.spiritCrest.kb : "Digit0";
+    if (ev.code === spiritCrestKb) {
       ev.preventDefault();
-      if(rainSpirits.cast(false))duelControl.clearHeld();
+      if (duelControl.holdingRight) {
+        if (typeof duelControl.stopCharge === "function") duelControl.stopCharge();
+        else duelControl.interrupt("spiritCrest");
+      }
+      triggerMappedAction("spiritCrest");
       return;
     }
     if (ev.code === "BracketRight") { ev.preventDefault(); toggleLocalCoop2P(); return; }
@@ -262,7 +311,11 @@
     if ((ev.code === "Enter" || ev.code === "NumpadEnter") && arena.nearbyProp) {
       if (!aeIsRoleButton && (!aeTag || !/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/i.test(aeTag))) {
         ev.preventDefault();
-        if (ev.repeat || (cutscene.heldKeysUntilRelease && cutscene.heldKeysUntilRelease.has(ev.code))) return;
+        const heldPostOverlay = Boolean(
+          (cutscene.heldKeysUntilRelease && cutscene.heldKeysUntilRelease.has(ev.code)) ||
+          (modalInputGuard && modalInputGuard.heldKeysUntilRelease && modalInputGuard.heldKeysUntilRelease.has(ev.code))
+        );
+        if (ev.repeat || heldPostOverlay) return;
         interactWithProp(arena.nearbyProp);
         return;
       }
@@ -277,9 +330,9 @@
     }
     if (matchedBind) {
       if (ev.code === "Space") ev.preventDefault();
-      if (matchedBind==="slash") duelControl.pressLeft(true);
+      if (matchedBind === "slash") duelControl.pressLeft(true);
       else triggerMappedAction(matchedBind);
-    } else if (ev.code === "KeyB") {
+    } else if (ev.code === "KeyB" && keybinds.meditate && keybinds.meditate.kb === "KeyB") {
       startLiveTribulation();
     } else if (ev.code === "KeyL") {
       if (document.getElementById("modal-backdrop").classList.contains("open")) closeModal();
@@ -331,7 +384,7 @@
   }
   window.addEventListener("keyup", (ev) => {
     keysDown[ev.code] = false;
-    if (ev.code===keybinds.slash.kb) duelControl.releaseLeft(true);
+    if (ev.code === keybinds.slash.kb && !(arena.coop2P && arena.coop2P.active && ev.code === "KeyI")) duelControl.releaseLeft(true);
     if (ev.code) {
       physicalKeysDown.delete(ev.code);
       if (cutscene.heldKeysUntilRelease) cutscene.heldKeysUntilRelease.delete(ev.code);
@@ -493,11 +546,13 @@
 
   // Mouse chords only produce a pointerdown for the first button. Handle the
   // second mouse button explicitly, without double-dispatching the first.
-  window.addEventListener("mousedown", ev=>{
-    if (ev.target?.id!=="fx-canvas" || arena.paused || (ev.buttons & 3)!==3) return;
+  window.addEventListener("mousedown", ev => {
+    const bdMd = document.getElementById("modal-backdrop");
+    const modalOpenMd = Boolean(bdMd && bdMd.classList.contains("open"));
+    if (ev.target?.id !== "fx-canvas" || arena.paused || cutscene.active || drawerOpen || photoMode.active || modalOpenMd || (ev.buttons & 3) !== 3) return;
     duelControl.onPointer(ev);
-    if (ev.button===2) duelControl.pressRight();
-    else if (ev.button===0) duelControl.pressLeft(false);
+    if (ev.button === 2) duelControl.pressRight();
+    else if (ev.button === 0) duelControl.pressLeft(false);
   });
   function releaseCombatButton(ev) {
     if (ev.button===0) duelControl.releaseLeft(false);
@@ -566,9 +621,15 @@
       }
     }
 
-    if (t.id==="crest-cast" || t.id==="crest-cycle") {
-      if(t.id==="crest-cycle")rainSpirits.cycle();
-      else if(rainSpirits.cast(true))duelControl.clearHeld();
+    if (t.id === "crest-cast" || t.id === "crest-cycle") {
+      if (t.id === "crest-cycle") rainSpirits.cycle();
+      else {
+        if (duelControl.holdingRight) {
+          if (typeof duelControl.stopCharge === "function") duelControl.stopCharge();
+          else duelControl.interrupt("spiritCrest");
+        }
+        rainSpirits.cast(true);
+      }
       focusBattlefield();
       return;
     }
@@ -2019,21 +2080,34 @@
       const idx = Number(t.getAttribute("data-equip-bag"));
       const it = game.gearBag[idx];
       if (!it) return;
-      const prev = game.equippedGear[it.slot];
-      game.gearBag.splice(idx, 1);
-      if (prev) game.gearBag.push(prev);
-      game.equippedGear[it.slot] = it;
-      syncFlyingSwords();
+      equipGearWithOptionalTransfer(it, false);
       Sound.clang(1.2, 0.1);
-      saveGame(); updateHud(); renderDrawerContent();
+      renderDrawerContent();
       return;
     }
     if (t.getAttribute("data-action") === "smelt-all-gear") {
       if (!guardNotInTribulation("一键熔炼行囊")) return;
       if (!guardNotPracticeMode("一键熔炼行囊")) return;
-      if (!game.gearBag.length) return;
+      if (!game.gearBag.length) { clearSmeltAllConfirm(); return; }
       const gained = game.gearBag.reduce((s, x) => s + (x.sell || 15), 0);
       const count = game.gearBag.length;
+      const sig = `${count}:${gained}`;
+      const now = performance.now();
+      if (!smeltAllConfirm || smeltAllConfirm.sig !== sig || now >= smeltAllConfirm.expiresAt) {
+        clearSmeltAllConfirm();
+        const prevText = t.textContent;
+        t.textContent = `确认熔炼 ${count}件 (+${gained}灵石)`;
+        t.classList.add("confirm-armed");
+        const timer = setTimeout(() => { clearSmeltAllConfirm(); }, 4000);
+        smeltAllConfirm = { sig, expiresAt: now + 4000, timer, btn: t, prevText };
+        Sound.clang(1.1, 0.06);
+        showToast(`⚠ 再次点击确认熔炼行囊 ${count} 件仙装（共获 +${gained} 灵石）`, { tier: 1, key: "smelt_all_arm", throttleMs: 800 });
+        return;
+      }
+      clearSmeltAllConfirm();
+      if (pendingCompareGear && game.gearBag.includes(pendingCompareGear)) {
+        dismissGearCompareCard();
+      }
       game.gearBag = [];
       game.stones += gained;
       const wantAtk = Math.max(1, Math.floor(count / 2));
@@ -2346,7 +2420,7 @@
       return;
     }
     if (t.id === "titan-climb-btn" || t.getAttribute("data-action") === "titan-climb-finisher") {
-      const colT = arena.enemies.find(e => e.isTitan && e.hp > 0);
+      const colT = arena.enemies.find(e => e.isTitan && e.titanCollapsed && !e.climbExecuted && e.hp > 0);
       if (colT) triggerTitanClimbFinisher(colT);
       return;
     }
@@ -2943,7 +3017,18 @@
     }
 
     if (t.hasAttribute("data-use-item")) {
-      consumeInventoryItem(t.getAttribute("data-use-item"));
+      const itemId = t.getAttribute("data-use-item");
+      const prevGourd = game && game.gourd ? (game.gourd.charges || 0) : 0;
+      const prevPills = game && game.inventory ? (game.inventory.healing_pill || 0) : 0;
+      const prevProj = arena.projectiles ? arena.projectiles.length : 0;
+      consumeInventoryItem(itemId);
+      if (itemId === "healing_pill" && game && typeof triggerCurioGourdSoulBurst === "function") {
+        const consumed = (game.gourd && (game.gourd.charges || 0) < prevGourd) ||
+          (game.inventory && (game.inventory.healing_pill || 0) < prevPills);
+        if (consumed && (!arena.projectiles || arena.projectiles.length <= prevProj + 6)) {
+          triggerCurioGourdSoulBurst();
+        }
+      }
       return;
     }
 

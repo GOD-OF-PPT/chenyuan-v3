@@ -864,6 +864,9 @@
     arena.stageClearPending = false;
     arena.pickupAgg = {};
     pendingCompareGear = null;
+    if (Array.isArray(pendingCompareQueue)) pendingCompareQueue.length = 0;
+    pendingCompareBatchTotal = 0;
+    pendingCompareResolvedCount = 0;
     temperUseCoreDiscount = false;
     renderGearCompareCard();
     renderActiveUnlockCard();
@@ -978,7 +981,7 @@
       }
       clearCombatOverlaysAndResetCombo({ clearToasts: false, resetCombo: true, clearSettle: false });
       arena.clearSettle = null;
-      if (typeof renderQuestTracker === "function") renderQuestTracker();
+      if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
       if (typeof onDone === "function") onDone(summary);
       return;
     }
@@ -1055,7 +1058,7 @@
       summary,
       onDone: typeof onDone === "function" ? onDone : null
     };
-    if (typeof renderQuestTracker === "function") renderQuestTracker();
+    if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
   }
 
   function resetStageTransitionState() {
@@ -1177,8 +1180,16 @@
   function syncUnlockCardStacking() {
     const cardEl = document.getElementById("new-unlock-card");
     if (!cardEl) return;
-    const coach = document.getElementById("onboarding-coach-bar");
-    cardEl.classList.toggle("stack-above-coach", Boolean(coach && coach.classList.contains("show")));
+    const isActuallyVisible = (el) => {
+      if (!el) return false;
+      const cs = typeof window.getComputedStyle === "function" ? window.getComputedStyle(el) : null;
+      if (cs && (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0)) return false;
+      const rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+      return Boolean(rect ? (rect.width > 0 && rect.height > 0) : el.classList.contains("show"));
+    };
+    const coachVisible = isActuallyVisible(document.getElementById("onboarding-coach-bar"));
+    const propVisible = isActuallyVisible(document.getElementById("prop-interact-hud"));
+    cardEl.classList.toggle("stack-above-coach", coachVisible || propVisible);
   }
 
   function markUnlockCardSeen(cardId) {
@@ -1494,6 +1505,64 @@
     }
   }
 
+  const pendingCompareQueue = [];
+  let pendingCompareBatchTotal = 0;
+  let pendingCompareResolvedCount = 0;
+
+  function pruneCompareQueue() {
+    if (!game || !Array.isArray(game.gearBag)) {
+      pendingCompareQueue.length = 0;
+      pendingCompareGear = null;
+      pendingCompareBatchTotal = 0;
+      pendingCompareResolvedCount = 0;
+      return;
+    }
+    const seen = new Set();
+    let w = 0;
+    for (let i = 0; i < pendingCompareQueue.length; i++) {
+      const it = pendingCompareQueue[i];
+      if (!it || seen.has(it) || !game.gearBag.includes(it)) continue;
+      seen.add(it);
+      pendingCompareQueue[w++] = it;
+    }
+    pendingCompareQueue.length = w;
+    if (w === 0) {
+      pendingCompareGear = null;
+      pendingCompareBatchTotal = 0;
+      pendingCompareResolvedCount = 0;
+    }
+  }
+
+  function enqueueCompareGear(item) {
+    if (!item || !game || !Array.isArray(game.gearBag) || !game.gearBag.includes(item)) return;
+    pruneCompareQueue();
+    if (pendingCompareQueue.length === 0) {
+      pendingCompareBatchTotal = 0;
+      pendingCompareResolvedCount = 0;
+    }
+    if (!pendingCompareQueue.includes(item)) {
+      pendingCompareQueue.push(item);
+      pendingCompareBatchTotal += 1;
+    }
+    if (!pendingCompareGear || !pendingCompareQueue.includes(pendingCompareGear)) {
+      pendingCompareGear = pendingCompareQueue[0] || null;
+    }
+  }
+
+  function advanceCompareQueue(resolvedItem = null) {
+    const target = resolvedItem || pendingCompareGear || pendingCompareQueue[0] || null;
+    if (target) {
+      const idx = pendingCompareQueue.indexOf(target);
+      if (idx >= 0) {
+        pendingCompareQueue.splice(idx, 1);
+        pendingCompareResolvedCount += 1;
+      }
+    }
+    pruneCompareQueue();
+    pendingCompareGear = pendingCompareQueue[0] || null;
+    clearCompareSmeltConfirm();
+  }
+
   function equipGearWithOptionalTransfer(item, transferQuench = false) {
     if (!game || !item) return null;
     const beforeStats = getCombatStats(game);
@@ -1516,9 +1585,8 @@
       }
     }
     game.equippedGear[item.slot] = item;
-    if (pendingCompareGear === item) {
-      pendingCompareGear = null;
-      clearCompareSmeltConfirm();
+    if (pendingCompareGear === item || pendingCompareQueue.includes(item)) {
+      advanceCompareQueue(item);
     }
     syncFlyingSwords();
     recordVol1PrepUpgradeDelta(beforeStats, `换装 ${item.name}`);
@@ -1529,8 +1597,7 @@
   }
 
   function dismissGearCompareCard() {
-    pendingCompareGear = null;
-    clearCompareSmeltConfirm();
+    advanceCompareQueue(pendingCompareGear);
     renderGearCompareCard();
   }
 
@@ -1551,7 +1618,26 @@
       }
     };
     const onWelcome = document.getElementById("welcome-screen") && document.getElementById("welcome-screen").style.display !== "none";
-    if (!game || !pendingCompareGear || onWelcome || !game.gearBag.includes(pendingCompareGear)) {
+    if (!game || onWelcome) {
+      pendingCompareQueue.length = 0;
+      pendingCompareGear = null;
+      pendingCompareBatchTotal = 0;
+      pendingCompareResolvedCount = 0;
+      hideCompareCard(true);
+      return;
+    }
+    if (pendingCompareGear && game.gearBag && game.gearBag.includes(pendingCompareGear) && !pendingCompareQueue.includes(pendingCompareGear)) {
+      enqueueCompareGear(pendingCompareGear);
+    }
+    const prevQueueLen = pendingCompareQueue.length;
+    pruneCompareQueue();
+    if (!pendingCompareGear || !game.gearBag.includes(pendingCompareGear)) {
+      if (prevQueueLen > pendingCompareQueue.length) {
+        pendingCompareResolvedCount += (prevQueueLen - pendingCompareQueue.length);
+      }
+      pendingCompareGear = pendingCompareQueue[0] || null;
+    }
+    if (!pendingCompareGear || !game.gearBag.includes(pendingCompareGear)) {
       hideCompareCard(true);
       return;
     }
@@ -1564,7 +1650,8 @@
     const nw = pendingCompareGear;
     const cur = game.equippedGear[nw.slot];
     if (!cur) {
-      hideCompareCard(true);
+      advanceCompareQueue(nw);
+      renderGearCompareCard();
       return;
     }
     const wasHidden = el.style.display === "none" || !el.innerHTML;
@@ -1578,14 +1665,47 @@
     const dHp  = effectiveGearVal(nw, "hp", previewLvl) - effectiveGearVal(cur, "hp");
     const dDr  = effectiveGearVal(nw, "dr", previewLvl) - effectiveGearVal(cur, "dr");
     const dCrit = Math.round(((nw.crit || 0) - (cur.crit || 0)) * 100);
+    const dSword = Math.floor(num(nw.bonusSword, 0)) - Math.floor(num(cur.bonusSword, 0));
+    const nwSpd = num(nw.spd, 0) + (nw.affix === "wind_rider" ? 0.10 : 0);
+    const curSpd = num(cur.spd, 0) + (cur.affix === "wind_rider" ? 0.10 : 0);
+    const dSpd = Math.round((nwSpd - curSpd) * 100);
     const nwStatsStr = formatGearStats(nw);
     const curStatsStr = formatGearStats(cur);
-    const deltas = [
-      dAtk !== 0 ? `<span class="${dAtk > 0 ? "gear-delta-pos" : "gear-delta-neg"}">攻${dAtk > 0 ? "+" : ""}${dAtk}</span>` : "",
-      dHp !== 0  ? `<span class="${dHp > 0 ? "gear-delta-pos" : "gear-delta-neg"}">血${dHp > 0 ? "+" : ""}${dHp}</span>` : "",
-      dDr !== 0  ? `<span class="${dDr > 0 ? "gear-delta-pos" : "gear-delta-neg"}">防${dDr > 0 ? "+" : ""}${dDr}</span>` : "",
-      dCrit !== 0 ? `<span class="${dCrit > 0 ? "gear-delta-pos" : "gear-delta-neg"}">暴${dCrit > 0 ? "+" : ""}${dCrit}%</span>` : ""
-    ].filter(Boolean).join("") || `<span style="color:var(--text-sub);">基础属性相当</span>`;
+
+    const fmtSigned = (n) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
+    const primaryParts = [
+      dAtk !== 0 ? `<span class="${dAtk > 0 ? "gear-delta-pos" : "gear-delta-neg"}">剑攻 ${fmtSigned(dAtk)}</span>` : "",
+      dHp !== 0  ? `<span class="${dHp > 0 ? "gear-delta-pos" : "gear-delta-neg"}">气血 ${fmtSigned(dHp)}</span>` : "",
+      dDr !== 0  ? `<span class="${dDr > 0 ? "gear-delta-pos" : "gear-delta-neg"}">护体 ${fmtSigned(dDr)}</span>` : "",
+      dCrit !== 0 ? `<span class="${dCrit > 0 ? "gear-delta-pos" : "gear-delta-neg"}">暴击 ${fmtSigned(dCrit)}%</span>` : ""
+    ].filter(Boolean);
+    const primaryDeltaHtml = primaryParts.length
+      ? primaryParts.join('<span style="opacity:0.45;">·</span>')
+      : `<span style="color:var(--text-sub);">基础属性相当</span>`;
+
+    const nwAffixSpec = (nw.affix && hasOwn(SACRED_AFFIXES, nw.affix)) ? SACRED_AFFIXES[nw.affix] : null;
+    const curAffixSpec = (cur.affix && hasOwn(SACRED_AFFIXES, cur.affix)) ? SACRED_AFFIXES[cur.affix] : null;
+    const secondaryParts = [];
+    if (dSword !== 0) {
+      secondaryParts.push(`<span class="${dSword > 0 ? "gear-delta-pos" : "gear-delta-neg"}">飞剑 ${fmtSigned(dSword)}</span>`);
+    }
+    if (dSpd !== 0) {
+      secondaryParts.push(`<span class="${dSpd > 0 ? "gear-delta-pos" : "gear-delta-neg"}">移速 ${fmtSigned(dSpd)}%</span>`);
+    }
+    if (nwAffixSpec || curAffixSpec) {
+      const fromTxt = curAffixSpec ? curAffixSpec.name : "无";
+      const toTxt = nwAffixSpec ? nwAffixSpec.name : "无";
+      if (fromTxt !== toTxt) {
+        secondaryParts.push(`<span>词条：${escapeHtml(fromTxt)} → <b style="color:#ffd865;">${escapeHtml(toTxt)}</b></span>`);
+      } else {
+        secondaryParts.push(`<span>词条保持：${escapeHtml(toTxt)}</span>`);
+      }
+    }
+    const secondaryDeltaHtml = secondaryParts.join('<span style="opacity:0.45;">·</span>');
+
+    const totalInBatch = Math.max(pendingCompareQueue.length, pendingCompareBatchTotal, pendingCompareResolvedCount + pendingCompareQueue.length);
+    const currentBatchPos = Math.min(totalInBatch, pendingCompareResolvedCount + 1);
+    const queueBadgeHtml = totalInBatch > 1 ? `<span class="gear-queue-pill">${currentBatchPos}/${totalInBatch}</span>` : "";
 
     const smeltVal = Math.max(1, Math.floor(num(nw.sell, 15)));
     const itemConfirmKey = nw.uid || nw.name;
@@ -1593,7 +1713,9 @@
     const renderSig = [
       nw.uid || "", nw.name, nw.slot, nwRar, nwLvl, nwStatsStr, smeltVal,
       cur.uid || "", cur.name, curRar, curLvl, curStatsStr,
-      dAtk, dHp, dDr, dCrit,
+      dAtk, dHp, dDr, dCrit, dSword, dSpd,
+      nw.affix || "", cur.affix || "",
+      currentBatchPos, totalInBatch,
       isConfirmingSmelt ? 1 : 0
     ].join("|");
     if (!wasHidden && el.style.display === "flex" && el.dataset.renderedSig === renderSig && el.querySelector('[data-action="compare-keep-bag"]')) {
@@ -1610,9 +1732,17 @@
     el.style.display = "flex";
     el.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-        <strong style="font-size:12px;color:var(--gold-bright);">✦ 新获${slotLabels[nw.slot] || "仙装"}对比（已暂存行囊）</strong>
-        <button type="button" class="btn-ghost" style="padding:1px 7px;font-size:10.5px;" data-action="compare-keep-bag">留袋 ✕</button>
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+          <strong style="font-size:12.5px;color:var(--gold-bright);">新获${slotLabels[nw.slot] || "仙装"}对比</strong>
+          ${queueBadgeHtml}
+        </div>
+        <button type="button" class="btn-ghost" style="padding:1px 7px;font-size:10.5px;" data-action="compare-keep-bag">${totalInBatch > currentBatchPos ? "留袋·下一件 ›" : "留袋 ✕"}</button>
       </div>
+      <div class="gear-primary-delta">
+        <span style="font-size:11px;font-weight:600;color:var(--text-sub);">${curLvl > 0 ? `继承+${previewLvl}` : "换装差值"}</span>
+        ${primaryDeltaHtml}
+      </div>
+      ${secondaryDeltaHtml ? `<div class="gear-secondary-delta">${secondaryDeltaHtml}</div>` : ""}
       <div class="gear-cmp-grid">
         <div class="gear-cmp-col new-item">
           <span style="font-size:9.5px;color:var(--jade);">新掉落 · ${RARITIES[nwRar].name}</span>
@@ -1625,10 +1755,7 @@
           <span style="font-size:10px;color:var(--text-sub);">${escapeHtml(curStatsStr)}</span>
         </div>
       </div>
-      <div class="gear-delta-row">
-        <span style="color:var(--text-sub);">${curLvl > 0 ? `继承+${previewLvl}差值：` : "换装差值："}</span>${deltas}
-      </div>
-      ${isConfirmingSmelt ? `<div class="gear-smelt-confirm-note">⚠ 即将永久熔炼【${escapeHtml(nw.name)}】（${escapeHtml(nwStatsStr)}）→ 获 <b>+${smeltVal} 灵石</b>，再次点击按钮确认</div>` : ""}
+      ${isConfirmingSmelt ? `<div class="gear-smelt-confirm-note">即将永久熔炼【${escapeHtml(nw.name)}】（${escapeHtml(nwStatsStr)}）→ 获 <b>+${smeltVal} 灵石</b>，再次点击按钮确认</div>` : ""}
       <div class="gear-cmp-actions">
         ${curLvl > 0 ? `<button type="button" class="btn-jade" style="padding:4px 9px;font-size:11px;" data-action="compare-equip-transfer">换装并继承+${curLvl}</button>` : ""}
         <button type="button" class="${curLvl > 0 ? "btn-ghost" : "btn-jade"}" style="padding:4px 9px;font-size:11px;" data-action="compare-equip-direct">${curLvl > 0 ? "直接换装" : "一键换装"}</button>
@@ -1665,11 +1792,10 @@
         showToast(`★ 穿戴仙装【${item.name}】（${formatGearStats(item)}）`, { tier: 2, category: "gear" });
       }
     } else if (game.gearBag.length < GEAR_BAG_LIMIT) {
-      // Never silently overwrite an occupied or enhanced slot! Store safely & show non-blocking compare card when calm.
+      // Never silently overwrite an occupied or enhanced slot! Queue safely & show non-blocking compare card when calm.
       destination = "bag";
       game.gearBag.unshift(item);
-      pendingCompareGear = item;
-      clearCompareSmeltConfirm();
+      enqueueCompareGear(item);
       if (!opts.deferSave) renderGearCompareCard();
       addFloat(`✦ ${item.name}`, arena.player.x, arena.player.y - 48, RARITIES[item.rarity].color, 14, false, { banner: false, kind: "gear" });
       if (!opts.silentToast) {

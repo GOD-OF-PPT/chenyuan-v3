@@ -1,351 +1,677 @@
-  // A sword stroke is drawn from measured reach and the plane of its cut.
-  // Effects are ephemeral. No display callback can change a hit or grant a benefit.
-  const bladeShow=(()=>{
-    const {tau,sin,cos,hypot,atan2,clamp,lift,hue,tint,place,plate,glow,line,silk,curve,shard,sabre,spray,glyph,seal}=pigment;
-    const timings={swing:.32,hit:.25,burst:.65,volley:.57,aspect:.86,parry:.59,slow:1.4,
-      dash:.32,blink:.39,land:.66,leap:.43,finish:.82,break:.57,hurt:.31,walk:.41};
-    const pool=[],lit=new Map();
-    let epoch=-1,clock=0,recent=new WeakMap(),current=null,praise=null,soundAt=-1;
-    const pulse=(id)=>{
-      const node=document.getElementById("orb-"+(id==="swordBlink"?"blink":id));
-      if(node){node.dataset.struck="1";lit.set(node,clock+.13);}
+  // Painterly sword-stroke & combat feedback choreographer.
+  // Effects consume explicit move/shape/source payloads and respect hitStop & danger priority.
+  const bladeShow = (() => {
+    const { tau, sin, cos, hypot, atan2, clamp, lift, hue, tint, place, plate, glow, line, silk, curve, shard, sabre, spearSprite, chakramSprite, spray, glyph, seal } = pigment;
+    const timings = {
+      swing: .30, hit: .22, burst: .58, volley: .52, aspect: .78, parry: .52, slow: .72,
+      dash: .28, blink: .34, land: .56, leap: .38, vault: .46, finish: .76, break: .54,
+      shield_break: .44, hurt: .28, walk: .36, switch_slash: .46, clash_spark: .26
     };
-    function reset(){
-      epoch=arena.stageEpoch;pool.length=0;current=praise=null;
-      for(const node of lit.keys())delete node.dataset.struck;
-      lit.clear();recent=new WeakMap();
-      const strip=document.getElementById("blade-cue");if(strip)strip.hidden=true;
+    const pool = [], lit = new Map();
+    let epoch = -1, clock = 0, recent = new WeakMap(), current = null, praise = null, soundAt = -1;
+    let lastCueSig = "";
+
+    const pulse = (id) => {
+      const node = document.getElementById("orb-" + (id === "swordBlink" ? "blink" : id));
+      if (node) { node.dataset.struck = "1"; lit.set(node, clock + .13); }
+    };
+
+    function reset() {
+      epoch = arena.stageEpoch;
+      pool.length = 0;
+      current = praise = null;
+      lastCueSig = "";
+      for (const node of lit.keys()) delete node.dataset.struck;
+      lit.clear();
+      recent = new WeakMap();
+      const strip = document.getElementById("blade-cue");
+      if (strip) strip.hidden = true;
     }
-    function emit(kind,payload={}){
-      if(epoch!==arena.stageEpoch)reset();
-      const p=arena.player;
-      const e={x:p.x,y:p.y,angle:0,step:0,...payload,kind,start:clock,t:0,len:timings[kind]||.4};
-      e.k=payload.k||(payload.air?"iris":payload.heavy?"ivory":arena.stageElement==="thunder"?"iris":"azure");
-      if(kind==="swing" || kind==="aspect"){
-        e.follow=kind==="aspect" || (e.heavy&&!p.comboWindow);
-        if(kind==="swing")e.len=e.follow?.52:e.step===3?.48:Math.max(.29,Math.min(.45,(e.duration||.2)*1.45));
-        e.window=Math.max(.15,p.comboWindow-BLADE_RESPONSE.respite);
-        current=e;
-      }
-      if(["parry","break","slow","finish","volley","aspect","land"].includes(kind)||e.follow) {
-        if(!praise||clock-praise.start>.31||["parry","slow","finish"].includes(kind))praise=e;
-      }
-      if(pool.length>=38)pool.splice(Math.max(0,pool.findIndex(x=>x.kind==="hit")),1);
-      pool.push(e);return e;
-    }
-    function step(dt){
-      if(arena.stageEpoch!==epoch)reset();
-      if(arena.paused||cutscene.active)return;
-      clock+=dt;
-      for(const [node,until] of lit)if(until<=clock){delete node.dataset.struck;lit.delete(node);}
-      for(let i=pool.length-1;i>=0;i--){
-        const e=pool[i];e.t=(clock-e.start)/e.len;
-        if(e.t>=1)pool.splice(i,1);
-      }
-    }
-    function hit(target,a,dmg,crit,heavy,execute) {
-      const old=recent.get(target);
-      if(!execute&&old&&clock-old.start<.078){old.count=Math.min(4,old.count+1);return;}
-      const dir=Number.isFinite(a)?a:0;
-      const contact=emit(execute?"finish":"hit",{x:target.x-cos(dir)*(target.r||26)*.32,
-        y:target.y-11-(target.airborneZ||0),angle:dir,count:1,crit,heavy,damage:dmg,
-        k:execute?"blood":crit?"ivory":heavy?"iris":"azure"});
-      recent.set(target,contact);
-      if(current && !heavy && !crit && clock-current.start<.16 && clock-soundAt>.082){
-        soundAt=clock;
-        Sound.swordContact(target.x,!!(target.wardHp||target.frontShieldHp||target.isDummy),current.step);
-      }
-    }
-    function ground(still){
-      if(!game||photoMode.active||cutscene.active||arena.cloudFlight?.active)return;
-      rainSpirits.floor();
-      const p=arena.player;
-      if(duelControl.charging){
-        if(duelControl.spiritAimed)return;
-        const angle=atan2(pointer.y-p.y,pointer.x-p.x),r=duelControl.volleyRange,m=duelControl.spread;
-        const c=duelControl.charge>=1?"ivory":"azure";
-        place(p.x,p.y,angle);
-        const g=ctx.createLinearGradient(0,0,r,0);g.addColorStop(0,"#b8fff542");g.addColorStop(1,hue[c]+"0f");
-        ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-m,m);ctx.closePath();ctx.fillStyle=g;ctx.fill();ctx.strokeStyle=hue[c];ctx.lineWidth=1.6;ctx.stroke();
-        for(let j=-2;j<=2;j++) {
-          const a=j*m/2.5;
-          silk(40*cos(a),40*sin(a),r*cos(a),r*sin(a),14,c,.43,true);
-          sabre(116*cos(a),116*sin(a),a,44+duelControl.charge*24,c);
+
+    function emit(kind, payload = {}) {
+      if (epoch !== arena.stageEpoch) reset();
+      const p = arena.player || { x: 0, y: 0, comboWindow: 0 };
+      const e = { x: p.x, y: p.y, angle: 0, step: 0, source: "player", ...payload, kind, start: clock, t: 0, len: timings[kind] || .36 };
+      e.k = payload.k || (payload.air ? "iris" : payload.heavy ? "ivory" : arena.stageElement === "thunder" ? "iris" : "azure");
+      if (kind === "swing" || kind === "aspect" || kind === "switch_slash") {
+        // Explicit follow-up flag — never guess from comboWindow!
+        e.follow = Boolean(payload.isFollowup || kind === "aspect" || kind === "switch_slash");
+        if (kind === "swing") {
+          e.len = e.follow ? .46 : e.step === 3 ? .42 : Math.max(.24, Math.min(.38, (e.duration || .22) * 1.32));
         }
-        ctx.restore();return;
+        e.window = Math.max(.15, (p.comboWindow || 0) - BLADE_RESPONSE.respite);
+        if (e.source === "player") current = e;
       }
-      const foe=duelControl.subject;
-      if(!foe||foe.hp<=0||(arena.sanctumMode&&!arena.dojoEngageTimer&&!swordRoom.active))return;
-      const r=(foe.r||23)+13, n=Math.min(6,foe.swordMarks||0);
-      const tag=bladeExecutionReady(foe,p)?"blood":n===6?"ivory":"azure";
-      place(foe.x,foe.y+24);
-      ctx.scale(1,.52);
-      for(let j=0;j<3;j++){
-        const a=j*tau/3+(still?0:clock*.51);
-        ctx.beginPath();ctx.arc(0,0,r,a-.61,a+.61);ctx.lineWidth=5;
-        ctx.strokeStyle="#041522b0";ctx.stroke();
-        ctx.strokeStyle=hue[tag];ctx.lineWidth=duelControl.locked?3:1.5;ctx.stroke();
-        shard((r+5)*cos(a),(r+5)*sin(a),a,9,tag);
+      if (["parry", "break", "shield_break", "slow", "finish", "volley", "aspect", "land", "vault", "switch_slash"].includes(kind) || e.follow) {
+        if (!praise || clock - praise.start > .28 || ["parry", "slow", "finish", "break"].includes(kind)) praise = e;
       }
-      ctx.restore();
+      if (pool.length >= 42) {
+        const dropIdx = pool.findIndex(x => x.kind === "hit");
+        pool.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+      }
+      pool.push(e);
+      return e;
     }
-    function streak(path,t,w,k,low,still){
-      if(t<0||t>=1)return;
-      const a=still?0:clamp((t-.32)/.68)**1.65;
-      const b=still?1:lift(.14+1.8*t);
-      const opacity=still?.68:clamp(1.46-1.44*t);
-      const parts=low?10:21;
-      if(!low)curve(path,a,b,w*1.96,"ink",.91*opacity,parts);
-      curve(path,a,b,w,k,opacity,parts);
-      if(!low)curve(path,a,b,w*.26,"ivory",.86*opacity,parts,true);
-      const pos=path(b);
-      glow(pos[0],pos[1],w*.9,k,.9*opacity,.53);
-    }
-    function slash(e,t,simple,still){
-      const {x,y,angle:a,step:s,k}=e;
-      const r=e.reach||145, ux=cos(a),uy=sin(a);
-      const to=(d,l=0,z=0)=>[x+ux*d-uy*l,y+.71*(uy*d+ux*l)-z-13];
-      const arc=(u,start,end,radius=r,z=0)=>to(radius*cos(start+u*(end-start)),radius*sin(start+u*(end-start)),z);
-      const trace=(fn,w,col,delay=0)=>streak(fn,(t-delay)/(1-delay),w,col,simple,still);
-      const ex=e.endX??x+ux*r*.6,ey=(e.endY??y+uy*r*.55)-6;
-      if(e.move==="诛邪"||e.move==="裂穹") {
-        trace(u=>to(-26+u*r*1.6,4,9),109,e.move==="诛邪"?"blood":"ivory");
-        if(!simple)for(const sign of [-1,1])trace(u=>to(10+u*r,sign*50*sin(u*3.14),sign*40*cos(u*4)),28,"ivory",.1);
-      } else if(e.air){
-        const n=s===2?5.7:3.86,dir=s%2?-1:1;
-        trace(u=>arc(u,-2*dir,(n-2)*dir,r,(u-.54)*112),81,"iris");
-        trace(u=>arc(u,-1.8*dir,(n-2)*dir,r*.73,26-(u-.4)*95),39,"azure",.08);
-      } else if(e.follow&&e.move!=="回锋"){
-        if(s===0){
-          trace(u=>to(18+u*r,36*sin(3.14*u),-38+160*u*u),91,"azure");
-          trace(u=>to(40+u*r*.65,-49*sin(3.14*u),-13+194*u*u),52,"ivory",.06);
-          if(!simple)spray(ex,ey,t,-1.57,123,14,"ivory");
-        }else if(s===1){
-          for(const j of [-1,0,1])trace(u=>to(r*u,37*j*(1-u),sin(u*3.14)*j*13),j?21:72,j?"ivory":"azure",.052*Math.abs(j));
-          glow(ex,ey,127,"azure",1-t,.29,a);
-        }else if(s===2){
-          for(const j of [0,1,2])trace(u=>arc(u,2.09*j,2.09*j+4.4,r*(1-u*.87),-24+34*u),61,j===1?"ivory":"azure");
-        }else{
-          trace(u=>[ex-35*ux*(1-u),ey-315*(1-u)**2+24*u],119,"ivory");
-          if(t>.17){seal(ex,ey+22,120*lift((t-.17)*4),.25,"ivory",1-t);spray(ex,ey,t,-1.5,144,simple?7:24,"blood");}
-        }
-      }else if(e.shape==="thrust"){
-        trace(u=>to(r*u,0,0),63,k);
-        if(!simple)for(let j=-1;j<=1;j+=2)trace(u=>to(r*u,j*27*sin(u*6.28),j*17),21,"ivory",.055);
-      }else if(e.weapon==="chakram"){
-        for(let j=0;j<2;j++){
-          const angle=j*Math.PI;
-          trace(u=>[ex+cos(angle+4.5*u)*(e.width||72),ey+sin(angle+4.5*u)*(e.width||72)*.66],54,j?"iris":"ivory");
-        }
-      }else if(s===0){
-        trace(u=>arc(u,-1.18,1.13,r,30*u-17),e.heavy?102:72,k);
-      }else if(s===1){
-        trace(u=>arc(u,1.22,-1.17,r,57*u-31),72,k);
-        trace(u=>arc(u,.96,-1.12,.9*r,35-u*86),54,"ivory",.14);
-      }else if(s===2){
-        trace(u=>arc(u,-2.1,3.82,r,22*sin(3.14*u)),74,k);
-        trace(u=>arc(u,-3.21,2.15,.75*r,-26),46,"ivory",.08);
-      }else{
-        trace(u=>[ex-ux*(1-u)*76,ey-192*(1-u)**1.2+31*u],111,"ivory");
-        for(let j=0;j<3;j++)trace(u=>[ex+cos(u*2.8+j*2.09)*(e.width||96)*lift(u),ey+sin(u*2.8+j*2.09)*57],51,j?"azure":"ivory",.1);
-        if(e.contact&&!simple)plate("splash_ink",ex,ey+29,253,126,a*.08,.49*(1-t));
-      }
-    }
-    function aspect(e,t,simple,still){
-      const a=e.angle,ux=cos(a),uy=sin(a),heavy=e.variant.endsWith("xuanzhong");
-      const x=e.x,y=e.y;
-      if(e.variant.startsWith("chakram")){
-        const X=x+ux*125,Y=y+uy*78;
-        for(let i=0;i<(heavy?6:4);i++) {
-          const base=tau*i/(heavy?6:4);
-          streak(u=>[X+cos(base+u*4.7)*(145-107*u),Y+sin(base+u*4.7)*(93-68*u)],t,heavy?75:55,heavy?"blood":i%2?"iris":"ivory",true,still);
-        }
-        return;
-      }
-      const spear=e.variant.startsWith("spear");
-      if(heavy) {
-        const X=x+ux*100,Y=y+uy*63;
-        seal(X,Y+14,181*lift(t*4),0,spear?"blood":"ivory",.77*(1-t));
-        const v=spear?1-lift(t*1.6):lift(t*2.8);
-        sabre(X,Y-226+v*212,spear?-1.52:1.62,302,"ivory",clamp(1.61-t*2));
-        if(!still)spray(X,Y,t,-1.48,166,24,spear?"blood":"ivory");
-        glow(X,Y,145,"blood",clamp(1.3-t*2));
-      } else {
-        const arms=spear?4:3;
-        for(let i=-arms;i<=arms;i++){
-          const u=clamp((t-Math.abs(i)*.053)*1.82),ang=a+i*(spear?.11:.075);
-          if(u<=0||u>=1)continue;
-          const d=(spear?242:339)*lift(u*1.6);
-          const X=x+cos(ang)*d,Y=y+sin(ang)*d*(spear?.64:1);
-          silk(x-sin(ang)*14*i,y+cos(ang)*14*i,X,Y,33,i%2?"ivory":"azure",1-u,true);
-          sabre(X,Y,ang,spear?94:77,i%2?"ivory":"azure",1-u*u);
-        }
-        if(spear)plate("spirit_crane",x+ux*111,y+uy*79-50,263,161,0,.56*(1-t),"screen",ux<0);
-        else plate("spirit_dragon",x+ux*135,y+uy*84-39,259,170,0,.66*(1-t),"screen",ux<0);
+
+    function step(dt) {
+      if (arena.stageEpoch !== epoch) reset();
+      if (arena.paused || cutscene.active) return;
+      // Hold slash & impact ribbons during hitStop so impact freeze frames feel razor crisp!
+      if ((arena.hitStop || 0) > 0.005) return;
+      clock += dt;
+      for (const [node, until] of lit) if (until <= clock) { delete node.dataset.struck; lit.delete(node); }
+      for (let i = pool.length - 1; i >= 0; i--) {
+        const e = pool[i];
+        e.t = (clock - e.start) / e.len;
+        if (e.t >= 1) pool.splice(i, 1);
       }
     }
 
-    function effect(e,t,low,still){
-      const {x,y,k,angle:a}=e;
-      const fade=clamp((1-e.t)*1.8);
-      if(e.kind==="swing")return slash(e,t,low,still);
-      if(e.kind==="aspect")return aspect(e,t,low,still);
-      if(e.kind==="volley"){
-        const n=Math.max(3,Math.min(9,e.count||5));
-        for(let i=0;i<n;i++){
-          const d=a+(2*i/(n-1)-1)*e.arc,r=lift(t*1.72)*e.reach;
-          const endX=x+cos(d)*r,endY=y+sin(d)*r;
-          const b=clamp(1.54*t-.49);
-          silk(x+cos(d)*r*b,y+sin(d)*r*b,endX,endY,49,e.powered?"ivory":"azure",fade,true);
-          sabre(endX,endY,d,76,e.powered?"ivory":"azure",fade);
+    function hit(target, a, dmg, crit, heavy, execute, source = "player") {
+      const old = recent.get(target);
+      if (!execute && !heavy && old && clock - old.start < .065) {
+        old.count = Math.min(4, old.count + 1);
+        return;
+      }
+      const dir = Number.isFinite(a) ? a : 0;
+      const contact = emit(execute ? "finish" : "hit", {
+        x: target.x - cos(dir) * (target.r || 26) * .28,
+        y: target.y - 14 - (target.airborneZ || 0),
+        angle: dir,
+        count: 1,
+        crit,
+        heavy,
+        damage: dmg,
+        source,
+        k: execute ? "blood" : crit ? "ivory" : heavy ? "iris" : "azure"
+      });
+      recent.set(target, contact);
+      // Reliable contact SFX for light attacks (even projectiles / ticks, throttled smoothly)
+      if (!heavy && !crit && clock - soundAt > .072) {
+        soundAt = clock;
+        Sound.swordContact(target.x, Boolean(target.wardHp || target.frontShieldHp || target.isDummy), current ? current.step : 0);
+      }
+    }
+
+    function drawTargetFootArcs(targets, color) {
+      if (!targets || !targets.length) return;
+      for (const e of targets) {
+        if (!e || e.hp <= 0) continue;
+        const r = (e.r || 24) + 10;
+        ctx.save();
+        ctx.translate(e.x, e.y + 18);
+        ctx.scale(1, .55);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, -Math.PI * .76, Math.PI * .76);
+        ctx.strokeStyle = "#06141d"; ctx.lineWidth = 4.5; ctx.stroke();
+        ctx.strokeStyle = color; ctx.lineWidth = 2.0; ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function ground(still, dangerWeight = 0) {
+      if (!game || photoMode.active || cutscene.active || arena.cloudFlight?.active) return;
+      rainSpirits.floor(dangerWeight);
+      const p = arena.player;
+      const dim = 1 - Math.min(0.55, dangerWeight * 0.55);
+
+      // Unified right-click charge volley preview (replaces immediately when spirit threshold reached!)
+      if (duelControl.charging) {
+        if (duelControl.spiritAimed) return;
+        const rightInfo = typeof combatIntent !== "undefined" ? combatIntent.describeRightAction() : null;
+        const angle = atan2(pointer.y - p.y, pointer.x - p.x);
+        const r = duelControl.volleyRange, m = duelControl.spread;
+        const readyVolley = duelControl.charge >= 1;
+        const empowered = Boolean(rightInfo && rightInfo.cost && rightInfo.cost.empowered);
+        const strokeCol = readyVolley ? (empowered ? "#ffdf8d" : "#99e5db") : "#74c9be";
+
+        place(p.x, p.y, angle, dim);
+        const g = ctx.createLinearGradient(0, 0, r, 0);
+        g.addColorStop(0, readyVolley ? (empowered ? "rgba(255,223,141,0.13)" : "rgba(153,229,219,0.11)") : "rgba(153,229,219,0.06)");
+        g.addColorStop(1, "rgba(153,229,219,0.02)");
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, -m, m); ctx.closePath();
+        ctx.fillStyle = g; ctx.fill();
+        // Ink-backed dashed preview boundary
+        ctx.setLineDash([12, 8]);
+        ctx.strokeStyle = "rgba(6,20,29,0.75)"; ctx.lineWidth = 4.4; ctx.stroke();
+        ctx.strokeStyle = strokeCol; ctx.lineWidth = readyVolley ? 2.1 : 1.5; ctx.stroke();
+        ctx.setLineDash([]);
+        // Crisp directional fan ribs + hovering painted spirit swords
+        const swordCount = empowered ? 5 : 3;
+        for (let j = 0; j < swordCount; j++) {
+          const frac = swordCount === 1 ? 0 : (2 * j / (swordCount - 1) - 1);
+          const a = frac * m * 0.82;
+          const dist = 84 + duelControl.charge * 34;
+          sabre(cos(a) * dist, sin(a) * dist, a, 58 + duelControl.charge * 18, empowered ? "ivory" : "azure", readyVolley ? 0.92 : 0.6);
+        }
+        ctx.restore();
+
+        // Highlight every enemy predicted to be hit by this volley
+        if (rightInfo && rightInfo.targetsPreview) {
+          drawTargetFootArcs(rightInfo.targetsPreview, strokeCol);
         }
         return;
       }
-      if(e.kind==="burst"){
-        const n=Math.max(1,Math.min(6,e.marks)),col=n>=5?"blood":"azure";
-        const distance=116-85*lift(t*4);
-        for(let i=0;i<n;i++){
-          const b=i*tau/n+.2;
-          sabre(x+cos(b)*distance,y+sin(b)*distance,b+Math.PI,90,col,clamp((.61-t)*3));
+
+      // Focused enemy soft/hard-lock foot reticle
+      const foe = duelControl.subject;
+      if (!foe || foe.hp <= 0 || (arena.sanctumMode && !arena.dojoEngageTimer && !swordRoom.active)) return;
+      const r = (foe.r || 23) + 12, n = Math.min(6, foe.swordMarks || 0);
+      const isExec = bladeExecutionReady(foe, p);
+      const tag = isExec ? "blood" : n === 6 ? "ivory" : "azure";
+      place(foe.x, foe.y + 22, 0, dim);
+      ctx.scale(1, .52);
+      for (let j = 0; j < 3; j++) {
+        const a = j * tau / 3 + (still ? 0 : clock * .45);
+        ctx.beginPath(); ctx.arc(0, 0, r, a - .56, a + .56);
+        ctx.lineWidth = 5; ctx.strokeStyle = "#041522b8"; ctx.stroke();
+        ctx.strokeStyle = hue[tag]; ctx.lineWidth = duelControl.locked || isExec ? 2.8 : 1.6; ctx.stroke();
+      }
+      // Hard-lock diamond clasp so scroll-lock is clearly distinct from hover soft-lock
+      if (duelControl.locked) {
+        for (let j = 0; j < 4; j++) {
+          const a = j * Math.PI * 0.5 + (still ? 0 : -clock * 0.35);
+          shard((r + 6) * cos(a), (r + 6) * sin(a), a, 10, tag, 0.92);
         }
-        const q=clamp((t-.23)*2.8);
-        if(q>0){
-          glow(x,y,(60+n*12)*q,col,fade);
-          if(!still)spray(x,y,q,a,n*21,low?4:14,"ivory");
-          silk(x-74*q,y+33*q,x+95*q,y-55*q,49,"ivory",fade,true);
-        }
+      }
+      ctx.restore();
+    }
+
+    function streak(path, t, w, k, low, still) {
+      if (t < 0 || t >= 1) return;
+      const a = still ? 0 : clamp((t - .30) / .70) ** 1.6;
+      const b = still ? 1 : lift(.18 + 1.85 * t);
+      const opacity = still ? .68 : clamp(1.38 - 1.38 * t);
+      const parts = low ? 9 : 18;
+      if (!low) curve(path, a, b, w * 1.65, "ink", .86 * opacity, parts);
+      curve(path, a, b, w, k, opacity, parts);
+      if (!low) curve(path, a, b, w * .22, "ivory", .82 * opacity, parts, true);
+    }
+
+    function slash(e, t, simple, still) {
+      const { x, y, angle: a, step: s, k } = e;
+      const r = e.reach || 135, ux = cos(a), uy = sin(a);
+      const to = (d, l = 0, z = 0) => [x + ux * d - uy * l, y + .71 * (uy * d + ux * l) - z - 14];
+      const arc = (u, start, end, radius = r, z = 0) => to(radius * cos(start + u * (end - start)), radius * sin(start + u * (end - start)), z);
+      const trace = (fn, w, col, delay = 0) => streak(fn, (t - delay) / (1 - delay), w, col, simple, still);
+      const ex = e.endX ?? x + ux * r * .6, ey = (e.endY ?? y + uy * r * .55) - 6;
+      const fade = still ? .72 : clamp(1.35 - 1.35 * t);
+      const grow = still ? 1 : lift(t * 2.6);
+
+      // Execution 诛邪 / Sky Cleave 裂穹
+      if (e.move === "诛邪" || e.move === "裂穹") {
+        const isExec = e.move === "诛邪";
+        if (isExec && !simple) plate("splash_ink", ex, ey, 290 * grow, 240 * grow, a, fade * 0.72);
+        plate("vfx_slash_heavy", (x + ex) * .5, (y + ey) * .5 - 12, r * 2.1 * grow, 155, a, fade, "source-over");
+        plate("vfx_blade_clash_sparks", ex, ey - 10, 195 * grow, 195 * grow, a * .4, fade * 0.9, "lighter");
+        trace(u => to(-24 + u * r * 1.45, 0, 8), 86, isExec ? "blood" : "ivory");
+        if (isExec && t < .78) glyph(ex + 30, ey - 48, "斩", 46, "cinnabar", fade);
         return;
       }
-      if(["hit","finish","break","hurt"].includes(e.kind)) {
-        const big=e.kind==="break"||e.kind==="finish", hurt=e.kind==="hurt";
-        const r=big?135:hurt?63:(e.crit?75:41)+(e.count||1)*6;
-        const color=big?"ivory":hurt?"blood":k;
-        const angle=a+(e.count%2?-.54:.68);
-        if(big||hurt)plate("splash_ink",x,y,r*2.5,r*2.4,a,.73*fade);
-        glow(x,y,r,color,fade);
-        if(!still)spray(x,y,t,a,r,low?4:big?20:9,color);
-        for(const b of [angle,angle+1.41]) {
-          const d=(b===angle?1.63:.75)*r*(still?.74:lift(t*4+.19));
-          silk(x-d*cos(b),y-d*sin(b),x+d*cos(b),y+d*sin(b),big?49:23,color,fade,true);
-        }
-        if(big&&t<.78)glyph(x+38,y-45,e.kind==="finish"?"斩":"破",49,color,fade);
+
+      // Aerial 3-step combo
+      if (e.air) {
+        const dir = s % 2 ? -1 : 1;
+        const flipY = dir < 0;
+        place(x + ux * r * .36, y - 16, a, fade);
+        if (flipY) ctx.scale(1, -1);
+        plate("vfx_slash_crescent", 0, 0, r * 1.85 * grow, 138, 0, 0.92, "source-over");
+        ctx.restore();
+        trace(u => arc(u, -1.65 * dir, 1.55 * dir, r * .92, (u - .5) * 86), 54, "iris");
         return;
       }
-      if(e.kind==="parry"||e.kind==="slow"){
-        const gold=e.kind==="parry",col=gold?"ivory":"iris";
-        const r=52+lift(t*2)*119;
-        if(gold) {
-          silk(x-r,y+22,x+r,y-22,62,"ivory",fade,true);
-          silk(x-29,y-r,x+29,y+r,32,"ivory",fade,true);
-          glow(x,y,121,"ivory",fade);
-        }
-        for(let j=0;j<(low?8:18);j++){
-          const v=tau*j/(low?8:18),dx=r*cos(v),dy=r*sin(v);
-          if(gold)shard(x+dx,y+dy*.66,v,22*fade,col);
-          else{
-            place(x+dx,y+dy*.72,v+t*.59,fade);
-            ctx.fillStyle=j%2?"#7796fdad":"#b4f7ffcc";
-            ctx.beginPath();ctx.moveTo(17,-7);ctx.lineTo(-10,4);ctx.lineTo(-1,15);ctx.closePath();ctx.fill();
-            line(-10,4,17,-7,1.2,"#fff");ctx.restore();
+
+      // Backswing 回锋: restrained, tight single sweep
+      if (e.move === "回锋") {
+        place(x + ux * r * .34, y - 12, a, fade * 0.85);
+        ctx.scale(1, -0.78);
+        plate("vfx_slash_crescent", 0, 0, r * 1.45 * grow, 92, 0, 0.85, "source-over");
+        ctx.restore();
+        return;
+      }
+
+      // Mortal/Qi 4 Derived Follow-ups: 挑月 / 穿云 / 归潮 / 落星
+      if (e.follow) {
+        if (s === 0 || e.move === "挑月") {
+          // Rising upward crescent + golden feather sparks
+          place(x + ux * r * .46, y - 28 * grow, a - (ux >= 0 ? .45 : -.45), fade);
+          plate("vfx_slash_crescent", 0, 0, r * 1.75 * grow, 132, 0, 0.95, "source-over");
+          plate("vfx_slash_heavy", 8, -14, r * 1.35 * grow, 86, 0, 0.58, "lighter");
+          ctx.restore();
+          if (!simple && !still) spray(ex, ey - 24, t, -1.57, 110, 12, "ivory");
+        } else if (s === 1 || e.move === "穿云") {
+          // Dragon-lance horizontal thrust corridor matching exact reach 212
+          plate("vfx_thrust_lance", x + ux * r * .52, y + uy * r * .36 - 14, r * 1.28 * grow, 122, a, fade, "source-over");
+          spearSprite(x + ux * r * (.28 + .56 * grow), y + uy * r * .71 * (.28 + .56 * grow) - 14, a, 126, "ivory", fade * 0.88);
+          if (!simple && !still) plate("vfx_blade_clash_sparks", ex, ey - 10, 130 * grow, 130 * grow, a, fade * 0.75, "lighter");
+        } else if (s === 2 || e.move === "归潮") {
+          // Sword-lotus inward vortex ring (r = 182)
+          seal(x, y + 6, r * (0.98 - 0.14 * t), -t * 2.1, "azure", fade * 0.92, 0.71, "vfx_ink_dragon_slash");
+          if (!simple) {
+            for (let j = 0; j < 2; j++) {
+              trace(u => arc(u, j * Math.PI, j * Math.PI + 3.4, r * (1 - u * .74), -12 + 24 * u), 44, j ? "ivory" : "azure");
+            }
+          }
+        } else {
+          // 落星: plunging gilded blade + crater shockwave at exact (endX, endY)
+          const fall = still ? 1 : lift(t * 2.8);
+          sabre(ex, ey - 185 * (1 - fall) - 24, Math.PI * .5, 165, "ivory", clamp(1.3 - t * 1.4));
+          if (t > .12 || still) {
+            const q = still ? .45 : clamp((t - .12) / .88);
+            seal(ex, ey + 14, (e.width || 115) * 1.15 * lift(q * 3.2), q * .35, "ivory", (1 - q) * 0.95, 0.71, "vfx_sky_meteor_plunge");
+            if (!simple) plate("splash_ink", ex, ey + 16, 210, 138, a * .1, (1 - q) * 0.45);
           }
         }
         return;
       }
-      if(e.kind==="dash"||e.kind==="blink"){
-        const bx=e.endX??arena.player.x,by=e.endY??arena.player.y;
-        const v=lift(t*1.45), off=e.kind==="blink"?30:15;
-        for(let n=-1;n<=1;n++){
-          const r=n*off;
-          const c=n===0?"azure":e.kind==="dash"?"ivory":"iris";
-          silk(x-sin(a)*r,y+cos(a)*r-9,x+(bx-x)*v,y+(by-y)*v,36+11*Math.abs(n),c,fade*.82,true);
+
+      // Spear thrust normal swing
+      if (e.shape === "thrust" || e.weapon === "spear") {
+        plate("vfx_thrust_lance", x + ux * r * .48, y + uy * r * .34 - 14, r * 1.18 * grow, 94, a, fade * 0.94, "source-over");
+        spearSprite(x + ux * r * (.35 + .45 * grow), y + uy * r * .71 * (.35 + .45 * grow) - 14, a, 110, k, fade * 0.85);
+        return;
+      }
+
+      // Chakram normal swing
+      if (e.weapon === "chakram") {
+        chakramSprite(ex, ey - 8, clock * 8 + a, (e.width || 68) * (0.7 + 0.35 * grow), "iris", fade * 0.95, 0.71);
+        seal(ex, ey + 6, (e.width || 72) * 1.05, t * 2.6, "iris", fade * 0.55, 0.71, "vfx_ink_dragon_slash");
+        return;
+      }
+
+      // Ground 4-Step Sword Combo (each step has a distinct silhouette & ink/jade/gold rhythm)
+      if (s === 0) {
+        // 斜月: single crisp rising diagonal jade-ink crescent
+        place(x + ux * r * .42, y + uy * r * .28 - 14, a, fade);
+        ctx.scale(1, 0.78);
+        plate("vfx_slash_crescent", 0, 0, r * 1.72 * grow, 118, 0, 0.94, "source-over");
+        ctx.restore();
+        if (!simple) trace(u => arc(u, -1.0, 1.0, r * .94, 24 * u - 14), 34, k);
+      } else if (s === 1) {
+        // 双龙: twin staggered counter-crossing strokes matching exact 0.82 rad arc!
+        place(x + ux * r * .44, y + uy * r * .30 - 14, a, fade);
+        ctx.scale(1, -0.74);
+        plate("vfx_slash_crescent", 0, 0, r * 1.62 * grow, 108, 0, 0.92, "source-over");
+        ctx.restore();
+        if (t > .10 || still) {
+          const t2 = still ? .45 : clamp((t - .10) / .90);
+          const g2 = still ? 1 : lift(t2 * 2.8);
+          place(x + ux * r * .48, y + uy * r * .32 - 18, a, clamp(1.3 - 1.3 * t2));
+          ctx.scale(1, 0.72);
+          plate("vfx_slash_heavy", 6, 0, r * 1.56 * g2, 92, 0, 0.82, "source-over");
+          ctx.restore();
+        }
+      } else if (s === 2) {
+        // 剑轮: closed 360° sword-ring + spinning painted lotus wheel
+        seal(x, y + 6, r * (0.78 + 0.24 * grow), t * 3.1, "azure", fade * 0.85, 0.71, "vfx_ink_dragon_slash");
+        chakramSprite(x, y - 6, a + t * 5.2, r * 0.56 * grow, "ivory", fade * 0.65, 0.71);
+        if (!simple) trace(u => arc(u, -2.0, 3.6, r * .96, 16 * sin(Math.PI * u)), 42, k);
+      } else {
+        // 青莲落星: dramatic golden-jade vertical cleave -> grounded blooming sword-lotus
+        const fall = still ? 1 : lift(t * 2.6);
+        place(ex - ux * 16 * (1 - fall), ey - 46 * (1 - fall), a * .2 + (ux >= 0 ? .52 : -.52), fade);
+        plate("vfx_slash_heavy", 0, 0, r * 1.48 * grow, 142, 0, 0.94, "source-over");
+        ctx.restore();
+        seal(ex, ey + 14, (e.width || 96) * 1.12 * lift(t * 3.4), t * .55, "ivory", fade * 0.92, 0.71, "vfx_ink_dragon_slash");
+        if (e.contact && !simple) plate("splash_ink", ex, ey + 18, 220, 132, a * .08, 0.48 * fade);
+      }
+    }
+
+    // Six Aspects: anchored to REAL hit centers & radii (zero hardcoded offsets, zero polygon swords!)
+    function aspect(e, t, simple, still) {
+      const a = e.angle, ux = cos(a), uy = sin(a);
+      const heavy = String(e.variant || "").endsWith("xuanzhong");
+      const x = e.x, y = e.y;
+      const hx = e.hitX ?? (x + ux * 105), hy = e.hitY ?? (y + uy * 66);
+      const rad = e.radius || 165;
+      const fade = still ? .72 : clamp((1 - t) * 1.65);
+
+      if (String(e.variant || "").startsWith("chakram")) {
+        if (heavy) {
+          // 乾坤重锯: anchored to real (112, 70), r=160
+          seal(hx, hy + 10, rad * lift(t * 3.2), t * 2.4, "blood", fade * 0.85, 0.71, "vfx_sky_meteor_plunge");
+          chakramSprite(hx, hy - 6, t * 7.8, rad * 0.76, "blood", fade, 0.71);
+          plate("vfx_blade_clash_sparks", hx, hy - 8, rad * 1.35, rad * 1.35, t * 2.2, fade * 0.8, "lighter");
+        } else {
+          // 日月旋涡: twin counter-spinning wheels at real positions (hx-28, hy) & (hx+28, hy)
+          for (const side of [-28, 28]) {
+            seal(hx + side, hy + 10, 118 * lift(t * 3), (side < 0 ? 1 : -1) * t * 3.2, side < 0 ? "azure" : "iris", fade * 0.78, 0.71, "vfx_ink_dragon_slash");
+            chakramSprite(hx + side, hy - 6, (side < 0 ? 1 : -1) * t * 7.5, 72, "iris", fade * 0.92, 0.71);
+          }
         }
         return;
       }
-      if(e.kind==="walk"){shard(x,y,Math.PI/2,16,"ivory",fade);return;}
-      const land=e.kind==="land";
-      seal(x,y+20,lift(t*2.5)*(land?172:83),t*.21,land?"ivory":"azure",fade);
-      if(!still)spray(x,y,t,-1.56,land?142:55,12,land?"blood":"azure");
-    }
-    function front(still,quality,danger){
-      if(!game||cutscene.active)return;
-      const simple=!!(quality>0||danger||still||pool.length>12);
-      pigment.companion(still,simple,danger);
-      for(const e of pool){
-        if(e.t>1 || (quality>1 && e.kind==="hit"&&!e.crit))continue;
-        ctx.save();
-        ctx.globalAlpha=(e.contact===false?.49:1)*(danger?.6:1)*(still?.65:1);
-        effect(e,still?.41:e.t,simple,still);
-        ctx.restore();
-      }
-      if(photoMode.active||arena.cloudFlight?.active||arena.bladeClash)return;
-      const p=arena.player;
-      const held=duelControl.heldSeconds;
-      if(held>.075){
-        const f=clamp(held/rainSpirits.threshold),s=duelControl.spiritAimed;
-        line(p.x-46,p.y+49,p.x+46,p.y+49,6,"#051321");
-        line(p.x-46,p.y+49,p.x-46+92*f,p.y+49,3,s?"ivory":"azure");
-        shard(p.x-46+92*.25/rainSpirits.threshold,p.y+49,Math.PI/2,6,"ivory");
-      }else if(p.comboWindow>0){
-        const armed=duelControl.secondaryMode()==="follow";
-        for(let j=0;j<4;j++)shard(p.x-22.5+j*15,p.y+50,-1.07,10,j<=p.comboStep?(armed?"ivory":"azure"):"#495968",j<=p.comboStep?1:.36);
-      }
-    }
-    function sync(){
-      const box=document.getElementById("blade-cue");if(!box||!game)return;
-      const p=arena.player,foe=duelControl.subject;
-      const secondary=duelControl.secondaryMode(),cut=secondary==="follow";
-      const marked=arena.enemies.reduce((s,e)=>s+(e.hp>0?e.swordMarks||0:0),0);
-      const title=document.getElementById("blade-move"),hint=document.getElementById("blade-next");
-      let name="",next="",ink="jade",amount=1;
-      if(duelControl.charging){
-        const empowered=duelControl.spiritAimed;
-        name=empowered?(rainSpirits.form()==="crane"?"青鸾引风":"赤鲤回潮"):"万剑齐射";
-        next=empowered?"松开唤灵":duelControl.charge>=1?(rainSpirits.ready()?"松开齐射 · 续蓄唤灵":"松开齐射"):"按住右键瞄准";
-        amount=clamp(duelControl.heldSeconds/(rainSpirits.ready()?rainSpirits.threshold:.25));
-        if(empowered)ink="gold";
-      }else if(rainSpirits.windowLeft()>0){
-        name=rainSpirits.form()==="carp"?"锦鳞护身":"回风追击";
-        next="再按 0";ink="gold";amount=rainSpirits.windowLeft();
-      }else if(secondary==="plunge"){name="凌霄 "+(p.airComboStep||0)+"/3";next="右键坠劈";amount=clamp(p.z/90);}
-      else if(bladeExecutionReady(foe,p)&&(cut||p.recallCd<=0)){name="剑印已成";next="右键处决";ink="red";}
-      else if(cut){
-        name=(current && clock-current.start<.86?current.move:"剑势")||"剑舞";
-        next="右键  "+getBladeFollowupName();ink="gold";
-        amount=clamp((p.comboWindow-BLADE_RESPONSE.respite)/(current?.window||.52));
-      }else if(praise&&clock-praise.start<.75){
-        name=({parry:"识破",slow:"凝时",break:"破势",finish:"诛邪",volley:"穿云",land:"陨星"})[praise.kind]||praise.move||"切手";
-        next=marked>0&&p.recallCd<=0?"右键爆印 ×"+marked:"左键追击";
-        amount=1-(clock-praise.start)/.75;
-      }else if(marked&&(!arena.sanctumMode||arena.dojoEngageTimer>0)){
-        name="剑印 ×"+marked;next=p.recallCd>0?"回剑 "+p.recallCd.toFixed(1)+" s":"右键爆印";
-        amount=clamp((foe?.swordMarks||0)/6);
-      }
-      if(duelControl.notice){name=name||"剑诀";next=duelControl.notice;ink="red";}
-      const busy=arena.paused||arena.bladeClash||arena.tribulation||arena.titanDualClash||arena.titanClimbCine||arena.cloudFlight?.active||arena.clearSettle?.active||photoMode.active;
-      box.hidden=!name||!!busy;
-      if(!box.hidden){
-        if(title.textContent!==name)title.textContent=name;
-        if(hint.textContent!==next)hint.textContent=next;
-        if(box.dataset.tone!==ink)box.dataset.tone=ink;
-        box.style.setProperty("--link",amount.toFixed(3));
-      }
-    }
-    function projectile(pr){
-      const a=Number.isFinite(pr.ang)?pr.ang:Math.atan2(pr.vy,pr.vx);
-      const k=pr.kind==="twin_x"?"ivory":tint(pr.color);
-      if(pr.kind==="crescent"||pr.kind==="twin_x"){
-        place(pr.x,pr.y,a);
-        const r=Math.max(28,pr.r);
-        curve(u=>[sin(u*Math.PI)*r*.48-13,(u-.5)*r*1.42],0,1,39,k,.91,9);
-        silk(-r*1.3,0,r*.44,0,23,k,.72,true);
-        ctx.restore();
-      }else{
-        place(pr.x,pr.y,a);
-        silk(-84,0,7,0,29,k,.87,true);shard(0,0,0,20,k);
-        ctx.restore();
-      }
-    }
-    return {emit,step,reset,ground,front,hit,pulse,sync,projectile,
-      get aim(){return current&&clock-current.start<.145?current.angle:null;}};
-  })();
 
+      const spear = String(e.variant || "").startsWith("spear");
+      if (heavy) {
+        if (spear) {
+          // 破军挑山: earth-shattering rising golden dragon-spear launch (r=180)
+          const rise = still ? .65 : lift(t * 2.2);
+          seal(hx, hy + 12, rad * lift(t * 3.5), t * .4, "blood", fade * 0.92, 0.65, "vfx_sky_meteor_plunge");
+          spearSprite(hx, hy + 30 - rise * 145, -Math.PI * .5, 220, "ivory", clamp(1.35 - t * 1.5));
+          if (!simple) plate("splash_ink", hx, hy + 14, rad * 1.5, rad * 0.95, 0, fade * 0.55);
+        } else {
+          // 巨阙开天: colossal falling spirit greatsword into exact r=175 crater
+          const drop = still ? 1 : lift(t * 3.0);
+          seal(hx, hy + 12, rad * lift(t * 3.4), t * .3, "ivory", fade * 0.94, 0.68, "vfx_sky_meteor_plunge");
+          sabre(hx, hy - 220 * (1 - drop) - 34, Math.PI * .5, 255, "ivory", clamp(1.45 - t * 1.5));
+          if (!simple) plate("splash_ink", hx, hy + 16, rad * 1.55, rad * 0.98, 0, fade * 0.56);
+        }
+        if (!still && !simple) spray(hx, hy, t, -1.52, rad * 0.85, 16, spear ? "blood" : "ivory");
+      } else {
+        if (spear) {
+          // 百鸟朝凤: fan of painted dragon-spear thrust lances across real r=165 zone
+          for (let i = -3; i <= 3; i++) {
+            const u = still ? .55 : clamp((t - Math.abs(i) * .04) * 2.0);
+            if (u <= 0 || u >= 1) continue;
+            const ang = a + i * .12;
+            const d = (110 + 130 * lift(u * 1.5));
+            plate("vfx_thrust_lance", x + cos(ang) * d * .68, y + sin(ang) * d * .48 - 12, 195 * lift(u * 2), 62, ang, (1 - u) * 0.86, "source-over");
+          }
+          plate("spirit_crane", hx, hy - 48, 228, 142, 0, fade * 0.62, "screen", ux < 0);
+        } else {
+          // 游龙七刺: 7 painted jade spirit swords streaking forward with dragon aura
+          for (let i = -3; i <= 3; i++) {
+            const u = still ? .55 : clamp((t - Math.abs(i) * .038) * 1.85);
+            if (u <= 0 || u >= 1) continue;
+            const ang = a + i * .075;
+            const d = 310 * lift(u * 1.45);
+            const sx = x + cos(ang) * d, sy = y + sin(ang) * d;
+            silk(x - sin(ang) * 10 * i, y + cos(ang) * 10 * i, sx, sy, 22, i % 2 ? "ivory" : "azure", (1 - u) * 0.72, true);
+            sabre(sx, sy, ang, 82, i % 2 ? "ivory" : "azure", 1 - u * u);
+          }
+          plate("spirit_dragon", x + ux * 125, y + uy * 78 - 38, 240, 158, 0, fade * 0.62, "screen", ux < 0);
+        }
+      }
+    }
+
+    function effect(e, t, low, still) {
+      const { x, y, k, angle: a } = e;
+      const fade = clamp((1 - e.t) * 1.75);
+
+      if (e.kind === "swing") return slash(e, t, low, still);
+      if (e.kind === "aspect") return aspect(e, t, low, still);
+
+      if (e.kind === "switch_slash") {
+        seal(x, y - 8, 128 * lift(t * 3.2), t * 2.5, "ivory", fade * 0.92, 0.78, "vfx_switch_yin_yang");
+        plate("vfx_slash_crescent", x + cos(a) * 52, y + sin(a) * 34 - 14, 240, 128, a, fade * 0.9, "source-over");
+        plate("vfx_slash_heavy", x + cos(a) * 58, y + sin(a) * 38 - 16, 220, 114, a + .18, fade * 0.72, "lighter");
+        return;
+      }
+
+      if (e.kind === "volley") {
+        const n = Math.max(3, Math.min(9, e.count || 5));
+        for (let i = 0; i < n; i++) {
+          const d = a + (2 * i / (n - 1) - 1) * e.arc;
+          const r = lift(t * 1.78) * e.reach;
+          const endX = x + cos(d) * r, endY = y + sin(d) * r;
+          const b = clamp(1.56 * t - .48);
+          silk(x + cos(d) * r * b, y + sin(d) * r * b, endX, endY, 32, e.powered ? "ivory" : "azure", fade * 0.78, true);
+          sabre(endX, endY, d, 84, e.powered ? "ivory" : "azure", fade);
+        }
+        return;
+      }
+
+      if (e.kind === "burst") {
+        const n = Math.max(1, Math.min(6, e.marks || 1));
+        const col = n >= 5 ? "blood" : "azure";
+        const distance = 112 - 84 * lift(t * 3.8);
+        for (let i = 0; i < n; i++) {
+          const b = i * tau / n + .24;
+          sabre(x + cos(b) * distance, y + sin(b) * distance, b + Math.PI, 86, col, clamp((.56 - t) * 3.2));
+        }
+        const q = clamp((t - .20) * 2.8);
+        if (q > 0) {
+          plate("splash_ink", x, y, (110 + n * 16) * q, (95 + n * 14) * q, a, fade * 0.62);
+          plate("vfx_blade_clash_sparks", x, y - 6, (125 + n * 18) * q, (125 + n * 18) * q, a, fade * 0.94, "lighter");
+          if (!still) spray(x, y, q, a, n * 19, low ? 4 : 12, "ivory");
+        }
+        return;
+      }
+
+      if (["hit", "finish", "break", "shield_break", "hurt"].includes(e.kind)) {
+        const big = e.kind === "break" || e.kind === "finish";
+        const shield = e.kind === "shield_break";
+        const hurt = e.kind === "hurt";
+        const r = big ? 132 : shield ? 96 : hurt ? 62 : (e.crit ? 72 : 38) + (e.count || 1) * 5;
+        const color = big ? "ivory" : shield ? "azure" : hurt ? "blood" : k;
+        if (big || hurt) plate("splash_ink", x, y, r * 2.1, r * 1.9, a, .70 * fade);
+        if (big || shield || e.crit) {
+          plate("vfx_blade_clash_sparks", x, y, r * 1.85 * lift(t * 3.8 + .25), r * 1.85 * lift(t * 3.8 + .25), a, fade * 0.95, "lighter");
+        } else {
+          // Clean local white-jade pinpoint flash + directional needle sparks (no muddy bloom pileup!)
+          glow(x, y, r * .88, color, fade * 0.85);
+          const d = r * 1.25 * (still ? .72 : lift(t * 4.5 + .18));
+          silk(x - d * cos(a), y - d * sin(a), x + d * cos(a), y + d * sin(a), 18, color, fade * 0.92, true);
+        }
+        if (!still) spray(x, y, t, a, r, low ? 3 : big ? 16 : 7, color);
+        if (big && t < .76) glyph(x + 36, y - 44, e.kind === "finish" ? "斩" : "破", 48, color, fade);
+        if (shield && t < .72) glyph(x + 28, y - 36, "碎", 36, "ivory", fade);
+        return;
+      }
+
+      if (e.kind === "parry" || e.kind === "clash_spark") {
+        const sc = e.kind === "clash_spark" ? 0.72 : 1.0;
+        const sz = (145 + lift(t * 2.8) * 140) * sc;
+        plate("splash_ink", x, y, sz * 0.92, sz * 0.85, a, fade * 0.56);
+        plate("vfx_blade_clash_sparks", x, y, sz, sz, a * .35, fade, "lighter");
+        if (!still && !low) spray(x, y, t, a, 125 * sc, 12, "ivory");
+        if (e.kind === "parry" && t < .68) glyph(x + 34, y - 46, "反", 42, "ivory", fade);
+        return;
+      }
+
+      if (e.kind === "slow") {
+        // Red perfect dodge: luminous time-dilation ring at old position + cool indigo-jade streak to new position
+        const r = 46 + lift(t * 2.2) * 115;
+        seal(x, y + 6, r, t * .6, "iris", fade * 0.86, 0.65, "vfx_celestial_time_dial");
+        if (Number.isFinite(e.endX) && Number.isFinite(e.endY)) {
+          silk(x, y - 22, e.endX, e.endY - 22, 42, "azure", fade * 0.76, true);
+        }
+        if (!low) {
+          for (let j = 0; j < 10; j++) {
+            const v = tau * j / 10 + t * .4;
+            shard(x + r * cos(v), y + r * sin(v) * .64, v, 15 * fade, j % 2 ? "iris" : "azure", fade);
+          }
+        }
+        return;
+      }
+
+      if (e.kind === "dash" || e.kind === "blink") {
+        const bx = e.endX ?? arena.player.x, by = e.endY ?? arena.player.y;
+        const v = lift(t * 1.55), off = e.kind === "blink" ? 26 : 14;
+        for (let n = -1; n <= 1; n++) {
+          const r = n * off;
+          const c = n === 0 ? "azure" : e.kind === "dash" ? "ivory" : "iris";
+          silk(x - sin(a) * r, y + cos(a) * r - 12, x + (bx - x) * v, y + (by - y) * v - 12, 26 + 8 * Math.abs(n), c, fade * .76, true);
+        }
+        if (e.kind === "blink") sabre(x + (bx - x) * v, y + (by - y) * v - 14, a, 92, "azure", fade);
+        return;
+      }
+
+      if (e.kind === "walk") {
+        // Subtle ink-jade click foot ripple in safe zone
+        ctx.save();
+        ctx.translate(x, y); ctx.scale(1, 0.56);
+        ctx.beginPath(); ctx.arc(0, 0, 8 + t * 18, 0, tau);
+        ctx.strokeStyle = "#99e5db"; ctx.globalAlpha = fade * 0.72; ctx.lineWidth = 1.8; ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (e.kind === "vault") {
+        seal(x, y + 14, 72 + lift(t * 2.5) * 68, t * .8, "azure", fade * 0.92, 0.58, "vfx_ink_dragon_slash");
+        if (!still) spray(x, y, t, -1.57, 92, 10, "azure");
+        return;
+      }
+
+      // leap / land
+      const land = e.kind === "land";
+      seal(x, y + 16, lift(t * 2.6) * (land ? 168 : 76), t * .25, land ? "ivory" : "azure", fade * 0.95, 0.62, land ? "vfx_sky_meteor_plunge" : "vfx_ink_dragon_slash");
+      if (land && !low) plate("splash_ink", x, y + 18, 220, 130, 0, fade * 0.45);
+      if (!still) spray(x, y, t, -1.56, land ? 132 : 48, 10, land ? "blood" : "azure");
+    }
+
+    function front(still, quality, dangerWeight = 0) {
+      if (!game || cutscene.active) return;
+      const dw = typeof dangerWeight === "number" ? dangerWeight : (dangerWeight ? 1 : 0);
+      const simple = Boolean(quality > 0 || dw > 0.5 || still || pool.length > 14);
+      pigment.companion(still, simple, dw);
+      const dangerDim = 1 - dw * 0.48;
+      for (const e of pool) {
+        if (e.t > 1 || (quality > 1 && e.kind === "hit" && !e.crit)) continue;
+        ctx.save();
+        const isCounterFeedback = e.kind === "parry" || e.kind === "slow" || e.kind === "vault" || e.kind === "break" || e.kind === "finish";
+        ctx.globalAlpha = (e.contact === false ? .54 : 1) * (isCounterFeedback ? 1 : dangerDim) * (still ? .72 : 1);
+        effect(e, still ? .42 : e.t, simple, still);
+        ctx.restore();
+      }
+
+      if (photoMode.active || arena.cloudFlight?.active || arena.bladeClash) return;
+      const p = arena.player;
+      const held = duelControl.heldSeconds;
+      // Clean thin charge gauge with distinct 0.25s (齐射) and 0.58s (唤灵) notches
+      if (held > .075) {
+        const spiritCan = rainSpirits.ready();
+        const maxT = spiritCan ? rainSpirits.threshold : duelControl.chargeSec;
+        const f = clamp(held / maxT);
+        const s = duelControl.spiritAimed;
+        const barW = 92, x0 = p.x - barW / 2, y0 = p.y + 46;
+        line(x0 - 2, y0, x0 + barW + 2, y0, 7, "#06141d", 0.88);
+        line(x0, y0, x0 + barW * f, y0, 3.2, s ? "ivory" : (held >= duelControl.chargeSec ? "#99e5db" : "azure"), 0.96);
+        if (spiritCan) {
+          // Notch at 0.25s volley threshold
+          const nx = x0 + barW * (duelControl.chargeSec / rainSpirits.threshold);
+          line(nx, y0 - 5, nx, y0 + 5, 2, "#fff5d6", 0.9);
+        }
+      } else if ((p.comboWindow || 0) > 0 && dw < 0.5) {
+        // Distinct horizontal 4-dash cadence pips under player (clearly different from vertical sword marks on enemies!)
+        const armed = duelControl.secondaryMode() === "follow";
+        for (let j = 0; j < 4; j++) {
+          const activeStep = j <= (p.comboStep || 0);
+          const sx = p.x - 24 + j * 16, sy = p.y + 46;
+          line(sx - 5, sy, sx + 5, sy, 4.4, "#06141d", activeStep ? 0.8 : 0.4);
+          line(sx - 4, sy, sx + 4, sy, 2.2, activeStep ? (armed ? "ivory" : "azure") : "#495968", activeStep ? 0.95 : 0.35);
+        }
+      }
+    }
+
+    // Unified Action Cue sync driven 100% by combatIntent (zero logic duplication!)
+    function sync() {
+      const box = document.getElementById("blade-cue");
+      if (!box || !game) return;
+      const busy = arena.paused || arena.bladeClash || arena.tribulation || arena.titanDualClash ||
+        arena.titanClimbCine || arena.cloudFlight?.active || arena.clearSettle?.active ||
+        photoMode.active || cutscene.active || drawerOpen || isWelcomeScreenVisible();
+
+      if (busy) {
+        if (!box.hidden) box.hidden = true;
+        return;
+      }
+
+      const leftInfo = combatIntent.describeLeftAction();
+      const rightInfo = combatIntent.describeRightAction();
+      const dashKey = combatIntent.primaryBindingOnly("dash");
+      const dashCd = arena.player?.dashCd || 0;
+      const spiritInfo = combatIntent.describeSpiritCrest();
+
+      // Update the crisp bottom-left action cue strip (`当前招式` matching v4-guide-priority.webp)
+      const leftSlot = document.getElementById("cue-left-move");
+      const rightSlot = document.getElementById("cue-right-move");
+      const rightKeyEl = document.getElementById("cue-right-key");
+      const dashSlot = document.getElementById("cue-dash-move");
+      const dashKeyEl = document.getElementById("cue-dash-key");
+      const leftKeyEl = document.getElementById("cue-left-key");
+      const noticeEl = document.getElementById("blade-next");
+      const titleEl = document.getElementById("blade-move");
+
+      const showStrip = Boolean(!arena.sanctumMode || arena.dojoEngageTimer > 0 || swordRoom.active ||
+        duelControl.charging || spiritInfo.phase === "reply" || duelControl.notice);
+      box.hidden = !showStrip;
+      if (!showStrip) return;
+
+      const rightDisplay = rightInfo.actionId === "burst" && rightInfo.targetsPreview.length
+        ? `${rightInfo.moveName}×${rightInfo.targetsPreview.reduce((s, e) => s + (e.swordMarks || 0), 0)}`
+        : rightInfo.moveName;
+      const dashDisplay = dashCd > 0.1 ? `调息 ${dashCd.toFixed(1)}s` : "一闪";
+
+      // Primary transient callout line (only when charging, follow-up, execute, spirit reply, or notice)
+      let headline = "", sub = "", tone = rightInfo.tone || "jade", progress = 1;
+      if (duelControl.notice) {
+        headline = "提示"; sub = duelControl.notice; tone = "red"; progress = 1;
+      } else if (duelControl.charging) {
+        headline = rightInfo.moveName;
+        sub = rightInfo.subLabel;
+        tone = rightInfo.tone;
+        progress = rightInfo.duration > 0 ? clamp(rightInfo.timeLeft / rightInfo.duration) : 1;
+      } else if (rightInfo.actionId === "grab_intercept" || rightInfo.actionId === "execute") {
+        headline = rightInfo.moveName;
+        sub = `${rightInfo.binding} · ${rightInfo.subLabel}`;
+        tone = rightInfo.tone;
+        progress = rightInfo.duration > 0 ? clamp(rightInfo.timeLeft / rightInfo.duration) : 1;
+      } else if (rightInfo.actionId === "follow") {
+        headline = rightInfo.moveName;
+        sub = `${rightInfo.binding} 切手`;
+        tone = "gold";
+        progress = rightInfo.duration > 0 ? clamp(rightInfo.timeLeft / rightInfo.duration) : 1;
+      } else if (spiritInfo.phase === "reply") {
+        headline = spiritInfo.replyLabel;
+        sub = `按 ${spiritInfo.binding} 追招`;
+        tone = "gold";
+        progress = spiritInfo.windowRatio;
+      } else if (praise && clock - praise.start < .65) {
+        headline = ({ parry: "识破", slow: "凝时", break: "破势", shield_break: "碎盾", finish: "诛邪", volley: "齐射", land: "坠劈", vault: "跃破", switch_slash: "易剑斩" })[praise.kind] || praise.move || "";
+        sub = rightInfo.actionId === "burst" && rightInfo.allowed ? `${rightInfo.binding} ${rightDisplay}` : "";
+        tone = ["parry", "break", "switch_slash"].includes(praise.kind) ? "gold" : "jade";
+        progress = 1 - (clock - praise.start) / .65;
+      }
+
+      const sig = [
+        leftInfo.binding, leftInfo.moveName,
+        rightInfo.binding, rightDisplay, rightInfo.phase,
+        dashKey, dashDisplay,
+        headline, sub, tone, progress.toFixed(2)
+      ].join("|");
+      if (sig === lastCueSig) return;
+      lastCueSig = sig;
+
+      if (leftKeyEl) leftKeyEl.textContent = leftInfo.binding;
+      if (leftSlot) leftSlot.textContent = leftInfo.moveName;
+      if (rightKeyEl) rightKeyEl.textContent = rightInfo.binding;
+      if (rightSlot) {
+        rightSlot.textContent = rightDisplay;
+        rightSlot.parentElement?.classList.toggle("cue-lit", rightInfo.phase === "window" || rightInfo.phase === "charging");
+        rightSlot.parentElement?.classList.toggle("cue-dim", !rightInfo.allowed && rightInfo.phase === "blocked");
+      }
+      if (dashKeyEl) dashKeyEl.textContent = dashKey;
+      if (dashSlot) {
+        dashSlot.textContent = dashDisplay;
+        dashSlot.parentElement?.classList.toggle("cue-dim", dashCd > 0.1);
+      }
+      if (titleEl) { titleEl.textContent = headline; titleEl.hidden = !headline; }
+      if (noticeEl) { noticeEl.textContent = sub; noticeEl.hidden = !sub; }
+      box.dataset.tone = tone;
+      box.classList.toggle("has-callout", Boolean(headline || sub));
+      box.style.setProperty("--link", progress.toFixed(3));
+    }
+
+    function projectile(pr) {
+      const a = Number.isFinite(pr.ang) ? pr.ang : Math.atan2(pr.vy, pr.vx);
+      const k = pr.kind === "twin_x" ? "ivory" : tint(pr.color);
+      if (pr.kind === "crescent" || pr.kind === "twin_x") {
+        place(pr.x, pr.y, a);
+        const r = Math.max(28, pr.r);
+        plate(k === "ivory" || k === "blood" ? "vfx_slash_heavy" : "vfx_slash_crescent", -6, 0, r * 2.2, r * 1.15, Math.PI * .5, .92, "source-over");
+        silk(-r * 1.1, 0, r * .4, 0, 18, k, .62, true);
+        ctx.restore();
+      } else if (pr.kind === "chakram") {
+        chakramSprite(pr.x, pr.y, clock * 11, Math.max(22, pr.r * 0.9), k, 0.95, 0.72);
+      } else {
+        sabre(pr.x, pr.y, a, Math.max(58, (pr.r || 18) * 3.1), k, 0.96);
+      }
+    }
+
+    return {
+      emit, step, reset, ground, front, hit, pulse, sync, projectile,
+      get aim() { return current && clock - current.start < .145 ? current.angle : null; }
+    };
+  })();

@@ -10,8 +10,8 @@
       <div class="title-sub"><i></i><span>剑 阵 万 象</span><i></i></div>
       <div id="save-status-banner" role="alert" style="display:none;"></div>
       <div class="title-menu">
-        <button id="btn-continue-save" class="ink-primary" style="display:none">继续旅程</button>
-        <button id="btn-start-new" class="ink-primary">踏入青岚</button>
+        <button type="button" id="btn-continue-save" class="ink-primary" style="display:none">继续旅程</button>
+        <button type="button" id="btn-start-new" class="ink-primary">踏入青岚</button>
         <button id="blade-room-enter" type="button" title="重温初遇，试用灵契、四式、六象与神通，独立练习，不写正式进度">
           <svg viewBox="0 0 24 24" class="svg-ico" aria-hidden="true"><path d="M4 20 20 4v4L10 18M8 14l3 3m-7 3 4-4M4 4v4l4 4m8 4 4 4m-1-7-6 6M4 4l8 8"/></svg>
           自由试剑
@@ -40,9 +40,9 @@
         <svg viewBox="0 0 24 24" class="svg-ico" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
       </button>
     </div>
-    <small class="edition">月照青岚　·　V4.0</small>
+    <small class="edition">月照青岚　·　V5.0</small>
     <div id="title-custom-drawer" class="title-custom-box" role="region" aria-label="新卷道号与命格">
-        <div class="origin-head"><strong>落笔定命</strong><button id="close-origin" aria-label="收起命格">收起 ×</button></div>
+        <div class="origin-head"><strong>落笔定命</strong><button type="button" id="close-origin" aria-label="收起命格">收起 ×</button></div>
         <div class="origin-person">
           <label for="player-name-input">道号</label>
           <input id="player-name-input" type="text" maxlength="12" value="顾长青" />
@@ -54,52 +54,61 @@
         <div id="welcome-perk-grid" class="perk-grid"></div>
         <div id="origin-detail" aria-live="polite"></div>
         <div id="welcome-calamity-box"></div>
-        <button id="accept-origin" class="btn-gold">选定命格</button>
+        <button type="button" id="accept-origin" class="btn-gold">选定命格</button>
     </div>
   </section>
 
   <section id="blade-room" hidden aria-label="自由试剑">
     <div class="spar-head"><strong>自由试剑</strong><span>独立演武 · 不写存档</span></div>
     <div class="spar-tabs">
-      <button data-room-mode="jade">雨夜唤灵</button>
-      <button data-room-mode="cuts">四式切手</button>
-      <button data-room-mode="counter">迎招反制</button>
-      <button data-room-mode="aspects">三兵六象</button>
-      <button data-room-mode="arts">化神仙法</button>
+      <button type="button" data-room-mode="jade">雨夜唤灵</button>
+      <button type="button" data-room-mode="cuts">四式切手</button>
+      <button type="button" data-room-mode="counter">迎招反制</button>
+      <button type="button" data-room-mode="aspects">三兵六象</button>
+      <button type="button" data-room-mode="arts">化神仙法</button>
     </div>
     <div class="spar-exit">
-      <button id="spar-reset">复位回元</button>
-      <button id="spar-leave" data-action="return-title-safe">返回封面</button>
+      <button type="button" id="spar-reset">复位回元</button>
+      <button type="button" id="spar-leave" data-action="return-title-safe">返回封面</button>
     </div>
     <div id="spar-hint"></div>
+    <div id="spar-telemetry" class="spar-telemetry" hidden aria-live="polite"></div>
     <div id="spar-choices"></div>
   </section>
   <!-- MINIMALIST FLOATING TOP HUD -->
   <header id="top-hud">
     <div class="hud-left-stack">
       <div class="hud-left">
-        <button id="btn-open-profile" class="hud-avatar-btn" aria-label="查看修行命盘">
+        <button type="button" id="btn-open-profile" class="hud-avatar-btn" aria-label="查看修行命盘">
           <img id="hud-avatar" class="hud-avatar-img" alt="主角" />
-          <div style="text-align:left;">
-            <div style="display:flex;align-items:center;gap:5px;">
+          <div class="hud-identity-col" style="text-align:left;">
+            <div class="hud-identity-row" style="display:flex;align-items:baseline;gap:6px;">
               <span id="hud-name" class="hud-name">顾长青</span>
               <span id="hud-realm" class="realm-pill">凡人</span>
-              <span id="hud-calamity-badge" class="hud-calamity-pill" style="display:none;">🔥 劫火×1</span>
+              <span id="hud-calamity-badge" class="hud-calamity-pill" style="display:none;">一重劫火</span>
+              <span class="hud-hp-readout">
+                <span id="hud-hp-num" class="hud-hp-num">65 / 65</span>
+                <span id="hud-shield-num" class="hud-shield-num" hidden></span>
+              </span>
             </div>
             <div id="hud-age-school" style="font-size:10.5px;color:var(--text-sub);">18岁 · 尚未择法</div>
           </div>
         </button>
 
         <div class="hud-bars">
-          <div class="bar-row-mini" title="气血">
-            <div class="bar-track"><div id="hud-hp-bar" class="bar-fill bar-hp" style="width:100%"></div></div>
+          <div class="bar-row-mini bar-row-hp" title="气血与护盾">
+            <div class="bar-track">
+              <div id="hud-hp-bar" class="bar-fill bar-hp" style="width:100%"></div>
+              <div id="hud-shield-fill" class="bar-fill bar-shield" style="width:0%"></div>
+            </div>
             <b id="hud-hp-txt" class="sr-only">65/65</b>
           </div>
-          <div class="bar-row-mini" title="灵力">
+          <div class="bar-row-mini bar-row-mp" title="灵力">
             <div class="bar-track"><div id="hud-mp-bar" class="bar-fill bar-mp" style="width:100%"></div></div>
+            <span id="hud-mp-num" class="hud-bar-num" aria-hidden="true">28/28</span>
             <b id="hud-mp-txt" class="sr-only">28/28</b>
           </div>
-          <div class="bar-row-mini" title="渡劫灵气">
+          <div class="bar-row-mini bar-row-xp" title="渡劫灵气">
             <div class="bar-track"><div id="hud-xp-bar" class="bar-fill bar-xp" style="width:0%"></div></div>
             <b id="hud-xp-txt" class="sr-only">0/10</b>
           </div>
@@ -123,11 +132,6 @@
           <span id="btn-toggle-qt" role="button" tabindex="0" style="font-size:11px;color:var(--text-sub);padding:0 4px;cursor:pointer;" data-tip="折叠/展开目标追踪|保持视野清爽">▾</span>
         </div>
         <div id="qt-body-rows" class="qt-body"></div>
-      </div>
-      <div id="blade-cue" hidden aria-hidden="true">
-        <strong id="blade-move"></strong>
-        <span id="blade-next"></span>
-        <div class="link-line"></div>
       </div>
     </div>
 
@@ -170,17 +174,18 @@
 
     <div class="hud-right">
       <button type="button" id="btn-pending-rewards" class="pending-reward-pill" style="display:none;" data-action="open-pending-rewards" aria-label="待处置奖励" data-tip="待处置奖励|战斗静默后将依次呈现，也可点击主动提前处置（不越过败北/存档冲突保护）"><span>待处置</span><b id="pending-rewards-count">0</b></button>
-      <button id="btn-omen-banner" class="icon-btn active" data-tip="天时星象 (炼气期解封)|点击耗20灵石改换星象加成">
+      <button type="button" id="btn-omen-banner" class="icon-btn active" data-tip="天时星象 (炼气期解封)|点击耗20灵石改换星象加成">
+        <svg class="svg-ico" style="width:13px;height:13px;" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>
         <span id="omen-label-txt">灵潮</span>
       </button>
-      <button id="btn-goals-modal" class="goal-btn-pill" data-tip="九霄问道录 (T)|查看并领取六卷主线、宗门悬赏令与九州15星秘宝奖励！"><svg class="svg-ico" style="width:13px;height:13px;" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>目标</span><span id="goal-hud-dot" class="goal-red-dot"></span></button>
-      <button id="btn-world-map" class="map-btn-pill" data-tip="九州山海舆图 (M)|展开千里青绿山海卷：自由选择五大秘境悬赏、镇妖古塔或返回听雨洞府！"><svg class="svg-ico" style="width:13px;height:13px;" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14M15 6v14"/></svg><span>舆图</span></button>
-      <button id="btn-sanctum-hub" class="hub-btn-pill" data-tip="听雨洞府主城 · 演武论剑坪 (H)|随时返回安全宗门洞府：休整、控火炼丹、神兵淬炼与木桩演武！"><svg class="svg-ico" style="width:13px;height:13px;" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg><span>洞府</span></button>
+      <button type="button" id="btn-goals-modal" class="goal-btn-pill" data-tip="九霄问道录 (T)|查看并领取六卷主线、宗门悬赏令与九州15星秘宝奖励！"><svg class="svg-ico" style="width:13px;height:13px;" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>目标</span><span id="goal-hud-dot" class="goal-red-dot"></span></button>
+      <button type="button" id="btn-world-map" class="map-btn-pill" data-tip="九州山海舆图 (M)|展开千里青绿山海卷：自由选择五大秘境悬赏、镇妖古塔或返回听雨洞府！"><svg class="svg-ico" style="width:13px;height:13px;" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14M15 6v14"/></svg><span>舆图</span></button>
+      <button type="button" id="btn-sanctum-hub" class="hub-btn-pill" data-tip="听雨洞府主城 · 演武论剑坪 (H)|随时返回安全宗门洞府：休整、控火炼丹、神兵淬炼与木桩演武！"><svg class="svg-ico" style="width:13px;height:13px;" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg><span>洞府</span></button>
       <button type="button" id="btn-pavilion-menu" class="pavilion-trigger-btn" data-action="toggle-pavilion" data-tip="太虚仙阁|展开问道阶梯、九世轮回殿、仙乐音效与演武沙盒开关"><svg class="svg-ico" style="width:13px;height:13px;" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.2L18.5 21 12 16.8 5.5 21l2-7.8L2 9h7l3-7z"/></svg><span>仙阁 ▾</span></button>
-      <button id="btn-speed-1" class="speed-btn active sr-only" data-speed="1">1x</button>
-      <button id="btn-speed-2" class="speed-btn sr-only" data-speed="2">2x</button>
-      <button id="btn-speed-4" class="speed-btn sr-only" data-speed="4">4x</button>
-      <button id="btn-open-settings" class="icon-btn" data-tip="卷轴设置|改键位、存档导出与辅助选项"><svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M8 9h7M8 13h7"/></svg><span>卷轴</span></button>
+      <button type="button" id="btn-speed-1" class="speed-btn active sr-only" data-speed="1">1x</button>
+      <button type="button" id="btn-speed-2" class="speed-btn sr-only" data-speed="2">2x</button>
+      <button type="button" id="btn-speed-4" class="speed-btn sr-only" data-speed="4">4x</button>
+      <button type="button" id="btn-open-settings" class="icon-btn" data-tip="卷轴设置|改键位、存档导出与辅助选项"><svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M8 9h7M8 13h7"/></svg><span>卷轴</span></button>
 
       <div id="pavilion-popover">
         <div class="pavilion-sec-lbl"><span class="sem-badge sem-main" data-sem="main" data-shape="square">■ 仙途总览</span></div>
@@ -363,9 +368,20 @@
   </div>
 
   <div id="onboarding-coach-bar" aria-live="polite"></div>
+  <div id="blade-cue" class="blade-cue-dock" hidden>
+    <div class="blade-cue-callout"><strong id="blade-move"></strong><span id="blade-next"></span></div>
+    <div class="blade-cue-label">当前招式</div>
+    <div class="blade-cue-row">
+      <span class="cue-slot"><kbd id="cue-left-key">左键</kbd><em id="cue-left-move">斜月</em></span>
+      <span class="cue-slot"><kbd id="cue-right-key">右键</kbd><em id="cue-right-move">回锋</em></span>
+      <span class="cue-slot"><kbd id="cue-dash-key">空格</kbd><em id="cue-dash-move">一闪</em></span>
+    </div>
+    <div class="link-line"></div>
+  </div>
   <aside id="crest-dock" hidden>
     <button id="crest-cast" type="button" aria-label="唤灵" data-tip="唤灵 · 0 或长按右键|点击自动瞄准。按 0 或蓄满右键松开，按你指的方向唤灵。命中后金环亮起，再按 0 或点击追招。每次调息 8.4 秒。">
-      <span class="crest-art"><img id="crest-icon" alt="" /><kbd>0</kbd></span><span><b id="crest-title"></b><small id="crest-status"></small></span>
+      <span class="crest-art"><img id="crest-icon" alt="" /><kbd id="crest-key-badge" class="crest-key-badge">0</kbd></span>
+      <span class="crest-meta"><b id="crest-title"></b><small id="crest-status"></small></span>
     </button>
     <button id="crest-cycle" type="button" title="在洞府或演武中更换灵契">换契</button>
   </aside>
@@ -463,32 +479,32 @@
   </div>
 
   <!-- RIGHT-EDGE COLLAPSIBLE DRAWER BUTTONS -->
-  <nav id="bottom-nav">
-    <button id="nav-btn-cultivate" class="nav-tab-btn" data-tab="cultivate" data-tip="命盘神通|切换流派、灵兽与已悟神通">
+  <nav id="bottom-nav" aria-label="修行卷宗导航">
+    <button type="button" id="nav-btn-cultivate" class="nav-tab-btn" data-tab="cultivate" data-tip="命盘神通|切换流派、灵兽与已悟神通">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
       <span class="sr-only">🧘 </span>
       <span class="nav-tab-text"><strong><span class="sr-only">洞府</span>修行</strong><small class="sr-only">吐纳 · 功法 · 破境</small></span>
       <span id="badge-cultivate" class="nav-badge-dot" style="display:none;">!</span>
     </button>
-    <button id="nav-btn-story" class="nav-tab-btn" data-tab="story" data-tip="故人盟契|结交沈清禾、裴照、陆玄松、砚尘">
+    <button type="button" id="nav-btn-story" class="nav-tab-btn" data-tab="story" data-tip="故人盟契|结交沈清禾、裴照、陆玄松、砚尘">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg>
       <span class="sr-only">📜 </span>
       <span class="nav-tab-text"><strong><span class="sr-only">红尘</span>故人</strong><small class="sr-only">结缘 · 羁绊 · 问心</small></span>
       <span id="badge-story" class="nav-badge-dot" style="display:none;">1</span>
     </button>
-    <button id="nav-btn-explore" class="nav-tab-btn" data-tab="explore" data-tip="五大道场|传送青岚石坪、青云仙台、照影莲台、锁妖内坛与登仙台">
+    <button type="button" id="nav-btn-explore" class="nav-tab-btn" data-tab="explore" data-tip="五大道场|传送青岚石坪、青云仙台、照影莲台、锁妖内坛与登仙台">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19l6-11 4.5 7L17 9l4 10H3z"/></svg>
       <span class="sr-only">⛰️ </span>
       <span class="nav-tab-text"><strong><span class="sr-only">九州</span>历练</strong><small class="sr-only">秘境 · 讨伐 · 委托</small></span>
       <span id="badge-explore" class="nav-badge-dot" style="display:none;">!</span>
     </button>
-    <button id="nav-btn-alchemy" class="nav-tab-btn" data-tab="alchemy" data-tip="丹鼎神兵|炼制灵丹、铸造法宝与切玉">
+    <button type="button" id="nav-btn-alchemy" class="nav-tab-btn" data-tab="alchemy" data-tip="丹鼎神兵|炼制灵丹、铸造法宝与切玉">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10h10l-1 8a4 4 0 0 1-8 0L7 10z"/><path d="M5 20h14"/></svg>
       <span class="sr-only">🔥 </span>
       <span class="nav-tab-text"><strong><span class="sr-only">丹器</span>百工</strong><small class="sr-only">控火炼丹 · 法宝 · 坊市</small></span>
       <span id="badge-alchemy" class="nav-badge-dot" style="display:none;">!</span>
     </button>
-    <button id="nav-btn-bag" class="nav-tab-btn" data-tab="bag" data-tip="乾坤道果|查看灵物与五维道果总评">
+    <button type="button" id="nav-btn-bag" class="nav-tab-btn" data-tab="bag" data-tip="乾坤道果|查看灵物与五维道果总评">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 8h12l1.5 9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3L6 8z"/></svg>
       <span class="sr-only">🎒 </span>
       <span class="nav-tab-text"><strong><span class="sr-only">行囊</span>生平</strong><small class="sr-only">灵物 · 纪事 · 道果</small></span>

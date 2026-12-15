@@ -7,7 +7,7 @@
 #app-root #story-dialogue-bar::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:linear-gradient(0deg,#041019de,transparent 20%,transparent 85%,#030e1869),
     radial-gradient(ellipse at 73% 38%,transparent 32%,#020f1926 56%,#03121cca 106%)}
-#app-root:has(#story-dialogue-bar.open)>:is(#top-hud,#bottom-nav,#action-skill-dock,#onboarding-coach-bar,#arcana-vault-wrap,#region-cinema-card,#dojo-control-bar,#dojo-training-hud,#karma-hud-pill,#posture-switch-badge,#tag-team-hud-pill,#new-unlock-card,#toast-container,#boss-cutin-banner,#gear-compare-card,#ling-tooltip,#crest-dock){display:none!important}
+#app-root:has(#story-dialogue-bar.open)>:is(#top-hud,#bottom-nav,#action-skill-dock,#onboarding-coach-bar,#arcana-vault-wrap,#region-cinema-card,#dojo-control-bar,#dojo-training-hud,#karma-hud-pill,#posture-switch-badge,#tag-team-hud-pill,#new-unlock-card,#toast-container,#boss-cutin-banner,#gear-compare-card,#ling-tooltip,#crest-dock,#blade-cue){display:none!important}
 #theatre-photo,.ink-floor,.drama-atmosphere {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #theatre-photo {object-fit:cover;z-index:-5;filter:saturate(.82) brightness(.84)}
 #story-dialogue-bar:not([data-stage="still"]) #theatre-photo {filter:blur(3px) saturate(.87) brightness(.7);transform:scale(1.02)}
@@ -115,53 +115,902 @@
  #app-root #welcome-screen:before {background:linear-gradient(0deg,#e2e4d4 24%,#e2e4d4bf 53%,transparent 78%)!important}
  #app-root #welcome-screen{background-position:71% 20%}
 }
-/* Battle charm, set apart from the keyboard deck. */
-#crest-dock[hidden],body.photo-mode-active #crest-dock,body:has(#modal-backdrop.open,#jade-panel.drawer-open,#arcana-vault-wrap.open) #crest-dock {display:none}
-#crest-dock {position:absolute;right:20px;bottom:clamp(96px,14vh,160px);z-index:27;display:flex;align-items:flex-end;flex-direction:column;pointer-events:none;gap:4px;color:#f5e4bf}
-#crest-dock button {pointer-events:auto}
-#crest-cast {display:flex;flex-direction:column;align-items:center;gap:3px;font:700 15px var(--script);text-shadow:0 1px 4px #000}
-#crest-cast small {display:block;font:12px var(--font-sans);margin-top:3px;color:var(--frost)}
-.crest-art {position:relative;display:block;width:clamp(60px,5vw,90px);aspect-ratio:1;margin:4px;
-  border-radius:50%;border:1px solid var(--frost);background:radial-gradient(#174651,#061820 70%);box-shadow:0 0 0 3px #06171b,0 0 0 4px #d9c28299,0 3px 20px #010a0c9c}
-.crest-art img {height:100%;width:100%;object-fit:contain;mix-blend-mode:screen;filter:contrast(1.3) brightness(1.5)}
-.crest-art:after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#021020ce var(--phase),transparent var(--phase))}
-.crest-art kbd {position:absolute;right:-5px;top:-3px;color:#fff0c5;background:#172531;border:1px solid #ddbc83;padding:2px 6px;border-radius:3px;font-size:14px;z-index:2}
-#crest-dock.crest-lit .crest-art,#crest-cast:hover .crest-art {box-shadow:0 0 24px var(--frost);border-color:#ffe6a9}
-#crest-cycle {font:15px var(--script);padding:4px 18px;color:var(--moon-lit);border:1px solid #efcc8486;background:#061a24eb}
-#crest-dock #crest-cycle[hidden]{display:none!important}
-#crest-cycle:hover {color:var(--frost)}
-#bottom-nav {top:44%;gap:10px}
-#app-root .skill-key-cap {font-family:var(--font-sans);font-size:12px}
-#app-root .skill-orb-lbl {font:600 14px var(--script)}
-#app-root .hud-left{grid-template-columns:81px minmax(0,208px) auto}
-#app-root #hud-avatar {width:76px;height:76px;border-radius:4% 46% 4% 46%;border-color:#ffe0ac}
-#app-root .hud-left .bar-track{border-width:1px;height:10px!important;transform:skew(-27deg);border-color:#e7cc9b8c}
-#app-root #quest-tracker-hud {margin-top:12px}
-#app-root #combo-rank-seal {right:28px!important;border-right:1px solid #c79d68!important}
-#app-root #combo-tier-txt{font:700 30px var(--script);letter-spacing:.1em}
-#app-root #style-ult-cutin {position:absolute;top:20vh;left:0;right:auto;background:linear-gradient(95deg,#030c17ed,transparent);border:none;border-radius:0;box-shadow:none;max-width:57vw;pointer-events:none;padding:0 5vw 0 0;transform:none}
-#app-root #style-ult-cutin.active {transform:none;animation:ultimate-panel 1.55s ease-out both}
-#app-root #style-ult-portrait,#app-root #style-ult-portrait-pair {width:clamp(128px,21vw,290px);height:clamp(135px,29vh,327px);max-width:23vw;object-fit:cover;object-position:50% 23%;border:none;border-radius:0;mask-image:linear-gradient(90deg,#000 65%,transparent);filter:none}
-#app-root #style-ult-title{font:700 clamp(25px,3.1vw,55px) var(--script)!important;text-shadow:0 3px 7px black;white-space:nowrap}
-#app-root #style-ult-sub {font:15px var(--font-serif)!important;color:#ffe1ae!important;text-shadow:0 1px 5px black}
-@keyframes ultimate-panel {0%{opacity:0;clip-path:polygon(0 0,0 0,0 100%,0 100%)}15%,69%{opacity:1;clip-path:polygon(0 0,100% 0,92% 100%,0 100%)}100%{opacity:0;clip-path:polygon(0 0,110% 0,100% 100%,0 100%)}}
-@media(max-width:1230px) {
-  #app-root .hud-left{grid-template-columns:58px 145px auto}
-  #app-root #hud-avatar{width:53px;height:53px}
-  #app-root #crest-dock{right:12px;bottom:109px}
-  #app-root #crest-cast{font-size:13px}
-  .crest-art{width:50px}
-  #app-root #crest-cycle{padding:4px 13px}
-  #app-root #bottom-nav {top:41%;gap:6px}
-  #app-root #bottom-nav .nav-tab-btn{width:43px;height:45px}
+/* ==================== V5 COMMERCIAL COMBAT HUD, MEDALLION, ACTION CUE & LAYOUT OVERHAUL ==================== */
+
+/* 1. Top-Left Vitality HUD (matching v4-guide-priority.webp: circular portrait, tabular HP/MP/Shield, proper 9/7/4px tracks) */
+#app-root .hud-left {
+  grid-template-columns: 72px minmax(212px, 258px) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 3px 11px;
 }
-@media(max-height:720px) {
- #app-root #crest-dock {bottom:95px}
- #app-root #bottom-nav {top:41%;gap:6px}
- #app-root #bottom-nav .nav-tab-btn{height:44px}
+#app-root #hud-avatar {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border: 2px solid var(--moon-gilt);
+  outline: 1px solid rgba(255, 245, 214, 0.35);
+  outline-offset: 2px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(153, 229, 219, 0.22);
 }
-@media(prefers-reduced-motion:reduce){#app-root #style-ult-cutin.active{animation:none}}
-.reduced-motion #app-root #style-ult-cutin.active{animation:none}
+#app-root .hud-identity-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+#app-root #hud-name {
+  font: 700 20px/1.15 var(--script);
+  color: var(--moon-lit);
+  letter-spacing: 0.06em;
+  flex-shrink: 1;
+}
+#app-root #hud-realm {
+  font-size: 11.5px;
+  color: var(--moon-sea);
+  padding: 1px 6px;
+  border: 1px solid rgba(153, 229, 219, 0.38);
+  border-radius: 2px;
+  background: rgba(9, 22, 33, 0.72);
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+#app-root #hud-calamity-badge {
+  font-size: 11px;
+  color: #ffb4a8;
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 100, 113, 0.52);
+  border-radius: 2px;
+  background: rgba(68, 18, 22, 0.78);
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+#app-root .hud-hp-readout {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+#app-root #hud-hp-num {
+  font: 600 13px/1.2 var(--font-sans);
+  color: var(--moon-lit);
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 4px #000;
+}
+#app-root #hud-shield-num {
+  font: 700 11.5px/1.2 var(--font-sans);
+  color: var(--moon-sea);
+  padding: 0 5px;
+  border: 1px solid rgba(153, 229, 219, 0.55);
+  border-radius: 2px;
+  background: rgba(11, 30, 42, 0.86);
+}
+#app-root #hud-shield-num[hidden] { display: none !important; }
+#app-root .hud-left .hud-bars { gap: 4px; }
+#app-root .hud-left .bar-row-mini { gap: 6px; }
+#app-root .hud-left .bar-track {
+  position: relative;
+  overflow: hidden;
+  border-width: 1px;
+  border-color: rgba(226, 195, 147, 0.45);
+  background: rgba(9, 22, 33, 0.86) !important;
+  transform: skew(-18deg);
+  border-radius: 1px;
+}
+#app-root .hud-left .bar-row-hp .bar-track,
+#app-root .hud-left .bar-row-mini:nth-child(1) .bar-track { height: 9px !important; }
+#app-root .hud-left .bar-row-mp .bar-track,
+#app-root .hud-left .bar-row-mini:nth-child(2) .bar-track { height: 7px !important; }
+#app-root .hud-left .bar-row-xp .bar-track,
+#app-root .hud-left .bar-row-mini:last-child .bar-track { height: 4px !important; }
+#app-root .hud-left .bar-hp { background: linear-gradient(90deg, #982c24, #d95b50 68%, #f59c87) !important; }
+#app-root .hud-left .bar-mp { background: linear-gradient(90deg, #1d6d76, #57cbbd 72%, #99e5db) !important; }
+#app-root .hud-left .bar-xp { background: linear-gradient(90deg, #9e7535, #e2c393 70%, #fff5d6) !important; }
+#app-root #hud-shield-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  background: linear-gradient(90deg, rgba(153, 229, 219, 0.46), rgba(153, 229, 219, 0.92) 78%, #fff5d6) !important;
+  border-right: 1.5px solid #fff5d6;
+  box-shadow: 0 0 8px rgba(153, 229, 219, 0.72);
+  pointer-events: none;
+  border-radius: 0;
+  transition: width 0.14s ease;
+}
+#app-root .hud-bar-num {
+  font: 600 10.5px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: rgba(153, 229, 219, 0.9);
+  min-width: 40px;
+  text-align: right;
+  text-shadow: 0 1px 3px #000;
+  flex-shrink: 0;
+}
+#app-root .hud-stones-chip {
+  font-variant-numeric: tabular-nums;
+  color: var(--moon-gilt);
+  padding-left: 8px;
+}
+#app-root #hud-lifespan-badge {
+  border-radius: 2px;
+  border: 1px solid rgba(226, 195, 147, 0.55);
+  background: rgba(9, 22, 33, 0.88);
+  color: var(--moon-lit);
+  padding: 2px 7px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+#app-root #hud-lifespan-badge.critical,
+#app-root #hud-lifespan-badge.exhausted {
+  border-color: rgba(255, 100, 113, 0.78);
+  background: rgba(74, 18, 24, 0.9);
+  color: #ffe2e2;
+}
+#app-root #quest-tracker-hud { margin-top: 10px; }
+
+/* 2. Top-Right HUD: Restore #btn-pending-rewards Urgency & Remove Emoji Clutter */
+#app-root #btn-omen-banner::before {
+  content: none !important;
+  display: none !important;
+}
+#app-root #top-hud .hud-right > #btn-pending-rewards:not([hidden]) {
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  min-width: auto;
+  align-self: center;
+  padding: 4px 12px !important;
+  border-radius: 3px !important;
+  border: 1px solid #e2c393 !important;
+  background: linear-gradient(135deg, rgba(96, 48, 16, 0.94), rgba(142, 62, 22, 0.92)) !important;
+  color: #fff5d6 !important;
+  font: 700 12.5px/1 var(--font-serif) !important;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 14px rgba(226, 195, 147, 0.36), inset 0 1px 0 rgba(255, 245, 214, 0.25) !important;
+  animation: pendingRewardPulse 2.1s ease-in-out infinite;
+}
+#app-root #top-hud .hud-right > #btn-pending-rewards:not([hidden]) b {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: #ffd865;
+  color: #16100a;
+  font: 800 11.5px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+
+/* 3. Boss HUD Banner (v4-guide-priority.webp elegance: posture above HP, clean 2-line state wrap, no cutin overlap) */
+#app-root #boss-hud-banner {
+  background: rgba(9, 22, 33, 0.90) !important;
+  border: 1px solid rgba(226, 195, 147, 0.45) !important;
+  border-top: 2px solid rgba(226, 195, 147, 0.72) !important;
+  border-radius: 2px !important;
+  padding: 9px 16px 10px;
+  width: min(440px, 42vw) !important;
+  gap: 6px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72);
+}
+#app-root #boss-hud-banner > div:first-child { order: 1; gap: 10px; align-items: flex-start !important; }
+#app-root #boss-hud-banner .boss-posture-track {
+  order: 2;
+  height: 6px;
+  border-radius: 1px;
+  background: rgba(255, 245, 214, 0.12);
+  border: 1px solid rgba(226, 195, 147, 0.32);
+}
+#app-root #boss-hud-banner .boss-posture-fill {
+  background: linear-gradient(90deg, #b89252, #e2c393 65%, #ffd865);
+}
+#app-root #boss-hud-banner .boss-hp-track {
+  order: 3;
+  height: 10px;
+  border-radius: 1px;
+  background: rgba(4, 12, 18, 0.72);
+  border: 1px solid rgba(255, 100, 113, 0.34);
+}
+#app-root #boss-hud-banner .boss-hp-fill {
+  background: linear-gradient(90deg, #8e2722, #cc463e 65%, #ff6471);
+}
+#app-root #boss-hud-banner #titan-parts-hud { order: 4; }
+#app-root #boss-hud-banner #titan-climb-btn { order: 5; }
+#app-root #boss-banner-name {
+  font: 700 16px/1.2 var(--script) !important;
+  color: var(--moon-lit) !important;
+  letter-spacing: 0.08em;
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 210px;
+}
+#app-root #boss-banner-state {
+  font: 600 12px/1.35 var(--font-sans) !important;
+  color: var(--moon-sea) !important;
+  white-space: normal !important;
+  text-align: right;
+  max-width: 240px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app-root #boss-cutin-banner { top: 180px !important; }
+body:has(#titan-parts-hud.active) #boss-cutin-banner { top: 248px !important; }
+
+/* 4. Crisp Bottom-Left Action Cue Strip (#blade-cue "当前招式" matching v4-guide-priority.webp) */
+#app-root #blade-cue.blade-cue-dock {
+  --tint: var(--moon-sea);
+  position: fixed;
+  left: 24px;
+  bottom: 22px;
+  top: auto;
+  z-index: 27;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 256px;
+  max-width: min(340px, 34vw);
+  padding: 9px 14px 11px;
+  border-radius: 2px;
+  background: rgba(9, 22, 33, 0.85);
+  border: 1px solid rgba(226, 195, 147, 0.30);
+  border-left: 2px solid var(--tint);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(5px);
+  pointer-events: none;
+  color: var(--moon-lit);
+  text-shadow: 0 1px 4px #010a14;
+}
+#app-root #blade-cue[hidden],
+body.photo-mode-active #blade-cue,
+body:has(#modal-backdrop.open,#jade-panel.drawer-open,#story-dialogue-bar.open) #blade-cue {
+  display: none !important;
+}
+#app-root #blade-cue[data-tone="gold"] { --tint: #ffd865; border-color: rgba(255, 216, 101, 0.45); border-left-color: #ffd865; }
+#app-root #blade-cue[data-tone="red"] { --tint: #ff6471; border-color: rgba(255, 100, 113, 0.48); border-left-color: #ff6471; }
+#app-root #blade-cue .blade-cue-callout {
+  display: none;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(226, 195, 147, 0.18);
+}
+#app-root #blade-cue.has-callout .blade-cue-callout { display: flex; }
+#app-root #blade-cue #blade-move {
+  font: 700 16px/1.15 var(--script);
+  color: var(--tint);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+#app-root #blade-cue #blade-next {
+  font: 600 12px/1.3 var(--font-sans);
+  color: var(--moon-lit);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app-root #blade-cue .blade-cue-label {
+  font: 600 11px/1.1 var(--font-serif);
+  color: var(--moon-gilt);
+  letter-spacing: 0.16em;
+  opacity: 0.92;
+}
+#app-root #blade-cue .blade-cue-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+#app-root #blade-cue .cue-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+#app-root #blade-cue .cue-slot kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(226, 195, 147, 0.52);
+  background: rgba(11, 30, 42, 0.92);
+  color: var(--moon-lit);
+  font: 600 11px/1.25 var(--font-sans);
+  letter-spacing: 0.02em;
+}
+#app-root #blade-cue .cue-slot em {
+  font-style: normal;
+  font: 700 14px/1.2 var(--font-serif);
+  color: var(--moon-lit);
+  letter-spacing: 0.04em;
+}
+#app-root #blade-cue .cue-slot.cue-lit kbd {
+  border-color: #ffd865;
+  color: #ffd865;
+  background: rgba(68, 44, 14, 0.92);
+  box-shadow: 0 0 10px rgba(255, 216, 101, 0.4);
+}
+#app-root #blade-cue .cue-slot.cue-lit em {
+  color: #ffd865;
+  text-shadow: 0 0 10px rgba(255, 216, 101, 0.45);
+}
+#app-root #blade-cue .cue-slot.cue-dim { opacity: 0.46; }
+#app-root #blade-cue .link-line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(153, 229, 219, 0.14);
+}
+#app-root #blade-cue .link-line:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tint);
+  box-shadow: 0 0 8px var(--tint);
+  transform-origin: left;
+  transform: scaleX(var(--link, 0));
+}
+body.sparring #blade-cue.blade-cue-dock {
+  left: 24px;
+  bottom: 22px;
+  top: auto;
+}
+
+/* Lift Foundation+ bottom-left badges cleanly above #blade-cue (zero collision!) */
+#app-root #posture-switch-badge { left: 24px; bottom: 110px; }
+#app-root #karma-hud-pill { left: 24px; bottom: 164px; }
+#app-root #tag-team-hud-pill { left: 24px; bottom: 200px; }
+#app-root #dojo-training-hud { left: 24px; bottom: 114px; }
+#app-root:has(#tag-team-hud-pill:not(.hud-tier-hidden)) #dojo-training-hud { bottom: 246px; }
+
+/* 5. Iconic Bottom-Right Spirit Medallion (#crest-dock matching v4-guide-priority.webp) */
+#crest-dock[hidden],
+body.photo-mode-active #crest-dock,
+body:has(#modal-backdrop.open,#jade-panel.drawer-open,#arcana-vault-wrap.open) #crest-dock {
+  display: none !important;
+}
+#app-root #crest-dock {
+  position: fixed;
+  right: 24px;
+  bottom: 22px;
+  z-index: 27;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  pointer-events: none;
+  gap: 5px;
+  color: var(--moon-lit);
+}
+#app-root:has(#arcana-vault-wrap:not(.hud-tier-hidden)) #crest-dock {
+  bottom: 66px;
+}
+#crest-dock button { pointer-events: auto; }
+#crest-cast {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font: 700 14.5px/1.2 var(--script);
+  color: var(--moon-lit);
+  text-shadow: 0 2px 6px #000;
+}
+#crest-cast .crest-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+#crest-cast #crest-title {
+  font: 700 15px/1.15 var(--script);
+  letter-spacing: 0.08em;
+  color: var(--moon-lit);
+}
+#crest-cast small {
+  display: block;
+  font: 600 11px/1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  margin-top: 0;
+  color: var(--frost, var(--moon-sea));
+}
+.crest-art {
+  position: relative;
+  display: block;
+  width: 68px;
+  height: 68px;
+  aspect-ratio: 1;
+  margin: 2px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(226, 195, 147, 0.72);
+  background: radial-gradient(circle at 50% 42%, #133642, #091621 74%);
+  box-shadow: 0 0 0 3px #091621, 0 0 0 4px rgba(226, 195, 147, 0.35), 0 6px 22px rgba(0, 0, 0, 0.72);
+}
+.crest-art img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  padding: 4px;
+  mix-blend-mode: screen;
+  filter: contrast(1.22) brightness(1.38);
+}
+.crest-art:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(rgba(9, 22, 33, 0.84) var(--phase, 0deg), transparent var(--phase, 0deg));
+  pointer-events: none;
+}
+.crest-art kbd,
+.crest-art .crest-key-badge {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  color: var(--moon-lit);
+  background: #091621;
+  border: 1px solid var(--moon-gilt);
+  border-radius: 2px;
+  font: 700 12px/1 var(--font-sans);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+  z-index: 3;
+}
+#crest-dock.crest-ready .crest-art {
+  border-color: var(--frost, var(--moon-sea));
+}
+#crest-dock.crest-lit .crest-art,
+#crest-cast:hover .crest-art {
+  box-shadow: 0 0 0 3px #091621, 0 0 22px var(--frost, var(--moon-sea));
+  border-color: var(--moon-lit);
+}
+#crest-dock.answer-now .crest-art {
+  border-color: #ffd865;
+  box-shadow: 0 0 0 3px #091621, 0 0 26px rgba(255, 216, 101, 0.65);
+}
+#crest-dock.answer-now .crest-art:before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  background: conic-gradient(#ffd865 var(--answer, 0deg), rgba(9, 22, 33, 0.75) var(--answer, 0deg));
+  mask-image: radial-gradient(closest-side, transparent 86%, black 88%);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 86%, black 88%);
+  pointer-events: none;
+}
+#crest-dock.answer-now #crest-title { color: #ffd865; }
+#crest-dock.answer-now #crest-status {
+  color: #16100a;
+  background: #ffd865;
+  padding: 2px 9px;
+  border-radius: 2px;
+  font-weight: 700;
+  text-shadow: none;
+}
+#crest-cycle {
+  font: 600 12.5px/1.2 var(--font-serif);
+  padding: 3px 14px;
+  color: var(--moon-lit);
+  border: 1px solid rgba(226, 195, 147, 0.52);
+  border-radius: 2px;
+  background: rgba(9, 22, 33, 0.90);
+}
+#crest-dock #crest-cycle[hidden] { display: none !important; }
+#crest-cycle:hover { color: var(--moon-sea); border-color: var(--moon-sea); }
+
+/* 6. Refined Action Skill Dock & Circular Radial Cooldown / Finisher Masks */
+#app-root #action-skill-dock {
+  bottom: 30px;
+  gap: clamp(10px, 1.25vw, 20px) !important;
+}
+#app-root #action-skill-dock .skill-orb-btn {
+  border-radius: 50% !important;
+  background: radial-gradient(ellipse at 50% 72%, #183d48, #091621 72%) !important;
+  border: 1px solid rgba(226, 195, 147, 0.78);
+  box-shadow: 0 0 0 2.5px rgba(9, 22, 33, 0.92), 0 0 0 3.5px rgba(226, 195, 147, 0.34), 0 5px 14px rgba(0, 0, 0, 0.68);
+}
+#app-root #action-skill-dock .skill-orb-btn::after {
+  border-radius: 50%;
+  inset: 3px;
+  border-color: rgba(226, 195, 147, 0.28);
+}
+#app-root #action-skill-dock .skill-orb-btn img {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  border-radius: 50%;
+}
+#app-root .skill-key-cap {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  border-radius: 2px;
+  background: #091621;
+  border-color: rgba(226, 195, 147, 0.78);
+  color: var(--moon-lit);
+}
+#app-root .skill-orb-lbl {
+  font: 600 13px/1.1 var(--script);
+  color: var(--moon-lit);
+}
+#app-root #action-skill-dock #cd-finisher {
+  inset: 0 !important;
+  height: auto !important;
+  border-radius: 50% !important;
+  background: conic-gradient(rgba(9, 22, 33, 0.84) var(--shade, 360deg), rgba(9, 22, 33, 0.14) var(--shade, 360deg)) !important;
+  pointer-events: none;
+}
+
+/* 7. Fix #combo-rank-seal Invisible Rank Color Bug & Right-Edge Collision Chain (Zero overlap at 1280x720!) */
+#app-root #bottom-nav {
+  right: 16px;
+  top: 50%;
+  gap: 8px;
+}
+#app-root #combo-rank-seal {
+  right: 22px !important;
+  top: 80px !important;
+  border-right: 2px solid var(--combo-rank-color, var(--moon-gilt)) !important;
+  background: linear-gradient(90deg, transparent, rgba(9, 22, 33, 0.84) 30%) !important;
+}
+body:has(#dojo-control-bar.active) #combo-rank-seal {
+  top: 116px !important;
+}
+#app-root #combo-rank-seal .combo-tier-char,
+#app-root #combo-tier-txt {
+  font: 700 28px/1.1 var(--script);
+  letter-spacing: 0.08em;
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--combo-rank-color, #ffd865);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 12px rgba(255, 216, 101, 0.35);
+}
+#app-root #toast-container {
+  bottom: auto !important;
+  left: auto !important;
+  right: 84px !important;
+  transform: none !important;
+  top: 82px !important;
+  width: min(286px, 24vw);
+  align-items: flex-end;
+}
+#app-root:has(#combo-rank-seal.active) #toast-container {
+  top: 188px !important;
+  right: 84px !important;
+}
+#app-root:has(#dojo-control-bar.active):has(#combo-rank-seal.active) #toast-container {
+  top: 220px !important;
+}
+#app-root:has(#modal-backdrop.open) #toast-container {
+  top: 12px !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  align-items: center;
+  width: max-content;
+  max-width: 90vw;
+}
+#app-root:has(#jade-panel.drawer-open) #toast-container {
+  left: 24px !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: 26px !important;
+  transform: none !important;
+  align-items: flex-start;
+}
+
+/* 8. Fix #style-ult-portrait-pair Malformed Selector Bug (solo = 1 portrait, .dual-bond = 2 portraits) */
+#app-root #style-ult-cutin {
+  position: absolute;
+  top: 20vh;
+  left: 0;
+  right: auto;
+  background: linear-gradient(95deg, #030c17ed, transparent);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  max-width: 57vw;
+  pointer-events: none;
+  padding: 0 5vw 0 0;
+  transform: none;
+}
+#app-root #style-ult-cutin.active { transform: none; animation: ultimate-panel 1.55s ease-out both; }
+#app-root #style-ult-portrait,
+#app-root #style-ult-portrait-pair {
+  width: clamp(128px, 21vw, 290px);
+  height: clamp(135px, 29vh, 327px);
+  max-width: 23vw;
+  object-fit: cover;
+  object-position: 50% 23%;
+  border: none;
+  border-radius: 0;
+  mask-image: linear-gradient(90deg, #000 65%, transparent);
+  filter: none;
+}
+#app-root #style-ult-cutin #style-ult-portrait-pair { display: none !important; }
+#app-root #style-ult-cutin.dual-bond #style-ult-portrait-pair { display: block !important; margin-left: -28px; }
+#app-root #style-ult-title { font: 700 clamp(25px, 3.1vw, 55px) var(--script) !important; text-shadow: 0 3px 7px black; white-space: nowrap; }
+#app-root #style-ult-sub { font: 15px var(--font-serif) !important; color: #ffe1ae !important; text-shadow: 0 1px 5px black; }
+@keyframes ultimate-panel { 0% { opacity: 0; clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } 15%, 69% { opacity: 1; clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); } 100% { opacity: 0; clip-path: polygon(0 0, 110% 0, 100% 100%, 0 100%); } }
+
+/* 9. Fix #gear-compare-card vs #stage-recap-card vs #crest-dock vs #arcana-vault-wrap Collisions */
+#app-root #gear-compare-card {
+  right: 124px;
+  bottom: 108px;
+  width: min(364px, calc(100vw - 148px));
+  border-radius: 3px;
+  background: linear-gradient(175deg, rgba(11, 30, 42, 0.96), rgba(9, 22, 33, 0.98));
+  border: 1px solid rgba(226, 195, 147, 0.65);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8);
+}
+#app-root .gear-primary-delta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 2px;
+  background: rgba(6, 16, 24, 0.86);
+  border-left: 2px solid var(--moon-gilt);
+  font: 700 13px/1.35 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+#app-root .gear-secondary-delta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #b8d8d2;
+  line-height: 1.4;
+}
+#app-root .gear-delta-pos { color: #58f3dc; }
+#app-root .gear-delta-neg { color: #ff7a84; }
+#app-root .gear-queue-pill {
+  padding: 1px 7px;
+  border-radius: 2px;
+  border: 1px solid rgba(153, 229, 219, 0.55);
+  background: rgba(15, 44, 52, 0.9);
+  color: var(--moon-sea);
+  font: 700 11px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+#app-root #stage-recap-card {
+  right: 124px;
+  bottom: 108px;
+  border-radius: 3px;
+  background: linear-gradient(175deg, rgba(11, 30, 42, 0.96), rgba(9, 22, 33, 0.98));
+  border: 1px solid rgba(226, 195, 147, 0.62);
+}
+#app-root:has(#gear-compare-card[style*="flex"]) #stage-recap-card {
+  bottom: auto;
+  top: 96px;
+  right: 124px;
+}
+
+/* 10. Fix #hold-progression-status (Never cover Drawer Close Button 收卷 ✕!) & Full 24-Item Scrollable Bag Grid */
+#app-root #jade-panel #hold-progression-status {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  order: 2;
+  margin: 0 14px 12px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+#app-root .gear-bag-scroll-grid {
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+#app-root [data-action="smelt-all-gear"].confirm-armed {
+  border-color: #ff6471 !important;
+  background: linear-gradient(135deg, rgba(164, 57, 43, 0.94), rgba(112, 28, 26, 0.94)) !important;
+  color: #fff5d6 !important;
+  box-shadow: 0 0 12px rgba(255, 100, 113, 0.42);
+}
+
+/* 11. Fix #btn-sanctum-build Styling (ink.css typo fix) + Free Trial #spar-telemetry + Pause Field Guide + Atlas Nodes */
+#app-root #btn-toggle-dojo-bar,
+#app-root #btn-sanctum-build {
+  border-radius: 3px !important;
+  border: 1px solid rgba(226, 195, 147, 0.55) !important;
+  background: linear-gradient(180deg, rgba(11, 30, 42, 0.94), rgba(9, 22, 33, 0.96)) !important;
+  color: var(--moon-lit) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+#app-root #btn-sanctum-build {
+  border-color: rgba(153, 229, 219, 0.55) !important;
+  color: var(--moon-sea) !important;
+}
+#app-root #btn-sanctum-build:hover {
+  border-color: #ffd865 !important;
+  filter: brightness(1.12);
+}
+#app-root #spar-telemetry.spar-telemetry {
+  position: absolute;
+  top: 126px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 72vw;
+  padding: 5px 18px;
+  border-radius: 2px;
+  border: 1px solid rgba(153, 229, 219, 0.45);
+  background: rgba(9, 22, 33, 0.88);
+  color: var(--moon-sea);
+  font: 600 13px/1.45 var(--font-sans);
+  letter-spacing: 0.03em;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+#app-root #spar-telemetry[hidden] { display: none !important; }
+#app-root .field-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(226, 195, 147, 0.22);
+}
+#app-root .field-guide-actions button { min-width: 132px; }
+#app-root .counters span:nth-child(1) { color: #ffd865; }
+#app-root .counters span:nth-child(2) { color: #ff6471; }
+#app-root .counters span:nth-child(3) { color: #58f3dc; }
+#app-root .counters span:nth-child(4) { color: #ffa14c; }
+
+/* Atlas Dungeon Map: Current Solid Seal, Dimmed Visited, Inspectable aria-disabled Nodes */
+#app-root .atlas .dmap-node-card[aria-disabled="true"] {
+  cursor: help;
+}
+#app-root .atlas .dmap-node-card[aria-disabled="true"]:hover,
+#app-root .atlas .dmap-node-card[aria-disabled="true"]:focus-visible {
+  opacity: 0.96;
+  transform: translateY(-1px);
+}
+#app-root .atlas .current .route-token {
+  background: radial-gradient(circle at 50% 42%, #1d5d63, #09222b 82%);
+  border: 2px solid #99e5db;
+  outline: 2px solid rgba(153, 229, 219, 0.65);
+  box-shadow: 0 0 0 5px rgba(9, 22, 33, 0.88), 0 0 26px rgba(88, 243, 220, 0.58);
+}
+#app-root .atlas .cleared {
+  opacity: 0.56;
+}
+#app-root .atlas .cleared .route-token {
+  border-color: rgba(153, 229, 219, 0.36);
+  filter: saturate(0.6);
+}
+#app-root .atlas .dmap-lock-reason {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: rgba(226, 195, 147, 0.78);
+}
+
+/* 12. Photo Mode Panel & Responsive Layout Fixes (1280x720, <=1100px, <=900px, <=780px) */
+#app-root #photo-mode-panel {
+  min-width: min(720px, 94vw) !important;
+  max-width: 95vw;
+}
+@media (max-width: 1280px) {
+  #app-root .hud-left { grid-template-columns: 64px minmax(194px, 232px) auto; gap: 2px 9px; }
+  #app-root #hud-avatar { width: 58px; height: 58px; }
+  #app-root #blade-cue.blade-cue-dock { left: 18px; bottom: 20px; min-width: 236px; padding: 8px 12px 10px; }
+  #app-root #blade-cue .blade-cue-row { gap: 9px; }
+  #app-root #crest-dock { right: 18px; bottom: 20px; }
+  #app-root:has(#arcana-vault-wrap:not(.hud-tier-hidden)) #crest-dock { bottom: 64px; }
+  #app-root .crest-art { width: 62px; height: 62px; }
+  #app-root #gear-compare-card,
+  #app-root #stage-recap-card { right: 108px; bottom: 104px; }
+  #app-root #toast-container { right: 76px !important; }
+  #app-root:has(#combo-rank-seal.active) #toast-container { right: 76px !important; }
+}
+@media (max-height: 740px) {
+  #app-root #bottom-nav { top: 50%; gap: 6px; }
+  #app-root #bottom-nav .nav-tab-btn { height: 44px; width: 45px; }
+  #app-root #combo-rank-seal { top: 76px !important; }
+  #app-root #toast-container { top: 76px !important; }
+  #app-root:has(#combo-rank-seal.active) #toast-container { top: 176px !important; }
+  #app-root #crest-dock { bottom: 18px; }
+  #app-root:has(#arcana-vault-wrap:not(.hud-tier-hidden)) #crest-dock { bottom: 60px; }
+  #app-root #spar-telemetry.spar-telemetry { top: 112px; font-size: 12px; }
+}
+@media (max-width: 1100px) {
+  #app-root .hud-left { grid-template-columns: 54px minmax(168px, 198px) auto; }
+  #app-root #hud-avatar { width: 50px; height: 50px; }
+  #app-root #hud-name { font-size: 17px; }
+  #app-root #hud-hp-num { font-size: 11.5px; }
+  #app-root #blade-cue.blade-cue-dock { left: 14px; bottom: 106px; max-width: min(300px, 44vw); }
+  #app-root #posture-switch-badge { left: 14px; bottom: 194px; width: 132px; }
+  #app-root #karma-hud-pill { left: 14px; bottom: 244px; }
+  #app-root #tag-team-hud-pill { left: 14px; bottom: 278px; }
+  #app-root #crest-dock { right: 14px; bottom: 106px; }
+  #app-root .crest-art { width: 54px; height: 54px; }
+  #app-root #gear-compare-card,
+  #app-root #stage-recap-card { right: 82px; bottom: 106px; width: min(320px, calc(100vw - 104px)); }
+}
+@media (max-width: 900px) {
+  #app-root .hud-left { grid-template-columns: 44px minmax(136px, 174px) auto; gap: 2px 7px; }
+  #app-root #hud-avatar { width: 42px; height: 42px; }
+  #app-root #hud-mp-num { display: none; }
+  #app-root #jade-panel.drawer-open {
+    left: 12px;
+    right: 62px;
+    width: auto;
+    top: 72px;
+    bottom: 16px;
+  }
+  #app-root #blade-cue.blade-cue-dock { left: 12px; bottom: 142px; min-width: 210px; }
+  #app-root #blade-cue .blade-cue-row { gap: 7px; }
+  #app-root #blade-cue .cue-slot em { font-size: 12.5px; }
+  #app-root #crest-dock { right: 12px; bottom: 146px; }
+  #app-root #posture-switch-badge { bottom: 224px; }
+  #app-root #karma-hud-pill { bottom: 272px; }
+  #app-root #tag-team-hud-pill { bottom: 306px; }
+  #app-root #gear-compare-card,
+  #app-root #stage-recap-card { right: 12px; left: 12px; width: auto; bottom: 144px; }
+  #app-root #toast-container { right: 64px !important; width: min(240px, 44vw); }
+}
+@media (max-width: 780px) {
+  #app-root .hud-left { grid-template-columns: 40px minmax(124px, 156px) auto; }
+  #app-root #hud-avatar { width: 38px; height: 38px; }
+  #app-root #hud-realm { display: none; }
+  #app-root #jade-panel.drawer-open {
+    left: 8px;
+    right: 54px;
+    width: auto;
+    top: 64px;
+    bottom: 12px;
+  }
+  #app-root #action-skill-dock {
+    bottom: 16px;
+    gap: 8px !important;
+  }
+  #app-root #boss-hud-banner { width: min(340px, 88vw) !important; }
+}
+
+/* 13. Comprehensive Reduced-Motion Coverage */
+@media (prefers-reduced-motion: reduce) {
+  #app-root #style-ult-cutin.active,
+  #app-root #top-hud .hud-right > #btn-pending-rewards:not([hidden]),
+  #app-root #action-skill-dock .skill-orb-btn,
+  #app-root #crest-dock *,
+  #app-root #blade-cue * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+html.reduced-motion #app-root #style-ult-cutin.active,
+html.reduced-motion #app-root #top-hud .hud-right > #btn-pending-rewards:not([hidden]),
+html.reduced-motion #app-root #action-skill-dock .skill-orb-btn,
+html.reduced-motion #app-root #crest-dock *,
+html.reduced-motion #app-root #blade-cue *,
+html.reduced-motion #app-root #hud-shield-fill,
+html.reduced-motion #app-root .atlas .dmap-node-card {
+  animation: none !important;
+  transition: none !important;
+}
 
 
 #app-root #dlg-choices-box button[data-seal] {position:relative;isolation:isolate;overflow:hidden;padding-block:9px;gap:12px}
@@ -197,9 +1046,4 @@
  #app-root #story-dialogue-bar .drama-atmosphere:before {display:none}
 }
 html.reduced-motion #story-dialogue-bar .drama-atmosphere:before {display:none}
-
-
-#crest-dock.answer-now .crest-art {box-shadow:0 0 27px #ffad4a99,0 0 0 2px #ffdf93}
-#crest-dock.answer-now .crest-art:before {content:"";position:absolute;inset:-8px;border-radius:50%;background:conic-gradient(#ffdf90 var(--answer),#121723cc var(--answer));mask-image:radial-gradient(closest-side,transparent 89%,black 91%)}
-#crest-dock.answer-now #crest-status {color:#27180f;background:#ffdf93;padding:3px 11px;font-weight:700}
 

@@ -64,6 +64,7 @@ export const RUNTIME_MODULE_ORDER = [
   "src/runtime/narrative-state.js",
   "src/runtime/rain-spirits.js",
   "src/runtime/duel-control.js",
+  "src/runtime/combat-intent.js",
   "src/runtime/moon-paint.js",
   "src/runtime/sword-effects.js",
   "src/runtime/flagship-systems.js",

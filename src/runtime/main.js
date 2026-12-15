@@ -39,7 +39,7 @@
       stepCombatCalmScheduler(tick);
       carry -= tick;
     }
-    renderArenaCanvas();
+    renderArenaCanvas(dt);
     bladeShow.sync();
     rainSpirits.sync();
     if (drawerOpen && currentTab === "cultivate") renderWardrobePreviewCanvas();

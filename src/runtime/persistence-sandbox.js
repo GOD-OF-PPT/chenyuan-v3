@@ -227,6 +227,7 @@
 
   function exitSandboxMode() {
     if (!sandboxMode) return false;
+    if (typeof swordRoom !== "undefined") swordRoom.leave();
     sandboxMode = false;
     setSandboxSlotPrototype(false);
     arena.stageEpoch += 1;
@@ -239,11 +240,28 @@
     closeModal();
     closeDrawer();
     arena.bossRush = null;
+    arena.rushAffixes = [];
     arena.celestialSpire = null;
     arena.sectDefense = null;
     arena.cloudFlight = null;
     restoreCustomSeedTempCurio();
     arena.customSeedRun = null;
+    if (typeof workshopState !== "undefined" && workshopState) {
+      workshopState.boss1 = 0;
+      workshopState.boss2 = 2;
+      workshopState.hazards = 2;
+      workshopState.affixes = 3;
+      workshopState.curioIdx = 1;
+    }
+    if (typeof celestialState !== "undefined" && celestialState) {
+      celestialState.idx = 0;
+      celestialState.timer = 42.0;
+      celestialState.autoFlow = true;
+      celestialState.lastDawnShieldAt = 0;
+    }
+    if (typeof setCelestialTimePhase === "function") {
+      setCelestialTimePhase(0, true);
+    }
     clearCinematicClashOverlays();
     if (arena.player) arena.player.ravineBuffTimer = 0;
     if (arena.coop2P) arena.coop2P.active = false;

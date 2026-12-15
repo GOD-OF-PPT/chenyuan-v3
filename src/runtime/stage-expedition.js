@@ -107,7 +107,11 @@
     if (!game) return false;
     if (combatInboxUnread > 0) return true;
     if (Array.isArray(game.pendingRewards) && game.pendingRewards.some(r => r && r.status !== "active")) return true;
-    if (pendingCompareGear && game.gearBag && game.gearBag.includes(pendingCompareGear)) {
+    const hasQueuedCompare = Boolean(
+      (pendingCompareGear && game.gearBag && game.gearBag.includes(pendingCompareGear)) ||
+      (typeof pendingCompareQueue !== "undefined" && Array.isArray(pendingCompareQueue) && pendingCompareQueue.some(it => game.gearBag && game.gearBag.includes(it)))
+    );
+    if (hasQueuedCompare) {
       const cmpEl = document.getElementById("gear-compare-card");
       if (cmpEl && cmpEl.style.display === "none") return true;
     }
@@ -878,7 +882,8 @@
       vanguard_clash: "高修为 · 道韵", mystery_shrine: "献血得剑 · 原石",
       boss: isVanguard ? "解封化神天劫" : "九州星辉"
     };
-    const status = selectable.length ? "本层已清，循金线择路" : dm.clearedIds.includes(curNode.id) ? "本卷已清" : "退敌后可择路";
+    const status = selectable.length ? "本层已清，循青线择路" : dm.clearedIds.includes(curNode.id) ? "本卷已清" : "退敌后可择路";
+    const curCleared = dm.clearedIds.includes(curNode.id);
     openModal(`
       <section class="journey atlas">
         <img class="journey-land" alt="" src="${ART[stg.arenaArt]}">
@@ -910,15 +915,30 @@
                   const cls = isCur ? "current" : canPick ? "selectable" : cleared ? "cleared" : "locked";
                   const state = isCur ? "所在" : canPick ? "前往" : cleared ? "已过" : "";
                   const name = nd.type === "boss" ? (isVanguard ? "道影先遣" : stg.bossName) : rSpec.name;
+                  let lockReason = "";
+                  if (!isCur && !canPick && !cleared) {
+                    if (nd.layer <= curNode.layer) lockReason = "未选分支（无法折返）";
+                    else if (!curCleared) lockReason = "先清当前层方可择路";
+                    else if (nd.layer === curNode.layer + 1) lockReason = "未与当前节点相连";
+                    else lockReason = `推进至第 ${nd.layer + 1} 层解锁`;
+                  }
+                  const tipMeta = isCur
+                    ? `当前所在 · ${prizes[nd.type]} ｜ ${cSpec.desc}`
+                    : cleared
+                      ? `已通行（离开后无法折返） · ${prizes[nd.type]} ｜ ${cSpec.desc}`
+                      : lockReason
+                        ? `${lockReason} · 奖励：${prizes[nd.type]} ｜ ${cSpec.desc}`
+                        : `点击前往 · ${prizes[nd.type]} ｜ ${cSpec.desc}`;
                   return `
-                    <button type="button" class="dmap-node-card ${cls}" data-dmap-node-id="${nid}" ${canPick ? `data-dungeon-node="${nid}"` : "disabled"}
-                      data-tip="${escTip(name+" · "+cSpec.name, prizes[nd.type]+" ｜ "+cSpec.desc)}">
+                    <button type="button" class="dmap-node-card ${cls}" data-dmap-node-id="${nid}" ${canPick ? `data-dungeon-node="${nid}"` : 'aria-disabled="true"'}
+                      data-tip="${escTip(name + " · " + cSpec.name, tipMeta)}">
                       <span class="route-token"><img alt="" src="${ART[sigils[nd.type]]}">
                         ${state ? `<i>${state}</i>` : ""}
                       </span>
                       <strong>${name}</strong>
                       <span>${cSpec.name}</span>
                       <small>${prizes[nd.type]}</small>
+                      ${lockReason ? `<small class="dmap-lock-reason">${lockReason}</small>` : ""}
                     </button>`;
                 }).join("")}
               </div>
@@ -931,7 +951,7 @@
           <span>离开后无法折返　·　通关耗寿 6 月</span>
         </footer>
       </section>
-    `, true);
+    `, true, { kind: "dungeon_map" });
 
     const drawDungeonMapEdges = () => {
       const stageEl = document.getElementById("dmap-stage");
@@ -957,15 +977,18 @@
           const y2 = bR.top + bR.height * 0.5 - sRect.top;
           const activeEdge = nd.id === dm.currentNodeId && selectable.includes(tid);
           const passedEdge = dm.clearedIds.includes(nd.id) && (dm.clearedIds.includes(tid) || dm.currentNodeId === tid);
-          const col = activeEdge ? "#ffe28a" : passedEdge ? "#70ffe6" : "rgba(216,179,106,0.28)";
-          const sw = activeEdge ? 2.6 : passedEdge ? 2.2 : 1.4;
+          const col = activeEdge ? "#58f3dc" : passedEdge ? "rgba(153,229,219,0.36)" : "rgba(226,195,147,0.22)";
+          const sw = activeEdge ? 2.8 : passedEdge ? 1.8 : 1.3;
+          const dashAttr = (!activeEdge && !passedEdge) ? 'stroke-dasharray="4 5"' : "";
           const dx = Math.max(12, (x2 - x1) * 0.52);
           svgParts.push(
-            `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx).toFixed(1)} ${y1.toFixed(1)}, ${(x2 - dx).toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" ${activeEdge ? 'stroke-dasharray="5 4"' : ""} />`
+            `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx).toFixed(1)} ${y1.toFixed(1)}, ${(x2 - dx).toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" ${dashAttr} />`
           );
-          if (activeEdge || passedEdge) {
-            svgParts.push(`<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="3" fill="${col}" />`);
-            svgParts.push(`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3" fill="${col}" />`);
+          if (activeEdge) {
+            svgParts.push(`<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="3.4" fill="#99e5db" />`);
+            svgParts.push(`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.4" fill="#ffd865" />`);
+          } else if (passedEdge) {
+            svgParts.push(`<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="2.2" fill="rgba(153,229,219,0.42)" />`);
           }
         });
       });

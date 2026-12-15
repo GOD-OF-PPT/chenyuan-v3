@@ -182,7 +182,7 @@
     } : null;
     if (!cutscenePauseToken) cutscenePauseToken = acquirePauseToken("cutscene", "dialogue");
     if (typeof updateComboRankSeal === "function") updateComboRankSeal();
-    if (typeof renderQuestTracker === "function") renderQuestTracker();
+    if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
     renderCutsceneStep();
   }
 
@@ -302,7 +302,6 @@
     if (!cutscene.active || cutscene.idx >= cutscene.lines.length) {
       cutscene.active = false;
       cutscene.inputGuardUntil = 0;
-      if (cutscene.heldKeysUntilRelease) cutscene.heldKeysUntilRelease.clear();
       bar.classList.remove("open");
       if (document.activeElement && bar.contains(document.activeElement) && typeof document.activeElement.blur === "function") {
         try { document.activeElement.blur(); } catch (e) {}
@@ -320,7 +319,7 @@
       cutscene.triggerEl = null;
       if (cb) cb(gift);
       renderOnboardingCoach();
-      if (typeof renderQuestTracker === "function") renderQuestTracker();
+      if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
       if (typeof updateComboRankSeal === "function") updateComboRankSeal();
       const modalNowOpen = !!(bd && bd.classList.contains("open"));
       if (!cutscene.active && !modalNowOpen && !drawerOpen) {
@@ -728,10 +727,14 @@
   loadA11ySettings();
   if (reducedMotionMq && typeof reducedMotionMq.addEventListener === "function") {
     reducedMotionMq.addEventListener("change", (ev) => {
-      if (ev.matches) {
-        a11ySettings.reducedMotion = true;
+      const reduced = Boolean(ev.matches);
+      a11ySettings.reducedMotion = reduced;
+      if (reduced) {
         a11ySettings.shakeScale = 0;
         a11ySettings.hitStopScale = 0;
+      } else {
+        if (a11ySettings.shakeScale === 0) a11ySettings.shakeScale = 1.0;
+        if (a11ySettings.hitStopScale === 0) a11ySettings.hitStopScale = 1.0;
       }
       applyReducedMotionClass();
     });

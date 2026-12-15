@@ -6,6 +6,8 @@
   function damageEnemy(e, rawDmg, forceCrit = false, postureDmg = 10, hitAng = null, knockImpulse = 4.0, isHeavySkill = false) {
     if (!e || e.hp <= 0 || !game) return;
     const st = getCombatStats(game);
+    const P = COMBAT_RULE_PARAMS;
+    const wasAlreadyStunned = e.state === "stun";
     const isHeavyBreak = isHeavySkill || arena.weaponPosture === "xuanzhong" || !!e.switchBreakHit;
     const guarded = isGatekeeperGuarded(e);
     if (e.gatekeeper) {
@@ -27,6 +29,7 @@
       rawDmg = Math.max(1, Math.round(rawDmg * 0.25));
       postureDmg = Math.round(postureDmg * 0.30);
     }
+    if (hasRunBoon("posture_shatter")) postureDmg = Math.round(postureDmg * P.runBoons.posture_shatter.postureMult);
 
     // V17 Inner Demon Parry Stance (`心魔识破架势`: deflects light spam unless broken by Heavy Posture / Switch-Slash!)
     if (e.isInnerDemon && (e.demonParryTimer || 0) > 0) {
@@ -64,9 +67,10 @@
         e.frontShieldHp = Math.max(0, e.frontShieldHp - Math.max(18, Math.round(postureDmg * 1.65)));
         if (e.frontShieldHp <= 0) {
           Sound.shieldBreakSub();
+          bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
           GamepadSystem.rumble(0.82, 0.72, 160);
           spawnDistortionRing(e.x, e.y, 155, "#ffb84d");
-          e.state = "stun"; e.timer = 2.6; e.posture = e.maxPosture;
+          e.state = "stun"; e.executedThisStun = false; e.timer = 2.6; e.posture = e.maxPosture;
           addFloat("💥 崩甲破盾！！架势溃散！", e.x, e.y - e.r - 34, "#ffcc66", 20, true);
         }
       } else if (!hitFront) {
@@ -94,11 +98,19 @@
       }
     }
 
-    if (e.mirrorTimer > 0 && !isHeavySkill) {
-      Sound.clang(1.5, 0.08);
-      spawnSparks(e.x, e.y - 12, 6, hitAng || 0, 2.0, "#ffe28a");
-      addFloat("镜反! 用空格一闪/爆剑破镜", e.x, e.y - e.r - 14, "#ffe28a", 13);
-      rawDmg = Math.round(rawDmg * 0.35);
+    if (e.mirrorTimer > 0) {
+      if (isHeavySkill) {
+        e.mirrorTimer = 0;
+        Sound.shieldBreakSub();
+        bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
+        spawnSparks(e.x, e.y - 12, 12, hitAng || 0, 2.4, "#ffe28a");
+        addFloat("💥 破镜碎反！", e.x, e.y - e.r - 22, "#ffe28a", 16, true);
+      } else {
+        Sound.clang(1.5, 0.08);
+        spawnSparks(e.x, e.y - 12, 6, hitAng || 0, 2.0, "#ffe28a");
+        addFloat("镜反! 用空格一闪/爆剑破镜", e.x, e.y - e.r - 14, "#ffe28a", 13);
+        rawDmg = Math.round(rawDmg * 0.35);
+      }
     }
 
     if ((e.wardHp || 0) > 0) {
@@ -110,7 +122,8 @@
       }
       if (e.wardHp <= 0) {
         Sound.shieldBreakSub();
-        arena.shake = 11;
+        bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
+        arena.shake = Math.max(arena.shake || 0, 11);
         spawnSparks(e.x, e.y, 20, 0, 6.28, "#ffe28a");
         arena.slashes.push({ x: e.x, y: e.y, r: e.r + 75, ang: 0, t: 0, color: "#ffe28a", heavy: true });
         addFloat("★ 护山金阵击碎！", e.x, e.y - e.r - 28, "#ffe28a", 20, true);
@@ -123,7 +136,7 @@
     // V19 3-State Differentiated Dynamic Execution Camera & Finishers (`万剑穿心` vs `开山断岳` vs `天外飞仙`)!
     let execBonus = 1.0;
     const coopReadyForExec = !!(arena.coop2P && arena.coop2P.active && !arena.coop2P.downed && Math.hypot(e.x - arena.coop2P.x, e.y - arena.coop2P.y) < 320);
-    if (e.state === "stun" && !e.executedThisStun && (isHeavyBreak || coopReadyForExec) && Math.hypot(e.x - arena.player.x, e.y - arena.player.y) < 225) {
+    if (wasAlreadyStunned && e.state === "stun" && !e.executedThisStun && (isHeavyBreak || coopReadyForExec) && Math.hypot(e.x - arena.player.x, e.y - arena.player.y) < 225) {
       e.executedThisStun = true;
       const pEx = arena.player;
       const tigerExecAmp = hasStarCore(game, "white_tiger") ? 1.35 : 1.0;
@@ -146,8 +159,8 @@
         const sp2 = PLAYABLE_COMPANIONS[c2.partnerId] || PLAYABLE_COMPANIONS.shen;
         execBonus = 2.05 * tigerExecAmp;
         arena.lastCoopExecMult = 2.05;
-        arena.camZoom = 1.18;
-        arena.shake = 22;
+        arena.camZoom = Math.max(arena.camZoom || 1, 1.18);
+        arena.shake = Math.max(arena.shake || 0, 22);
         pEx.x = e.x - 62; pEx.y = e.y + 8; pEx.facing = 1;
         c2.x = e.x + 62;  c2.y = e.y + 8; c2.facing = -1;
         triggerImpactFrame(4, "#ffe28a", e.x, e.y - 20);
@@ -163,7 +176,7 @@
       } else if (isAerialExec) {
         // State 3 (Aerial): 【天外飞仙 · 落星贯日刺】
         execBonus = 1.80 * tigerExecAmp;
-        arena.camZoom = 1.17;
+        arena.camZoom = Math.max(arena.camZoom || 1, 1.17);
         triggerImpactFrame(3, "#38f9d7", e.x, e.y - 26);
         arena.meteorBursts.push({ x: e.x, y: e.y + 8, r: 168, t: 0 });
         spawnDistortionRing(e.x, e.y, 235, "#80ecff");
@@ -173,8 +186,8 @@
       } else if (isHeavyExec) {
         // State 2 (Xuanzhong Greatsword): 【开山断岳 · 巨阙镇魔斩】
         execBonus = 1.85 * tigerExecAmp;
-        arena.camZoom = 1.16;
-        arena.shake = 20;
+        arena.camZoom = Math.max(arena.camZoom || 1, 1.16);
+        arena.shake = Math.max(arena.shake || 0, 20);
         triggerImpactFrame(3, "#ffb84d", e.x, e.y - 16);
         addDecal(e.x, e.y + 16, 0, 96, "spider_crack");
         spawnDistortionRing(e.x, e.y, 250, "#ffb84d");
@@ -185,7 +198,7 @@
       } else {
         // State 1 (Qinglian Swift Sword): 【万剑穿心 · 青莲诛仙诀】
         execBonus = 1.70 * tigerExecAmp;
-        arena.camZoom = 1.14;
+        arena.camZoom = Math.max(arena.camZoom || 1, 1.14);
         triggerImpactFrame(3, "#e62e2d", e.x, e.y - 18);
         for (let k = 0; k < 3; k++) {
           const ka = (k * Math.PI * 2) / 3;
@@ -205,7 +218,6 @@
     if (execBonus > 1.0 && st.daoBonuses && st.daoBonuses.execMult > 1.0) {
       execBonus *= st.daoBonuses.execMult;
     }
-    const P = COMBAT_RULE_PARAMS;
     const brokenMult = (e.state === "stun" ? (hasLaw(game, "stagger_surge") ? P.laws.stagger_surge.enhancedStunMult : P.laws.stagger_surge.baseStunMult) : 1.0) * execBonus;
     if (arena.shanheDomain && arena.shanheDomain.active) {
       rawDmg = Math.round(rawDmg * 1.30);
@@ -214,8 +226,18 @@
     const inSiGate = !!(arena.qimenArray && arena.qimenArray.active && arena.qimenArray.gate.id === "si" && (Math.hypot(arena.player.x - arena.qimenArray.x, arena.player.y - arena.qimenArray.y) < arena.qimenArray.r + 30 || Math.hypot(e.x - arena.qimenArray.x, e.y - arena.qimenArray.y) < arena.qimenArray.r + 30));
     if (inSiGate) {
       postureDmg = Math.round(postureDmg * 1.65);
-      if ((e.frontShieldHp || 0) > 0) e.frontShieldHp = 0;
-      if ((e.wardHp || 0) > 0) e.wardHp = Math.max(0, e.wardHp - Math.round(rawDmg * 1.0));
+      if ((e.frontShieldHp || 0) > 0) {
+        e.frontShieldHp = 0;
+        Sound.shieldBreakSub();
+        bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
+      }
+      if ((e.wardHp || 0) > 0) {
+        e.wardHp = Math.max(0, e.wardHp - Math.round(rawDmg * 1.0));
+        if (e.wardHp <= 0) {
+          Sound.shieldBreakSub();
+          bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
+        }
+      }
     }
     const celNow = getCurrentCelestialPhase();
     const celEnergyAmp = celNow.id === "noon" ? P.celestialPhases.noon.astralEnergyMult : 1.0;
@@ -249,7 +271,7 @@
     }
     if (execBonus > 1.2 && getCurioStacks(game, "curio_exec_reset") > 0) {
       arena.player.dashCd = 0; arena.player.blinkCd = 0; arena.soulCd = 0;
-      game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.12));
+      game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.18));
     }
     e.hp -= dmg;
     if (e.isTitan) {
@@ -261,8 +283,9 @@
     if (isSanctumDojoActive() && e.isDummy) recordDojoTrainingHit(dmg);
     const intentAmp = (hasRunBoon("blood_intent") && game.hp <= st.maxHp * P.runBoons.blood_intent.hpThreshold) ? P.runBoons.blood_intent.intentGainMult : 1.0;
     arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + (isHeavySkill ? 2.8 : 1.3) * intentAmp);
-    if (aerialBoonMult > 1.0 && !e.isBoss && e.state !== "stun" && (e.poiseArmorTimer || 0) <= 0) {
+    if (aerialBoonMult > 1.0 && !e.isBoss && !e.isTitan && e.state !== "stun" && (e.poiseArmorTimer || 0) <= 0) {
       e.state = "stun";
+      e.executedThisStun = false;
       e.timer = Math.max(e.timer || 0, 1.15);
     }
 
@@ -327,8 +350,8 @@
       e.beamCd = 1.1;
       Sound.drum(0.30);
       Sound.bianzhong(293.66, 0.11);
-      arena.shake = 16;
-      arena.camZoom = 1.12;
+      arena.shake = Math.max(arena.shake || 0, 16);
+      arena.camZoom = Math.max(arena.camZoom || 1, 1.12);
       arena.camFocusX = e.x;
       arena.camFocusY = e.y;
       arena.camFocusT = 0.85;
@@ -349,7 +372,6 @@
       }
     }
 
-    if (hasRunBoon("posture_shatter")) postureDmg = Math.round(postureDmg * P.runBoons.posture_shatter.postureMult);
     if (e.state !== "stun" && e.posture >= 0) {
       e.posture = Math.max(0, e.posture - postureDmg);
       if (guarded && !e.atkSeq) e.posture = Math.max(1, e.posture);
@@ -377,8 +399,8 @@
         }
         Sound.postureBreak();
         bladeShow.emit("break",{x:e.x,y:e.y-(e.airborneZ||0),angle:kAng});
-        arena.hitStop = 0.095;
-        arena.shake = 13;
+        arena.hitStop = Math.max(arena.hitStop || 0, 0.095);
+        arena.shake = Math.max(arena.shake || 0, 13);
         addDecal(e.x, e.y + 18, 0, 58, "scorch");
         spawnSparks(e.x, e.y, 18, 0, 6.28, "#fff3be");
         addFloat("★ 破势失衡！万剑绞杀！", e.x, e.y - e.r - 26, "#fff3be", 21, true);
@@ -464,6 +486,7 @@
     }
     addDecal(e.x, e.y + 14, cutAng, e.isBoss ? 54 : 32, "slash");
     spawnSparks(e.x, e.y - 6, e.isBoss ? 24 : 10, cutAng, 3.14, "#ffe28a");
+    if (Sound.enemyDeathSfx) Sound.enemyDeathSfx(e.x, Boolean(e.isBoss));
 
     arena.deathAnims.push({
       art: e.art, x: e.x, y: e.y - 8,
@@ -476,8 +499,8 @@
     const calDrop = getCalamityCycleSpec(game);
     if (e.isBoss) {
       Sound.drum(0.28);
-      arena.hitStop = 0.08;
-      arena.shake = 12;
+      arena.hitStop = Math.max(arena.hitStop || 0, 0.08);
+      arena.shake = Math.max(arena.shake || 0, 12);
       if (!inPractice) {
         spawnDrop("core", e.x - 10, e.y - 10, 1);
         spawnGearDrop(e.x + 16, e.y + 6, Math.min(4, 2 + Math.floor(arena.stageIdx / 2) + (calDrop.dropBonus || 0)));
@@ -658,11 +681,25 @@
           const completeRescue = (summary, gift) => {
             if (!game || arena.stageEpoch !== rescueEpoch || arena.sanctumMode) return;
             arena.waveTransitioning = false;
-            if (gift && !game.openingChoice) activatePedestalChoice(gift);
             arena.pendingClearSummary = null;
-            emitPostDialogueClearSummary(summary);
+            const resolvedGift = (gift === "help" || gift === "trade") ? gift : "help";
+            const summaryParts = [];
+            if (summary && summary.rank) summaryParts.push(`评级 ${summary.rank}（${summary.rankTitle} ×${summary.combo}）`);
+            if (summary && Array.isArray(summary.bounties) && summary.bounties.length > 0) {
+              const firstB = summary.bounties[0];
+              const extra = summary.bounties.length > 1 ? ` 等${summary.bounties.length}项` : "";
+              summaryParts.push(`悬赏功成：${firstB.title}${extra}`);
+            }
+            const portalMsg = "✨ 破庙初缘已定！可择阵门【踏入青岚荒野】追击雾隐狼王，或【先返听雨洞府】整备炼丹！";
+            if (!game.openingChoice) {
+              activatePedestalChoice(resolvedGift, {
+                toastMsg: summaryParts.length ? `✦ 战果汇总：${summaryParts.join(" ｜ ")} ｜ ${portalMsg}` : portalMsg
+              });
+            } else {
+              emitPostDialogueClearSummary(summary);
+            }
             updateHud();
-            if (typeof renderQuestTracker === "function") renderQuestTracker();
+            if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
           };
           beginClearSettle({
             durSec: 0.8,
@@ -672,6 +709,7 @@
                 arena.waveTransitioning = false;
                 return;
               }
+              vacuumArenaDrops(arena.player, getCombatStats(game));
               playCutscene("prologue_rescue", gift => completeRescue(summary, gift));
             }
           });
@@ -730,6 +768,52 @@
     updateHud();
   }
 
+  function collectArenaDrop(d, p, st) {
+    if (!d || !game) return;
+    if (isPracticeModeActive() && d.kind !== "essence") return;
+    const mult = (hasLaw(game, "destiny_eye") || currentOmen(game).id === "harvest") ? 2 : 1;
+    if (d.kind === "gear" && d.gear) {
+      Sound.fanfare();
+      acquireGearItem(d.gear);
+    } else if (d.kind === "qi") {
+      gainRealmXp(d.val);
+      if (hasLaw(game, "void_haste")) game.stones += 3;
+      Sound.qiOrb(Math.floor(Math.random() * 5));
+    } else if (d.kind === "stone") {
+      game.stones += d.val * (hasLaw(game, "destiny_eye") ? 2 : 1);
+      Sound.pluck(587.33, 0.12, 0.04, "sine");
+    } else if (["herb", "dew", "core", "jade", "lotus", "soul", "dao"].includes(d.kind)) {
+      const gainAmt = (d.kind === "herb" || d.kind === "dew") ? d.val * mult : d.val;
+      game.inventory[d.kind] = (game.inventory[d.kind] || 0) + gainAmt;
+      const matSpec = ITEMS[d.kind];
+      const matColors = { herb: "#4ad2b8", dew: "#80ecff", core: "#ffe28a", jade: "#70ffe6", lotus: "#ffb3e6", soul: "#c792ff", dao: "#ffd86b" };
+      Sound.pluck(d.kind === "dao" || d.kind === "soul" ? 783.99 : 659.25, 0.12, 0.045, "triangle");
+      queueMaterialPickupFloat(d.kind, matSpec ? matSpec.name : d.kind, gainAmt, matColors[d.kind] || "#ffe28a");
+    } else if (d.kind === "sacred_core") {
+      const atkRes = grantPermanentStatBonus(game, { atk: 14, source: "general" });
+      game.stones += 85;
+      game.inventory.core = (game.inventory.core || 0) + 1;
+      arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 35);
+      Sound.fanfare();
+      addFloat(atkRes.grantedAtk > 0
+        ? `★ 天工神髓 剑攻+${atkRes.grantedAtk}`
+        : `★ 天工神髓 灵石+85`, p.x, p.y - 54, "#ffd86b", 15, true, { banner: false, kind: "pickup" });
+    } else if (d.kind === "essence") {
+      arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + d.val);
+      game.mp = Math.min(st.maxMp, (game.mp || 0) + 18);
+      game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.10));
+      Sound.qiOrb(5);
+      addFloat(`+灵气精魄 剑意+${d.val}%`, p.x, p.y - 42, "#70ffe6", 13, false, { banner: false, kind: "pickup" });
+    }
+  }
+
+  function vacuumArenaDrops(p, st) {
+    if (!game || !Array.isArray(arena.drops) || !arena.drops.length) return;
+    const dropsCopy = arena.drops.splice(0, arena.drops.length);
+    for (const d of dropsCopy) collectArenaDrop(d, p, st);
+    updateHud();
+  }
+
   let petAssistTimer = 0;
   let thunderAuraTimer = 0;
   let burnTickTimer = 0;
@@ -754,14 +838,15 @@
     const w = (canvas && canvas.width) || window.innerWidth;
     const h = (canvas && canvas.height) || window.innerHeight;
     if (!arena.sanctumMode && arena.encounterTelemetry) arena.encounterTelemetry.elapsedSec += dt;
+    if ((arena.impactFrames || 0) > 0) {
+      arena.impactFrames = Math.max(0, arena.impactFrames - dt * 60);
+    }
     if (arena.camFocusT > 0) {
       arena.camFocusT = Math.max(0, arena.camFocusT - dt);
-      arena.camZoom = 1.11;
+      arena.camZoom = Math.max(arena.camZoom || 1, 1.11);
     } else {
       arena.camZoom = (arena.camZoom || 1) + (1.0 - (arena.camZoom || 1)) * Math.min(1, dt * 4.5);
     }
-    arena.camKickX = (arena.camKickX || 0) * Math.max(0, 1 - dt * 14);
-    arena.camKickY = (arena.camKickY || 0) * Math.max(0, 1 - dt * 14);
     if (arena.morphCd > 0) arena.morphCd = Math.max(0, arena.morphCd - dt);
     if (arena.switchMorphCd > 0) arena.switchMorphCd = Math.max(0, arena.switchMorphCd - dt);
     if (arena.player.hyperArmorTimer > 0) arena.player.hyperArmorTimer = Math.max(0, arena.player.hyperArmorTimer - dt);
@@ -807,6 +892,24 @@
       else { arena.hitStop -= dt / a11ySettings.hitStopScale; if (arena.hitStop > 0) return; }
     }
 
+    arena.camKickX = (arena.camKickX || 0) * Math.max(0, 1 - dt * 14);
+    arena.camKickY = (arena.camKickY || 0) * Math.max(0, 1 - dt * 14);
+    const envTimeScale = arena.witchTime > 0 ? 0.28 : 1;
+    if (Array.isArray(arena.scheduledStrikes) && arena.scheduledStrikes.length) {
+      for (let si = arena.scheduledStrikes.length - 1; si >= 0; si--) {
+        const s = arena.scheduledStrikes[si];
+        if (!s || s.epoch !== arena.stageEpoch) {
+          arena.scheduledStrikes.splice(si, 1);
+          continue;
+        }
+        s.delay -= dt * (s.enemyOwned ? envTimeScale : 1);
+        if (s.delay <= 0) {
+          arena.scheduledStrikes.splice(si, 1);
+          if (typeof s.fn === "function") s.fn();
+        }
+      }
+    }
+
     const p = arena.player;
     const st = getCombatStats(game);
 
@@ -820,6 +923,7 @@
     if (p.jumpCd > 0) p.jumpCd = Math.max(0, p.jumpCd - dt);
     if (p.blinkCd > 0) p.blinkCd = Math.max(0, p.blinkCd - dt);
     if (p.guardShieldCd > 0) p.guardShieldCd = Math.max(0, p.guardShieldCd - dt);
+    if (p.primordialShieldCd > 0) p.primordialShieldCd = Math.max(0, p.primordialShieldCd - dt);
     if (p.gourdHasteTimer > 0) p.gourdHasteTimer = Math.max(0, p.gourdHasteTimer - dt);
     if (p.boonOverloadTimer > 0) p.boonOverloadTimer = Math.max(0, p.boonOverloadTimer - dt);
     if (p.gourdCritTimer > 0) p.gourdCritTimer = Math.max(0, p.gourdCritTimer - dt);
@@ -834,8 +938,12 @@
     if (arena.astralBombCd > 0) arena.astralBombCd = Math.max(0, arena.astralBombCd - dt);
     if (arena.autoProbeCd > 0) arena.autoProbeCd = Math.max(0, arena.autoProbeCd - dt);
     if (arena.stunHaloCd > 0) arena.stunHaloCd = Math.max(0, arena.stunHaloCd - dt);
+    for (let pi = 0; pi < arena.props.length; pi++) {
+      const pr = arena.props[pi];
+      if (pr && pr.hitFlash > 0) pr.hitFlash = Math.max(0, pr.hitFlash - dt);
+    }
     if ((p.shieldHp || 0) > 0) {
-      const shCap = Math.round(st.maxHp * 0.34);
+      const shCap = Math.round(st.maxHp * 0.65);
       if (p.shieldHp > shCap) p.shieldHp = shCap;
       p.shieldDecayAcc = (p.shieldDecayAcc || 0) + dt;
       if (p.shieldDecayAcc >= 1.2) {
@@ -866,7 +974,7 @@
       arena.camFocusX = bc.midX;
       arena.camFocusY = bc.midY;
       arena.camFocusT = 0.25;
-      arena.camZoom = 1.18;
+      arena.camZoom = Math.max(arena.camZoom || 1, 1.18);
       syncBladeClashHud();
       if (bc.power >= 100 || bc.timer <= 0) {
         resolveBladeClashOutcome(bc.power >= 52);
@@ -876,7 +984,7 @@
     }
 
     // V18 Player Z-Axis Vertical Physics (`御风腾跃 -> 滞空连斩 -> 陨星坠地劈`)
-    if ((p.z || 0) > 0 || (p.vz || 0) !== 0) {
+    if (!arena.cloudFlight?.active && ((p.z || 0) > 0 || (p.vz || 0) !== 0)) {
       p.z = (p.z || 0) + (p.vz || 0) * (dt * 60) * 0.42;
       const grav = p.plunging ? 58.0 : 25.5;
       p.vz = (p.vz || 0) - grav * dt;
@@ -927,10 +1035,18 @@
           });
           arena.enemies.slice().forEach(e => {
             if (e.hp > 0 && Math.hypot(e.x - hc.x, e.y - hc.y) < e.r + hc.r) {
-              const pullStrength = hc.gravityPull || 0.14;
-              e.x += (hc.x - e.x) * pullStrength;
-              e.y += (hc.y - e.y) * pullStrength;
-              if (hc.heavySaw) { e.frontShieldHp = 0; e.wardHp = 0; }
+              if (!e.isBoss && !e.isTitan && !e.isDummy) {
+                const pullStrength = hc.gravityPull || 0.14;
+                e.x += (hc.x - e.x) * pullStrength;
+                e.y += (hc.y - e.y) * pullStrength;
+              }
+              if (hc.heavySaw) {
+                if ((e.frontShieldHp || 0) > 0 || (e.wardHp || 0) > 0) {
+                  Sound.shieldBreakSub();
+                  bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
+                }
+                e.frontShieldHp = 0; e.wardHp = 0;
+              }
               e.swordMarks = Math.min(6, (e.swordMarks || 0) + 1);
               if (getCurioStacks(game, "curio_chakram_thunder") > 0) {
                 triggerChainLightning(hc.x, hc.y, st.atk * 0.45, 2);
@@ -1044,8 +1160,9 @@
       moving = true;
       p.afterimages.push({ x: p.x, y: p.y, facing: p.facing, a: 0.58 });
     } else {
-      let mx = (keysDown["KeyD"] || keysDown["ArrowRight"] ? 1 : 0) - (keysDown["KeyA"] || keysDown["ArrowLeft"] ? 1 : 0) + GamepadSystem.moveX;
-      let my = (keysDown["KeyS"] || keysDown["ArrowDown"] ? 1 : 0) - (keysDown["KeyW"] || keysDown["ArrowUp"] ? 1 : 0) + GamepadSystem.moveY;
+      const twoPActive = Boolean(arena.coop2P && arena.coop2P.active);
+      let mx = (keysDown["KeyD"] || (!twoPActive && keysDown["ArrowRight"]) ? 1 : 0) - (keysDown["KeyA"] || (!twoPActive && keysDown["ArrowLeft"]) ? 1 : 0) + GamepadSystem.moveX;
+      let my = (keysDown["KeyS"] || (!twoPActive && keysDown["ArrowDown"]) ? 1 : 0) - (keysDown["KeyW"] || (!twoPActive && keysDown["ArrowUp"]) ? 1 : 0) + GamepadSystem.moveY;
       if (mx !== 0 || my !== 0) {
         pointer.moveTarget = null;
         if (p.meditating) {
@@ -1087,7 +1204,7 @@
     } else if (p.dashTimer > 0) {
       if (p.animState !== "dodge") setPlayerAnimState("dodge", 0.24);
     } else {
-      const timedActive = ["light1", "light2", "light3", "light4", "heavy", "dodge", "hit"].includes(p.animState) && p.animT < (p.animDur || 0.24);
+      const timedActive = ["light1", "light2", "light3", "light4", "slash", "heavy", "dodge", "hit"].includes(p.animState) && p.animT < (p.animDur || 0.24);
       if (!timedActive) {
         const nextBase = moving ? "run" : "idle";
         if (p.animState !== nextBase) {
@@ -1138,7 +1255,7 @@
     const totalSw = arena.swords.length;
     const chargingVolley = duelControl.charging;
 
-    if (curStance === "giant" && !chargingVolley && !stunnedBoss && !dojoIdle) {
+    if (curStance === "giant" && !chargingVolley && (!stunnedBoss || arena.giantSword.state === "slam") && !dojoIdle) {
       const gs = arena.giantSword;
       const tgt = arena.enemies.find(e => e.isBoss) || arena.enemies[0] || arena.props.find(pr => pr.kind === "rough_jade" && pr.hp > 0);
       if (gs.slamAlpha > 0) gs.slamAlpha = Math.max(0, gs.slamAlpha - dt * 2.4);
@@ -1164,7 +1281,7 @@
         if (gs.z <= 2 || gs.timer <= 0) {
           Sound.drum(0.28);
           Sound.clang(0.76, 0.16);
-          arena.shake = 12;
+          arena.shake = Math.max(arena.shake || 0, 12);
           gs.slamAlpha = 1.0;
           addDecal(gs.x, gs.y + 12, 0, 68, "scorch");
           addRipple(gs.x, gs.y + 12, 118, "#ffe28a");
@@ -1172,12 +1289,15 @@
           arena.slashes.push({ x: gs.x, y: gs.y, r: 120, ang: 0, t: 0, color: "#ffe28a", heavy: true });
 
           const slamDmg = Math.round(st.atk * (1.15 + Math.min(6, totalSw) * 0.10));
+          const prevSwB = arena.currentDmgBucket;
+          arena.currentDmgBucket = "flying_swords";
           arena.enemies.slice().forEach(e => {
             if (Math.hypot(e.x - gs.x, e.y - gs.y) < e.r + 112) {
               e.swordMarks = Math.min(6, (e.swordMarks || 0) + 2);
               damageEnemy(e, slamDmg, false, 24, Math.atan2(e.y - gs.y, e.x - gs.x), 8.0, true);
             }
           });
+          arena.currentDmgBucket = prevSwB;
           arena.props.slice().forEach(pr => {
             if (pr.destructible && pr.hp > 0 && Math.hypot(pr.x - gs.x, pr.y - gs.y) < 120) { damageBattleProp(pr, slamDmg); }
             else if (pr.kind === "rough_jade" && pr.hp > 0 && Math.hypot(pr.x - gs.x, pr.y - gs.y) < 110) {
@@ -1227,16 +1347,6 @@
           const hy = p.y - 16 - Math.sin(aimAng + arcOff) * 34;
           sw.x += (hx - sw.x) * 0.35;
           sw.y += (hy - sw.y) * 0.35;
-        } else if (stunnedBoss) {
-          // Visual golden sword-halo locking stunned boss; single shared slow pulse leaves execution burst to player input!
-          const vx = stunnedBoss.x + Math.cos(sw.angle + (idx * Math.PI * 2) / totalSw) * 62;
-          const vy = stunnedBoss.y + Math.sin(sw.angle + (idx * Math.PI * 2) / totalSw) * 42;
-          sw.x += (vx - sw.x) * 0.36;
-          sw.y += (vy - sw.y) * 0.36;
-          if (idx === 0 && (arena.stunHaloCd || 0) <= 0) {
-            arena.stunHaloCd = 0.95;
-            damageEnemy(stunnedBoss, Math.round(st.atk * 0.32), false, 0, sw.angle, 1.0, false);
-          }
         } else if (curStance === "ring") {
           const ringR = 82;
           const rx = p.x + Math.cos(sw.angle + (idx * Math.PI * 2) / totalSw) * ringR;
@@ -1259,10 +1369,26 @@
               if (Math.hypot(e.x - sw.x, e.y - sw.y) < e.r + 22) {
                 sw.ringHitCd = 0.55;
                 e.swordMarks = Math.min(6, (e.swordMarks || 0) + 1);
+                const prevSwB = arena.currentDmgBucket;
+                arena.currentDmgBucket = "flying_swords";
                 damageEnemy(e, Math.round(st.atk * 0.26), false, 4, Math.atan2(e.y - p.y, e.x - p.x), 2.5, false);
+                arena.currentDmgBucket = prevSwB;
                 break;
               }
             }
+          }
+        } else if (stunnedBoss) {
+          // Visual golden sword-halo locking stunned boss; single shared slow pulse leaves execution burst to player input!
+          const vx = stunnedBoss.x + Math.cos(sw.angle + (idx * Math.PI * 2) / totalSw) * 62;
+          const vy = stunnedBoss.y + Math.sin(sw.angle + (idx * Math.PI * 2) / totalSw) * 42;
+          sw.x += (vx - sw.x) * 0.36;
+          sw.y += (vy - sw.y) * 0.36;
+          if (idx === 0 && (arena.stunHaloCd || 0) <= 0) {
+            arena.stunHaloCd = 0.95;
+            const prevSwB = arena.currentDmgBucket;
+            arena.currentDmgBucket = "flying_swords";
+            damageEnemy(stunnedBoss, Math.round(st.atk * 0.32), false, 0, sw.angle, 1.0, false);
+            arena.currentDmgBucket = prevSwB;
           }
         } else if (sw.state === "orbit") {
           const phase = sw.angle + (idx * Math.PI * 2) / totalSw;
@@ -1333,7 +1459,10 @@
                 const synSchoolAmp = (sw.isActiveSynergy && st.schoolSpec) ? st.schoolSpec.swordSynergyMult : 1.0;
                 const swMult = (sw.isActiveSynergy ? 0.28 : 0.20) * synSchoolAmp;
                 const swPosture = sw.isActiveSynergy ? 4 : 2;
+                const prevSwB = arena.currentDmgBucket;
+                arena.currentDmgBucket = "flying_swords";
                 damageEnemy(tgt, Math.max(2, Math.round(st.atk * swMult)), false, swPosture, Math.atan2(dy, dx), 1.6, false);
+                arena.currentDmgBucket = prevSwB;
               }
               sw.state = "orbit";
               sw.isActiveSynergy = false;
@@ -1353,34 +1482,41 @@
       if (petAssistTimer <= 0) {
         petAssistTimer = (hasLaw(game, "beast_soul") ? 2.2 : 3.2) * (hasPetSkill(game, "swift_bond") ? 0.75 : 1.0);
         const sp = SPIRIT_PETS[game.pet.id];
-        const tgt = arena.enemies[0];
+        let tgt = null, bestPetDist = Infinity;
+        for (const e of arena.enemies) {
+          if (e.hp <= 0) continue;
+          const d = Math.hypot(e.x - p.x, e.y - p.y);
+          if (d < bestPetDist) { bestPetDist = d; tgt = e; }
+        }
         const furyOn = hasPetSkill(game, "fury_fang");
         const petScale = (1 + (game.pet.level - 1) * 0.22) * (furyOn ? 1.35 : 1.0);
         const posMult = furyOn ? 1.5 : 1.0;
-        if (sp && sp.id === "fox") {
+        const prevPetB = arena.currentDmgBucket;
+        arena.currentDmgBucket = "ally_pet";
+        if (sp && sp.id === "fox" && tgt) {
           const ang = Math.atan2(tgt.y - p.y, tgt.x - p.x);
           arena.projectiles.push({
             friendly: true, kind: "fireball", x: p.x - p.facing * 28, y: p.y - 16,
             vx: Math.cos(ang) * 10.8, vy: Math.sin(ang) * 10.8, ang, r: 20,
-            dmg: Math.round(st.atk * 0.48 * petScale), postureDmg: Math.round(6 * posMult), knock: 3.0, addMark: 1, life: 0.9, pierced: new Set(), color: "#ff8a65"
+            dmg: Math.round(st.atk * 0.48 * petScale), postureDmg: Math.round(6 * posMult), knock: 3.0, addMark: 1, life: 0.9, pierced: new Set(), color: "#ff8a65", dmgBucket: "ally_pet"
           });
         } else if (sp && sp.id === "turtle") {
           game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.03 * petScale));
-          p.shieldHp = Math.min(Math.round(st.maxHp * 0.20), (p.shieldHp || 0) + Math.round(st.maxHp * 0.03 * petScale));
-        } else if (sp && sp.id === "sword_spirit") {
+          p.shieldHp = Math.min(Math.round(st.maxHp * 0.65), (p.shieldHp || 0) + Math.round(st.maxHp * 0.03 * petScale));
+        } else if (sp && sp.id === "sword_spirit" && tgt) {
           const ang = Math.atan2(tgt.y - p.y, tgt.x - p.x);
           game.mp = Math.min(st.maxMp, (game.mp || 0) + 5);
           arena.projectiles.push({
             friendly: true, kind: "twin_x", x: p.x - p.facing * 24, y: p.y - 18,
             vx: Math.cos(ang) * 15.0, vy: Math.sin(ang) * 15.0, ang, r: 52,
-            dmg: Math.round(st.atk * 0.55 * petScale), postureDmg: Math.round(8 * posMult), knock: 3.5, addMark: 1, life: 0.55, pierced: new Set(), color: "#ffe28a"
+            dmg: Math.round(st.atk * 0.55 * petScale), postureDmg: Math.round(8 * posMult), knock: 3.5, addMark: 1, life: 0.55, pierced: new Set(), color: "#ffe28a", dmgBucket: "ally_pet"
           });
-        } else {
+        } else if (tgt) {
           arena.lightnings.push({ x1: p.x, y1: p.y - 40, x2: tgt.x, y2: tgt.y, t: 0, color: "#c792ff" });
           damageEnemy(tgt, Math.round(st.atk * 0.55 * petScale), false, Math.round(8 * posMult), 0, 2.5, false);
         }
         if (hasPetSkill(game, "spirit_ward")) {
-          p.shieldHp = Math.min(Math.round(st.maxHp * 0.25), (p.shieldHp || 0) + Math.round(st.maxHp * 0.03));
+          p.shieldHp = Math.min(Math.round(st.maxHp * 0.65), (p.shieldHp || 0) + Math.round(st.maxHp * 0.03));
           game.mp = Math.min(st.maxMp, (game.mp || 0) + 4);
         }
         if (hasPetSkill(game, "soul_siphon")) {
@@ -1392,6 +1528,7 @@
           arena.lightnings.push({ x1: p.x - p.facing * 20, y1: p.y - 26, x2: tgt.x, y2: tgt.y, t: 0, color: "#80ecff" });
           damageEnemy(tgt, Math.max(4, Math.round(st.atk * 0.36 * petScale)), false, Math.round(6 * posMult), 0, 2.0, false);
         }
+        arena.currentDmgBucket = prevPetB;
       }
     }
 
@@ -1415,11 +1552,16 @@
         arena.activeAllies.splice(ai, 1);
         continue;
       }
-      const target = arena.enemies[0];
-      const triOffX = [-82, 82, 0][ai % 3];
-      const triOffY = [18, 18, 62][ai % 3];
-      const destX = target ? target.x + (ai === 1 ? 78 : -78) : p.x + triOffX;
-      const destY = target ? target.y + (ai - 1) * 44 : p.y + triOffY;
+      let target = null, bestAllyDist = Infinity;
+      for (const e of arena.enemies) {
+        if (e.hp <= 0) continue;
+        const d = Math.hypot(e.x - al.x, e.y - al.y);
+        if (d < bestAllyDist) { bestAllyDist = d; target = e; }
+      }
+      const formOffX = [-84, 84, -46, 46][ai % 4];
+      const formOffY = [18, 18, 64, -44][ai % 4];
+      const destX = target ? target.x + (ai % 2 === 1 ? 82 : -82) : p.x + formOffX;
+      const destY = target ? target.y + ((ai % 4) - 1.5) * 34 : p.y + formOffY;
       const adx = destX - al.x, ady = destY - al.y;
       const adist = Math.hypot(adx, ady) || 1;
       if (adist > 18) {
@@ -1432,22 +1574,63 @@
 
       al.atkCd -= dt;
       if (al.atkCd <= 0) {
-        al.atkCd = 1.15;
+        al.atkCd = al.style === "thunder_ward" ? 1.35 : al.style === "seal_domain" ? 1.25 : 1.15;
+        const prevAllyB = arena.currentDmgBucket;
+        arena.currentDmgBucket = "ally_pet";
         if (al.style === "heal_frost") {
           game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.05));
           addRipple(al.x, al.y + 22, 65, "#70ffe6");
-        }
-        if (target) {
+          if (target) {
+            const ang = Math.atan2(target.y - al.y, target.x - al.x);
+            al.facing = Math.cos(ang) >= 0 ? 1 : -1;
+            arena.projectiles.push({
+              friendly: true, kind: "crescent",
+              x: al.x + Math.cos(ang) * 24, y: al.y - 8,
+              vx: Math.cos(ang) * 14.0, vy: Math.sin(ang) * 14.0,
+              ang, r: 46, dmg: Math.round(st.atk * 0.90), postureDmg: 12, knock: 3.5, addMark: 1, life: 0.48,
+              chillOnHit: 2.2, pierced: new Set(), color: al.color, dmgBucket: "ally_pet"
+            });
+          }
+        } else if (al.style === "thunder_ward") {
+          // Lu Xuan-song: subtle protective shield pulse + gold-thunder sky strike!
+          p.shieldHp = Math.min(Math.round(st.maxHp * 0.65), (p.shieldHp || 0) + Math.max(4, Math.round(st.maxHp * 0.045)));
+          addRipple(p.x, p.y + 24, 72, "#ffe28a");
+          if (target) {
+            const ang = Math.atan2(target.y - al.y, target.x - al.x);
+            al.facing = Math.cos(ang) >= 0 ? 1 : -1;
+            arena.skyBolts.push({ x: target.x, y: target.y, t: 0, color: "#ffe28a" });
+            arena.lightnings.push({ x1: al.x, y1: al.y - 24, x2: target.x, y2: target.y - 10, t: 0, color: "#ffe28a" });
+            Sound.thunderCrack();
+            target.swordMarks = Math.min(6, (target.swordMarks || 0) + 1);
+            damageEnemy(target, Math.round(st.atk * 1.02), false, 15, ang, 4.0, false);
+          }
+        } else if (al.style === "seal_domain") {
+          // Yan Chen: mirror-ink bolt slowing target + sealing sword marks!
+          addRipple(al.x, al.y + 18, 54, "#d69eff");
+          if (target) {
+            const ang = Math.atan2(target.y - al.y, target.x - al.x);
+            al.facing = Math.cos(ang) >= 0 ? 1 : -1;
+            arena.projectiles.push({
+              friendly: true, kind: "wave",
+              x: al.x + Math.cos(ang) * 24, y: al.y - 8,
+              vx: Math.cos(ang) * 15.5, vy: Math.sin(ang) * 15.5,
+              ang, r: 30, dmg: Math.round(st.atk * 0.88), postureDmg: 14, knock: 3.0, addMark: 2, life: 0.56,
+              chillOnHit: 2.6, pierced: new Set(), color: "#d69eff", dmgBucket: "ally_pet"
+            });
+          }
+        } else if (target) {
+          // Pei Zhao (sword_burst) and fallback burst ally
           const ang = Math.atan2(target.y - al.y, target.x - al.x);
           al.facing = Math.cos(ang) >= 0 ? 1 : -1;
           arena.projectiles.push({
             friendly: true, kind: al.style === "sword_burst" ? "twin_x" : "crescent",
             x: al.x + Math.cos(ang) * 24, y: al.y - 8,
-            vx: Math.cos(ang) * 14.0, vy: Math.sin(ang) * 14.0,
-            ang, r: 46, dmg: Math.round(st.atk * 0.92), postureDmg: 12, knock: 3.5, addMark: 1, life: 0.48,
-            pierced: new Set(), color: al.color
+            vx: Math.cos(ang) * 14.5, vy: Math.sin(ang) * 14.5,
+            ang, r: 48, dmg: Math.round(st.atk * 1.05), postureDmg: 16, knock: 4.0, addMark: 1, life: 0.48,
+            heavyPosture: al.style === "sword_burst", pierced: new Set(), color: al.color, dmgBucket: "ally_pet"
           });
         }
+        arena.currentDmgBucket = prevAllyB;
       }
     }
 
@@ -1468,8 +1651,10 @@
         vx.tickCd = 0.24;
         arena.enemies.slice().forEach(e => {
           if (Math.hypot(e.x - vx.x, e.y - vx.y) < vx.r + e.r) {
-            e.x += (vx.x - e.x) * 0.12;
-            e.y += (vx.y - e.y) * 0.12;
+            if (!e.isBoss && !e.isTitan && !e.isDummy) {
+              e.x += (vx.x - e.x) * 0.12;
+              e.y += (vx.y - e.y) * 0.12;
+            }
             e.swordMarks = Math.min(6, (e.swordMarks || 0) + 1);
             damageEnemy(e, vx.dmg, true, 14, vx.rot, 2, true);
           }
@@ -1511,6 +1696,8 @@
     }
     // Companion Spirit-Link Sword Tether Searing Damage!
     if (arena.activeAllies.length > 0 && arena.enemies.length > 0 && Math.random() < dt * 5.0) {
+      const prevTetherB = arena.currentDmgBucket;
+      arena.currentDmgBucket = "ally_pet";
       arena.activeAllies.forEach(al => {
         const mx = (p.x + al.x) * 0.5, my = (p.y + al.y) * 0.5;
         arena.enemies.slice().forEach(e => {
@@ -1519,12 +1706,13 @@
           }
         });
       });
+      arena.currentDmgBucket = prevTetherB;
     }
 
     // Step Expanding Isometric Boss Shockwave Rings (`Space` Dash or `Z` Jump leaps over!)
     for (let ri = arena.shockRings.length - 1; ri >= 0; ri--) {
       const sr = arena.shockRings[ri];
-      sr.r += sr.spd * dt;
+      sr.r += sr.spd * dt * envTimeScale;
       const pEllDist = Math.hypot(p.x - sr.x, (p.y - sr.y) / 0.56);
       if (!sr.hitPlayer && Math.abs(pEllDist - sr.r) < 18) {
         if (p.invuln <= 0 && (p.z || 0) < 18) {
@@ -1538,19 +1726,24 @@
     // V18 Step Cyan-Violet Low Perilous Ground-Fissure Sweeps (`青紫地裂危招`: Ground Dash CANNOT evade; Jump `p.z > 20` cleanly vaults over!)
     for (let gi = arena.groundSweeps.length - 1; gi >= 0; gi--) {
       const gs = arena.groundSweeps[gi];
-      gs.r += gs.spd * dt;
+      gs.r += gs.spd * dt * envTimeScale;
       const pEllDist = Math.hypot(p.x - gs.x, (p.y - gs.y) / 0.56);
       if (!gs.hitPlayer && !gs.vaulted && Math.abs(pEllDist - gs.r) < 20) {
         if ((p.z || 0) >= 20) {
           gs.vaulted = true;
           addFloat("🕊 御空越过地脉裂波！", p.x, p.y - p.z - 42, "#70ffe6", 15, true);
         } else if (gs.dmg > 0) {
-          gs.hitPlayer = true;
-          const prevInv = p.invuln;
-          p.invuln = 0; // Low seismic fissure catches ground rolls!
-          hurtPlayer(gs.dmg, { sourceName: (gs.owner && gs.owner.name) || "镇守妖兽", moveName: "下段裂地危招", isHeavy: true });
-          p.invuln = Math.max(prevInv, 0.35);
-          addFloat("⚠ 下段裂地波！(按Z凌空踏剑可反制)", p.x, p.y - 58, "#38f9d7", 14, true);
+          if ((p.invuln || 0) > 0.55) {
+            // Preserve true ultimate / revive / relic invulnerability!
+            gs.hitPlayer = true;
+          } else if ((p.invuln || 0) <= 0 || (p.dashTimer || 0) > 0) {
+            gs.hitPlayer = true;
+            const prevInv = p.invuln || 0;
+            if ((p.dashTimer || 0) > 0 && prevInv <= 0.55) p.invuln = 0; // Low seismic fissure catches ground rolls!
+            hurtPlayer(gs.dmg, { sourceName: (gs.owner && gs.owner.name) || "镇守妖兽", moveName: "下段裂地危招", isHeavy: true });
+            p.invuln = Math.max(p.invuln || 0, prevInv, 0.35);
+            addFloat("⚠ 下段裂地波！(按Z凌空踏剑可反制)", p.x, p.y - 58, "#38f9d7", 14, true);
+          }
         } else {
           gs.hitPlayer = true;
           addFloat("未跃起！（试在下段青紫波近身时按 Z 踏剑借力）", p.x, p.y - 46, "#38f9d7", 13.5);
@@ -1562,8 +1755,8 @@
     // Step Phase-2 Sweeping Boss Laser Beams (`t < 0` warning line -> `t >= 0` sweeping active beam!)
     for (let bmi = arena.bossBeams.length - 1; bmi >= 0; bmi--) {
       const bm = arena.bossBeams[bmi];
-      bm.t += dt;
-      if (bm.hitCd > 0) bm.hitCd -= dt;
+      bm.t += dt * envTimeScale;
+      if (bm.hitCd > 0) bm.hitCd -= dt * envTimeScale;
       if (bm.t >= 0) {
         const prog = Math.min(1, bm.t / bm.dur);
         bm.curAng = bm.startAng + bm.sweep * prog;
@@ -1612,7 +1805,7 @@
           s.hit = true;
           Sound.drum(0.26);
           Sound.slash(true);
-          arena.shake = 12;
+          arena.shake = Math.max(arena.shake || 0, 12);
           arena.skyBolts.push({ x: s.x, y: s.y, t: 0, color: s.parried ? "#70ffe6" : (tb.hardcore ? "#ff7875" : "#e2b8ff") });
           triggerElectroPoolReaction(s.x, s.y, st.atk);
           GamepadSystem.rumble(0.70, 0.78, 175);
@@ -1658,7 +1851,7 @@
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.chillTimer > 0) e.chillTimer = Math.max(0, e.chillTimer - dt);
       if (e.burnTimer > 0) e.burnTimer = Math.max(0, e.burnTimer - dt);
-      if (e.mirrorTimer > 0) e.mirrorTimer = Math.max(0, e.mirrorTimer - dt);
+      if (e.mirrorTimer > 0) e.mirrorTimer = Math.max(0, e.mirrorTimer - dt * envTimeScale);
       if (e.counterOpening > 0) e.counterOpening = Math.max(0, e.counterOpening - dt);
       if (e.gatekeeper) {
         const guarded = isGatekeeperGuarded(e);
@@ -1679,7 +1872,7 @@
         const kSpd = Math.hypot(e.kx, e.ky);
         e.x += e.kx; e.y += e.ky;
         // V17 Check Knockback Collision against Arena Wall OR Battlefield Monuments (`破壁崩震 Wall-Splat`)!
-        if (!e.isDummy && !e.isTreasure && kSpd > 4.2 && (e.wallSplatCd || 0) <= 0) {
+        if (!e.isBoss && !e.isTitan && !e.isDummy && !e.isTreasure && kSpd > 4.2 && (e.wallSplatCd || 0) <= 0) {
           const testClamp = clampToPlaza(e.x, e.y, w, h);
           const hitWall = Math.hypot(testClamp.x - e.x, testClamp.y - e.y) > 2.2;
           const hitProp = arena.props.find(pr => (pr.destructible || pr.kind === "elem_stele") && Math.hypot(pr.x - e.x, pr.y - e.y) < e.r + pr.r + 6);
@@ -1687,6 +1880,7 @@
             e.wallSplatCd = 3.0;
             e.kx *= -0.35; e.ky *= -0.35;
             e.state = "stun";
+            e.executedThisStun = false;
             e.timer = Math.max(e.timer || 0, 1.8);
             e.airborneZ = 34;
             e.airborneVz = 4.6;
@@ -1744,10 +1938,10 @@
         e.x = cf.x; e.y = cf.y;
         continue;
       }
-      const witchMult = arena.witchTime > 0 ? 0.28 : 1.0;
+      const witchMult = envTimeScale;
       if (e.isTitan) {
         stepColossalTitanAI(e, dt, w, h);
-        if (!arena.enemies.includes(e)) continue;
+        continue;
       }
       if (e.isInnerDemon) {
         stepInnerDemonAI(e, dt, w, h);
@@ -1761,7 +1955,7 @@
       const dist = Math.hypot(dx, dy) || 1;
 
       if (e.state === "chase" && (e.id === "shadow" || e.id === "trial_heart")) {
-        e.blinkCd -= dt;
+        e.blinkCd -= dt * witchMult;
         if (e.blinkCd <= 0 && dist > 110) {
           e.blinkCd = 4.0;
           addRipple(e.x, e.y + 12, 42, "#c792ff");
@@ -1772,7 +1966,7 @@
         }
       }
 
-      if (e.tacticalRole === "shield_vanguard" && (e.frontShieldHp || 0) > 0 && e.state !== "stun") {
+      if (e.tacticalRole === "shield_vanguard" && (e.frontShieldHp || 0) > 0 && e.state === "chase") {
         const targetAng = Math.atan2(p.y - e.y, p.x - e.x);
         e.shieldFacing = targetAng;
       }
@@ -1810,7 +2004,7 @@
         }
       }
       if (e.isBoss && !e.vanguard && e.enraged && e.state !== "stun" && !e.partSevered) {
-        e.beamCd = (e.beamCd === undefined ? 2.8 : e.beamCd) - dt;
+        e.beamCd = (e.beamCd === undefined ? 2.8 : e.beamCd) - dt * witchMult;
         if (e.beamCd <= 0) {
           e.beamCd = 4.2;
           const bAng = Math.atan2(p.y - e.y, p.x - e.x) - 0.52;
@@ -1894,14 +2088,12 @@
           e.timer = e.windupDur * ((e.perilous || e.lowSweepWindup || e.grabWindup) ? 1.12 : 0.92) * (e.enraged ? 0.84 : 1.0);
           e.curWindupTotal = e.timer;
           if ((e.id === "puppet" || e.variantTrait === "mirror_pulse") && !e.perilous && !e.lowSweepWindup && !e.grabWindup && !e.partSevered) e.mirrorTimer = e.timer;
+          Sound.perilousGong(e.grabWindup ? "grab" : e.lowSweepWindup ? "low" : e.perilous ? "red" : "gold");
           if (e.grabWindup) {
-            Sound.perilousGong();
             addFloat("🤜【擒】暗金夺命投 · 出重击/易剑/C魂印正面拼刀反制！", e.x, e.y - e.r - 40, "#ffae33", 16.5, true, { banner: true, perilous: true });
           } else if (e.lowSweepWindup) {
-            Sound.perilousGong();
             addFloat("🌊【下段危】地脉裂波 · 按 Z 踏剑跃破！", e.x, e.y - e.r - 38, "#38f9d7", 16.5, true, { banner: true, perilous: true });
           } else if (e.perilous) {
-            Sound.perilousGong();
             const sig = BOSS_SIGNATURE_MOVES[e.id];
             if (e.isBoss && sig) addFloat(sig.perilousName, e.x, e.y - e.r - 36, "#ff5e57", 17, true, { banner: true, perilous: true });
           }
@@ -2077,7 +2269,8 @@
 
     for (let i = arena.projectiles.length - 1; i >= 0; i--) {
       const pr = arena.projectiles[i];
-      pr.life -= dt;
+      const prScale = pr.friendly ? 1 : envTimeScale;
+      pr.life -= dt * prScale;
       if (pr.life <= 0) { arena.projectiles.splice(i, 1); continue; }
 
       if (pr.kind === "chakram") {
@@ -2094,8 +2287,10 @@
           }
           for (const e of arena.enemies.slice()) {
             if (Math.hypot(e.x - pr.x, e.y - pr.y) < e.r + pr.r) {
-              e.x += (pr.x - e.x) * 0.08;
-              e.y += (pr.y - e.y) * 0.08;
+              if (!e.isBoss && !e.isTitan && !e.isDummy) {
+                e.x += (pr.x - e.x) * 0.08;
+                e.y += (pr.y - e.y) * 0.08;
+              }
               e.swordMarks = Math.min(6, (e.swordMarks || 0) + 1);
               damageEnemy(e, pr.dmg, false, pr.postureDmg || 11, pr.spin, 1.5, true);
             }
@@ -2104,7 +2299,7 @@
         continue;
       }
 
-      pr.x += pr.vx; pr.y += pr.vy;
+      pr.x += pr.vx * prScale; pr.y += pr.vy * prScale;
       if (pr.friendly) {
         for (const hpProp of arena.props.slice()) {
           if (hpProp.destructible && hpProp.hp > 0 && !pr.pierced.has(hpProp.id) && Math.hypot(hpProp.x - pr.x, hpProp.y - pr.y) < hpProp.r + pr.r * 0.75) {
@@ -2116,11 +2311,15 @@
           if (!pr.pierced.has(e.uid) && Math.hypot(e.x - pr.x, e.y - pr.y) < e.r + pr.r) {
             pr.pierced.add(e.uid);
             if (pr.addMark) e.swordMarks = Math.min(6, (e.swordMarks || 0) + pr.addMark);
+            if (pr.chillOnHit) e.chillTimer = Math.max(e.chillTimer || 0, pr.chillOnHit);
             if (pr.qimenFire) {
               e.burnTimer = 4.0;
               arena.fireZones.push({ x: e.x, y: e.y, r: 72, life: 3.2, tickCd: 0.15 });
             }
+            const prevPrB = arena.currentDmgBucket;
+            if (pr.dmgBucket) arena.currentDmgBucket = pr.dmgBucket;
             damageEnemy(e, pr.dmg, !!pr.forceCrit, pr.postureDmg || 8, pr.ang, pr.knock || 4.0, !!pr.heavyPosture);
+            if (pr.dmgBucket) arena.currentDmgBucket = prevPrB;
             if (!pr.pierce && pr.kind !== "crescent" && pr.kind !== "twin_x") { pr.life = 0; break; }
           }
         }
@@ -2149,45 +2348,8 @@
       if (dist < effectivePull) { d.x += (dx / dist) * pullSpd; d.y += (dy / dist) * pullSpd; }
       else { d.x += d.vx; d.y += d.vy; }
       if (dist < 36) {
-        if (isPracticeModeActive() && d.kind !== "essence") {
-          arena.drops.splice(i, 1);
-          continue;
-        }
-        const mult = (hasLaw(game, "destiny_eye") || currentOmen(game).id === "harvest") ? 2 : 1;
-        if (d.kind === "gear" && d.gear) {
-          Sound.fanfare();
-          acquireGearItem(d.gear);
-        } else if (d.kind === "qi") {
-          gainRealmXp(d.val);
-          if (hasLaw(game, "void_haste")) game.stones += 3;
-          Sound.qiOrb(Math.floor(Math.random() * 5));
-        } else if (d.kind === "stone") {
-          game.stones += d.val * (hasLaw(game, "destiny_eye") ? 2 : 1);
-          Sound.pluck(587.33, 0.12, 0.04, "sine");
-        } else if (["herb", "dew", "core", "jade", "lotus", "soul", "dao"].includes(d.kind)) {
-          const gainAmt = (d.kind === "herb" || d.kind === "dew") ? d.val * mult : d.val;
-          game.inventory[d.kind] = (game.inventory[d.kind] || 0) + gainAmt;
-          const matSpec = ITEMS[d.kind];
-          const matColors = { herb: "#4ad2b8", dew: "#80ecff", core: "#ffe28a", jade: "#70ffe6", lotus: "#ffb3e6", soul: "#c792ff", dao: "#ffd86b" };
-          Sound.pluck(d.kind === "dao" || d.kind === "soul" ? 783.99 : 659.25, 0.12, 0.045, "triangle");
-          queueMaterialPickupFloat(d.kind, matSpec ? matSpec.name : d.kind, gainAmt, matColors[d.kind] || "#ffe28a");
-        } else if (d.kind === "sacred_core") {
-          const atkRes = grantPermanentStatBonus(game, { atk: 14, source: "general" });
-          game.stones += 85;
-          game.inventory.core = (game.inventory.core || 0) + 1;
-          arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 35);
-          Sound.fanfare();
-          addFloat(atkRes.grantedAtk > 0
-            ? `★ 天工神髓 剑攻+${atkRes.grantedAtk}`
-            : `★ 天工神髓 灵石+85`, p.x, p.y - 54, "#ffd86b", 15, true, { banner: false, kind: "pickup" });
-        } else if (d.kind === "essence") {
-          arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + d.val);
-          game.mp = Math.min(st.maxMp, (game.mp || 0) + 18);
-          game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.10));
-          Sound.qiOrb(5);
-          addFloat(`+灵气精魄 剑意+${d.val}%`, p.x, p.y - 42, "#70ffe6", 13, false, { banner: false, kind: "pickup" });
-        }
         arena.drops.splice(i, 1);
+        collectArenaDrop(d, p, st);
         updateHud();
       }
     }
@@ -2878,7 +3040,7 @@
     p.invuln = 0.42;
     p.hitFlash = 0.24;
     arena.comboCount = Math.floor(arena.comboCount * 0.5);
-    arena.shake = 7;
+    arena.shake = Math.max(arena.shake || 0, 7);
     Sound.playerHurt(Boolean(opts && opts.isHeavy));
     addFloat(`-${dmg}`, p.x, p.y - 40, "#ff6b6b", 17);
     if (game.hp <= 0) {
@@ -2897,7 +3059,7 @@
     updateHud();
   }
 
-  function activatePedestalChoice(pr) {
+  function activatePedestalChoice(pr, opts = {}) {
     if (!game || game.openingChoice) return;
     const choice = (typeof pr === "string") ? pr : (pr && pr.choice);
     if (choice !== "help" && choice !== "trade") return;
@@ -2950,6 +3112,9 @@
     if (choice === "help") {
       queueNewUnlockCardsForState(game);
     }
-    showToast("✨ 破庙初缘已定！可择阵门【踏入青岚荒野】追击雾隐狼王，或【先返听雨洞府】整备炼丹！");
+    if (!(opts && opts.suppressToast)) {
+      const msg = (opts && opts.toastMsg) || "✨ 破庙初缘已定！可择阵门【踏入青岚荒野】追击雾隐狼王，或【先返听雨洞府】整备炼丹！";
+      showToast(msg, { ttl: 4200 });
+    }
     saveGame(); updateHud();
   }

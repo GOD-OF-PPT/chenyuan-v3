@@ -193,13 +193,13 @@
       return { kind: "blood_claw", shape: "cone", ang: aimAng, spread: e.partSevered ? 0.11 : 0.47,
         len: 310, originYOff: 0, moveName: "血月三连爪" };
     }
-    if (e.id === "serpent" && isPeril) {
+    if (e.isBoss && e.id === "serpent" && isPeril) {
       return {
         kind: "frost_barrage",
         shape: "cone",
         ang: aimAng,
         spread: 0.50,
-        len: e.isBoss ? 250 : 210,
+        len: 255,
         originYOff: 0,
         frostPoolR: e.partSevered ? 0 : 92,
         aimX: tx,
@@ -227,8 +227,8 @@
         kind: "cross_crescent",
         shape: "cross",
         ang: aimAng,
-        len: 220,
-        halfW: 18,
+        len: 250,
+        halfW: 34,
         arms: e.partSevered ? 2 : 4,
         originYOff: 0,
         moveName: "十字剑波"
@@ -527,7 +527,8 @@
     return getVisualLayersState();
   }
   const trackingCamera={scale:1,x:0,y:0,last:0,epoch:-1};
-  function renderArenaCanvas() {
+  function renderArenaCanvas(renderDt = 1 / 60) {
+    const safeDt = Math.max(0.001, Math.min(0.05, Number(renderDt) || 1 / 60));
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     const rm = isReducedMotionActive();
@@ -538,39 +539,48 @@
     const depthModeKey = swordRoom.rainy ? "vol1" : swordRoom.active ? "practice" : arena.sanctumMode ? "sanctum" : `vol${Math.max(1, Math.min(STAGES.length, (arena.stageIdx || 0) + 1))}`;
 
     const bgEl = document.getElementById("stage-bg-img");
-    const close = game && !photoMode.active && !arena.titanClimbCine && !arena.titanDualClash &&
-      !arena.cloudFlight?.active && !arena.tribulation && !arena.sectDefense?.active && !arena.enemies.some(e=>e.isTitan)
-      && (!arena.sanctumMode||swordRoom.active);
-    const c=trackingCamera;
-    const focus=duelControl.subject;
-    const unit=arena.player;
-    const gap=close ? Math.max(...arena.enemies.filter(e=>e.hp>0).map(e=>Math.hypot(e.x-unit.x,(e.y-unit.y)*1.55)),0):0;
-    const desired=close&&!rm ? 1+Math.min(.28,Math.max(0,(w*.49-gap)/Math.max(1,w*.78))) : 1;
-    const lens=photoMode.active || rm ? 1 : desired*Math.min(1.14,Math.max(1,arena.camZoom||1));
-    const cx=close?(focus?.hp>0?unit.x*.64+focus.x*.36:unit.x):w*.5;
-    const cy=close?(focus?.hp>0?unit.y*.64+focus.y*.36:unit.y)-20:h*.5;
-    const vx=arena.camFocusT>0 && Number.isFinite(arena.camFocusX)?cx*.47+arena.camFocusX*.53:cx;
-    const vy=arena.camFocusT>0 && Number.isFinite(arena.camFocusY)?cy*.47+arena.camFocusY*.53:cy;
-    const limit=(z,half)=>Math.max(-half*(lens-1),Math.min(half*(lens-1),(half-z)*lens*.8));
-    const mix=rm||photoMode.active||c.epoch!==arena.stageEpoch ?1:1-Math.exp(-Math.min(.055,Math.max(0,nowSec-c.last))*11);
-    c.scale+=(lens-c.scale)*mix;
-    c.x+=(limit(vx,w/2)-c.x)*mix;
-    c.y+=(limit(vy,h/2)-c.y)*mix;
-    c.epoch=arena.stageEpoch;c.last=nowSec;
-    const effZoom=photoMode.active?Math.max(1/1.08,photoMode.zoom):c.scale;
-    const pNormX = (game && arena.player && w > 0) ? ((arena.player.x / w) - 0.5) : 0;
-    const pNormY = (game && arena.player && h > 0) ? ((arena.player.y / h) - 0.5) : 0;
+    const liveEnemies = arena.enemies.filter(e => e.hp > 0);
+    const close = Boolean(game && liveEnemies.length > 0 && !photoMode.active && !arena.titanClimbCine && !arena.titanDualClash &&
+      !arena.cloudFlight?.active && !arena.tribulation && !arena.sectDefense?.active && !arena.enemies.some(e => e.isTitan) &&
+      (!arena.sanctumMode || swordRoom.active));
+    const c = trackingCamera;
+    const focus = duelControl.subject;
+    const unit = arena.player;
+    const gap = close ? Math.max(...liveEnemies.map(e => Math.hypot(e.x - unit.x, (e.y - unit.y) * 1.55)), 0) : w;
+    const desired = close && !rm ? 1 + Math.min(.24, Math.max(0, (w * .49 - gap) / Math.max(1, w * .78))) : 1;
+    const lens = photoMode.active || rm ? 1 : desired * Math.min(1.18, Math.max(1, arena.camZoom || 1));
+    const cx = close ? (focus?.hp > 0 ? unit.x * .64 + focus.x * .36 : unit.x) : w * .5;
+    const cy = close ? (focus?.hp > 0 ? unit.y * .64 + focus.y * .36 : unit.y) - 18 : h * .5;
+    const vx = arena.camFocusT > 0 && Number.isFinite(arena.camFocusX) ? cx * .47 + arena.camFocusX * .53 : cx;
+    const vy = arena.camFocusT > 0 && Number.isFinite(arena.camFocusY) ? cy * .47 + arena.camFocusY * .53 : cy;
+    const limit = (z, half) => Math.max(-half * (lens - 1), Math.min(half * (lens - 1), (half - z) * lens * .8));
+    const mix = rm || photoMode.active || c.epoch !== arena.stageEpoch ? 1 : 1 - Math.exp(-Math.min(.055, Math.max(0, nowSec - c.last)) * 11);
+    c.scale += (lens - c.scale) * mix;
+    c.x += (limit(vx, w / 2) - c.x) * mix;
+    c.y += (limit(vy, h / 2) - c.y) * mix;
+    c.epoch = arena.stageEpoch; c.last = nowSec;
+
+    const effZoom = photoMode.active ? Math.max(1 / 1.08, photoMode.zoom) : c.scale;
+    const effShakeScale = rm || arena.paused || photoMode.active ? 0 : (a11ySettings.shakeScale || 0);
+    const kickX = rm || arena.paused || photoMode.active ? 0 : (arena.camKickX || 0) * effShakeScale;
+    const kickY = rm || arena.paused || photoMode.active ? 0 : (arena.camKickY || 0) * effShakeScale;
+    // Non-aliased dual-frequency damped shake (eliminates 60Hz Nyquist beating from sin(t*179)!)
+    const effShake = arena.shake > 0.2 && effShakeScale > 0.01 ? arena.shake * effShakeScale : 0;
+    const shakeX = effShake > 0 ? (Math.sin(nowSec * 73) * 0.62 + Math.cos(nowSec * 137) * 0.38) * effShake * 0.68 : 0;
+    const shakeY = effShake > 0 ? (Math.cos(nowSec * 89) * 0.58 + Math.sin(nowSec * 151) * 0.42) * effShake * 0.64 : 0;
+
     const bleed = Math.max(0, (effZoom * 1.08 - 1) / 2);
-    const bgPx = photoMode.active ? Math.max(-bleed*w, Math.min(bleed*w, photoMode.panX)) : (rm ? 0 : (c.x+pNormX * -9));
-    const bgPy = photoMode.active ? Math.max(-bleed*h, Math.min(bleed*h, photoMode.panY)) : (rm ? 0 : (c.y+pNormY * -5));
+    // Synchronize background floor transform with canvas camera, kick & shake so actors never slide on tiles!
+    const bgPx = photoMode.active ? Math.max(-bleed * w, Math.min(bleed * w, photoMode.panX)) : (rm ? 0 : (c.x + kickX + shakeX * c.scale));
+    const bgPy = photoMode.active ? Math.max(-bleed * h, Math.min(bleed * h, photoMode.panY)) : (rm ? 0 : (c.y + kickY + shakeY * c.scale));
     visualLayersRuntime.enabled = Boolean(a11ySettings && a11ySettings.enhancedVisualLayers);
     visualLayersRuntime.reducedMotion = rm;
     visualLayersRuntime.stageMode = arena.sanctumMode ? "sanctum" : `stage_${arena.stageIdx}`;
     visualLayersRuntime.biomeKey = depthModeKey;
     visualLayersRuntime.bgParallaxX = Number(bgPx.toFixed(2));
     visualLayersRuntime.bgParallaxY = Number(bgPy.toFixed(2));
-    visualLayersRuntime.fgOffsetX = rm ? 0 : Number(Math.max(-18, Math.min(18, bgPx * -1.25)).toFixed(2));
-    visualLayersRuntime.fgOffsetY = rm ? 0 : Number(Math.max(-10, Math.min(10, bgPy * -1.25)).toFixed(2));
+    visualLayersRuntime.fgOffsetX = rm ? 0 : Number(Math.max(-18, Math.min(18, c.x * -1.1)).toFixed(2));
+    visualLayersRuntime.fgOffsetY = rm ? 0 : Number(Math.max(-10, Math.min(10, c.y * -1.1)).toFixed(2));
     visualLayersRuntime.activeDrawn = Boolean(layersOn && isDepthScene);
 
     const filterCss = photoMode.active
@@ -599,18 +609,29 @@
       _lastCanvasFilter = filterCss;
     }
 
+    // Query counter opportunities once per frame & update smooth overlap dimming (120ms recovery)
+    const opp = (!photoMode.active || !photoMode.uiHidden) && typeof combatIntent !== "undefined"
+      ? combatIntent.describeCounterOpportunities()
+      : { signals: [], primary: null, hasImminent: false, hasThreat: false };
+    const signals = opp.signals;
+    const dWeight = typeof combatIntent !== "undefined"
+      ? combatIntent.stepDangerBlend(safeDt, opp.hasImminent)
+      : (signals.length ? 1 : 0);
+
     ctx.save();
     if (photoMode.active) {
-      ctx.translate(w/2+photoMode.panX,h/2+photoMode.panY);
-      ctx.scale(photoMode.zoom,photoMode.zoom);ctx.translate(-w/2,-h/2);
-    } else if(!rm) {
-      ctx.translate(w/2+c.x+(arena.camKickX||0)*a11ySettings.shakeScale,h/2+c.y+(arena.camKickY||0)*a11ySettings.shakeScale);
-      ctx.scale(c.scale,c.scale);ctx.translate(-w/2,-h/2);
+      ctx.translate(w / 2 + photoMode.panX, h / 2 + photoMode.panY);
+      ctx.scale(photoMode.zoom, photoMode.zoom); ctx.translate(-w / 2, -h / 2);
+    } else if (!rm) {
+      // Stable camera transform (NO shake, NO kick) captured for jitter-free pointer aiming!
+      ctx.translate(w / 2 + c.x, h / 2 + c.y);
+      ctx.scale(c.scale, c.scale); ctx.translate(-w / 2, -h / 2);
     }
-    const effShakeScale = rm || arena.paused || photoMode.active ? 0 : a11ySettings.shakeScale;
-    if (arena.shake > 0.2 && effShakeScale > 0.01) {
-      const effShake = arena.shake * effShakeScale;
-      ctx.translate(Math.sin(nowSec * 179) * effShake * .5, Math.sin(nowSec * 243) * effShake * .5);
+    if (!photoMode.active) duelControl.camera(ctx.getTransform());
+
+    // Now apply transient impact kick & shake for visual punch without affecting aiming!
+    if (!photoMode.active && !rm && (Math.abs(kickX) > 0.01 || Math.abs(kickY) > 0.01 || effShake > 0)) {
+      ctx.translate(kickX / Math.max(0.5, c.scale) + shakeX, kickY / Math.max(0.5, c.scale) + shakeY);
     }
 
     const artBiome = arena.cloudFlight ? "sky" : arena.bossRush ? "tomb" : arena.towerMode ? "vol4" : depthModeKey;
@@ -641,14 +662,15 @@
       }
       for (const e of arena.enemies) {
         const eImg = IMG_CACHE["world_" + e.art] || IMG_CACHE[e.art];
-        if (!eImg || !eImg.complete) continue;
-        const esz=e.isBoss?172:e.isTreasure?67:106;
+        if (!eImg || !eImg.complete || !eImg.naturalWidth) continue;
+        const eh = e.isBoss ? 156 : e.isTreasure ? 64 : 98;
+        const ew = eh * (eImg.naturalWidth / Math.max(1, eImg.naturalHeight));
         const eFlip = actorMotion.flip(e.art, e.facing !== undefined ? e.facing < 0 : e.x > pRef.x);
         ctx.save();
-        ctx.globalAlpha = reflAlpha * 0.85 * Math.max(0.25, 1 - (e.airborneZ || 0) / 110);
+        ctx.globalAlpha = reflAlpha * 0.82 * Math.max(0.25, 1 - (e.airborneZ || 0) / 110);
         ctx.translate(e.x, e.y + e.r * 0.68);
-        ctx.transform(eFlip ? -1 : 1, 0, -reflSkew, -0.40, 0, 0);
-        ctx.drawImage(eImg, -esz / 2, -esz * (e.art === "enemy_wolf" ? 0.86 : 0.96), esz, esz);
+        ctx.transform(eFlip ? -1 : 1, 0, -reflSkew, -0.38, 0, 0);
+        ctx.drawImage(eImg, -ew / 2, -eh * (e.art === "enemy_wolf" ? 0.86 : 0.96), ew, eh);
         ctx.restore();
       }
       ctx.restore();
@@ -782,15 +804,10 @@
       ctx.restore();
     }
 
-    // Cast footprints and large silhouettes go under the danger pass.
-    artsEffects.field(w, h, nowSec, rm, degLvl);
+    // Cast footprints and large silhouettes go under the danger pass (attenuated by dWeight).
+    artsEffects.field(w, h, nowSec, rm, degLvl, dWeight);
 
-    if (arena.tribulation) {
-      ctx.fillStyle = "rgba(16, 6, 30, 0.38)";
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    bladeShow.ground(rm);
+    bladeShow.ground(rm, dWeight);
 
     for (const z of arena.zones) {
       drawBaguaCircle(z.x, z.y + 18, z.r, "#78ffe2", -nowSec * 0.85, 0.68, true);
@@ -903,14 +920,9 @@
       ctx.restore();
     }
 
-    const signals = [];
-    if (!photoMode.active || !photoMode.uiHidden) {
-      for (const e of arena.enemies) {
-        if (e.state !== "windup") continue;
-        const signal = worldArt.danger(e);
-        signals.push(signal);
-        worldArt.groundSignal(signal);
-      }
+    // PASS 1 of Danger Telegraphs (Under Actors): soft area fill & progress tint
+    for (const signal of signals) {
+      worldArt.groundSignalFill(signal);
     }
 
     // Companion Spirit-Link Formation Tethers (`三才同心剑链`) & Jade Decoys & Thunder Orbs!
@@ -1085,41 +1097,11 @@
     }
     if (arena.hoverChakrams && arena.hoverChakrams.length) {
       for (const hc of arena.hoverChakrams) {
-        drawPointLight(hc.x, hc.y, hc.r * 1.2, "rgba(185, 131, 255, 0.34)");
-        ctx.save();
-        ctx.translate(hc.x, hc.y);
-        ctx.scale(1, 0.62);
-        ctx.rotate(hc.rot);
-        ctx.globalCompositeOperation = "lighter";
-        ctx.strokeStyle = hc.color;
-        ctx.lineWidth = 6.5;
-        ctx.beginPath(); ctx.arc(0, 0, hc.r * 0.78, 0, Math.PI * 2); ctx.stroke();
-        for (let b = 0; b < 6; b++) {
-          const ba = (b * Math.PI) / 3;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(ba) * hc.r * 0.55, Math.sin(ba) * hc.r * 0.55);
-          ctx.lineTo(Math.cos(ba + 0.36) * hc.r * 1.04, Math.sin(ba + 0.36) * hc.r * 1.04);
-          ctx.stroke();
-        }
-        ctx.restore();
+        pigment.seal(hc.x, hc.y + 8, hc.r * 0.96, -hc.rot * 0.6, hc.heavySaw ? "blood" : "iris", 0.56 * (1 - dWeight * 0.45), 0.62, "vfx_ink_dragon_slash");
+        pigment.chakramSprite(hc.x, hc.y, hc.rot, hc.r * 0.84, hc.heavySaw ? "blood" : "iris", 0.94 * (1 - dWeight * 0.45), 0.62);
       }
     }
-    // 7b. AAA Boss Shockwave Rings, Cyan-Violet Low Ground Sweeps & Sweeping Laser Beams
-    for (const gs of arena.groundSweeps) {
-      const fade = Math.max(0, 1 - gs.r / gs.maxR);
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.translate(gs.x, gs.y);
-      ctx.scale(1, 0.56);
-      ctx.strokeStyle = "#38f9d7";
-      ctx.globalAlpha = fade * 0.95;
-      ctx.lineWidth = 7.5 * fade + 2.0;
-      ctx.beginPath(); ctx.arc(0, 0, gs.r, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = "#b983ff";
-      ctx.lineWidth = 3.2 * fade + 1.0;
-      ctx.beginPath(); ctx.arc(0, 0, Math.max(4, gs.r - 9), 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    }
+    // Live expanding groundSweeps are drawn cleanly in worldArt 2-pass danger overlay (never filling safe interior)
     for (const bs of arena.blinkStreaks) {
       const bf = Math.max(0, 1 - bs.t);
       ctx.save();
@@ -1197,13 +1179,13 @@
     const stunnedBoss = arena.enemies.find(e => e.isBoss && e.state === "stun");
     const swordTint = (arena.comboCount >= 18 || (arena.player.zenStacks || 0) > 0) ? "gold" : arena.stageElement === "frost" ? "frost" : (arena.stageElement === "thunder" || hasLaw(game, "yinyang") || (game && game.school === "talisman")) ? "thunder" : "jade";
 
-    // Sort at the shadow contact plane. Keep a narrow depth tie in favour
-    // of the controlled character when dodging through a crowded melee.
+    // Sort at the shadow contact plane, independently sorting 2P Co-Op as well!
     const actors = [
       ...arena.props.map(pr => ({ kind: "prop", y: pr.y + 24, obj: pr })),
       ...arena.activeAllies.map(al => ({ kind: "ally", y: al.y + 31, obj: al })),
       ...arena.enemies.map(e => ({ kind: "enemy", y: e.y + e.r * 0.68, obj: e })),
-      ...(game ? [{ kind: "player", y: arena.player.y + 34 + 9, obj: arena.player }] : [])
+      ...(game ? [{ kind: "player", y: arena.player.y + 34 + 9, obj: arena.player }] : []),
+      ...(game && arena.coop2P && arena.coop2P.active ? [{ kind: "coop2p", y: arena.coop2P.y + 34, obj: arena.coop2P }] : [])
     ].sort((a, b) => a.y - b.y);
 
     for (const ac of actors) {
@@ -1263,7 +1245,6 @@
             }
           }
           drawSprite(pr.kind === "rough_jade" ? "world_rough_jade" : pr.art, pr.x, pr.y - (pr.kind === "ward_pylon" ? 28 : 14), pSize, false, (pr.hitFlash || 0) > 0);
-          if (pr.hitFlash > 0 && !arena.paused) pr.hitFlash = Math.max(0, pr.hitFlash - 0.016);
           // Destructible Prop HP Bar
           const pbw = 54, pbx = pr.x - pbw / 2, pby = pr.y - (pr.kind === "ward_pylon" ? 90 : 68);
           if (!photoMode.active && (showSub || pr.hp < pr.maxHp || pr.kind === "ward_pylon")) {
@@ -1294,8 +1275,49 @@
         drawGroundedShadow(al.x, al.y + 32, 30, 13, 0.90);
         drawBaguaCircle(al.x, al.y + 30, 36, al.color, -nowSec * 2.2, 0.72, false);
         drawPointLight(al.x, al.y - 6, 78, "rgba(112, 255, 230, 0.16)");
-        actorMotion.companion(al.art, al.x, al.y + 31, al.facing < 0, 134, nowSec, Math.max(0, ((al.atkCd || 0)-0.83)/0.32));
+        const alPace = rm ? 0 : Math.sin(nowSec * 8 + al.x * 0.02) * (Math.hypot(al.vx || 0, al.vy || 0) > 0.3 ? 0.7 : 0.15);
+        actorMotion.companion(al.art, al.x, al.y + 31, al.facing < 0, 134, nowSec, Math.max(0, ((al.atkCd || 0) - 0.83) / 0.32), alPace * 0.12, alPace);
         drawNameplatePill(`${al.name} · 助阵`, `${Math.ceil(al.life)}s`, al.x, al.y - 111, al.color, false);
+        ctx.restore();
+      } else if (ac.kind === "coop2p") {
+        const c2 = ac.obj;
+        const p1 = arena.player;
+        const sp2 = PLAYABLE_COMPANIONS[c2.partnerId] || PLAYABLE_COMPANIONS.shen;
+        const dist12 = Math.hypot(c2.x - p1.x, c2.y - p1.y);
+        if (!c2.downed && dist12 >= 24 && dist12 <= 620) {
+          const over = (c2.tetherOverchargeT || 0) > 0;
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.strokeStyle = over ? "rgba(255, 226, 138, 0.88)" : "rgba(112, 255, 230, 0.72)";
+          ctx.lineWidth = over ? 4.8 : 3.0;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y - 18 - (p1.z || 0));
+          const mx = (p1.x + c2.x) * 0.5 + Math.sin(nowSec * 18) * 7;
+          const my = (p1.y + c2.y) * 0.5 - 18 + Math.cos(nowSec * 18) * 5;
+          ctx.quadraticCurveTo(mx, my, c2.x, c2.y - 18);
+          ctx.stroke();
+          ctx.restore();
+        }
+        for (const af2 of (c2.afterimages || [])) {
+          drawSprite(sp2.sprite, af2.x, af2.y - 12, 94, actorMotion.flip(sp2.sprite, af2.facing < 0), true, af2.a * 0.5);
+        }
+        drawGroundedShadow(c2.x, c2.y + 32, 30, 13, 0.90);
+        drawBaguaCircle(c2.x, c2.y + 32, 38, sp2.color, -nowSec * 2.2, 0.68, false);
+        ctx.save();
+        ctx.globalAlpha *= c2.downed ? 0.58 : 1;
+        const c2Pace = rm ? 0 : Math.sin(nowSec * 9.5) * (Math.hypot(c2.vx || 0, c2.vy || 0) > 0.2 ? 0.8 : 0.1);
+        actorMotion.companion(sp2.sprite, c2.x, c2.y + 32, c2.facing < 0, 133, nowSec, Math.min(1, (c2.slashCd || 0) / 0.25), c2Pace * 0.12, c2Pace, c2.downed, (c2.hitFlash || 0) > 0);
+        ctx.restore();
+        ctx.save();
+        const bx2 = c2.x - 34, by2 = c2.y - 72;
+        ctx.fillStyle = "rgba(6, 16, 22, 0.88)";
+        ctx.fillRect(bx2, by2, 68, 7);
+        ctx.fillStyle = c2.downed ? "#ff4d5e" : sp2.color;
+        ctx.fillRect(bx2 + 1, by2 + 1, Math.max(0, 66 * (c2.hp / Math.max(1, c2.maxHp))), 5);
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillStyle = "#ffe89e";
+        ctx.textAlign = "center";
+        ctx.fillText(c2.downed ? `2P·${sp2.name}(待救)` : `2P·${sp2.name}`, c2.x, by2 - 4);
         ctx.restore();
       } else if (ac.kind === "enemy") {
         const e = ac.obj;
@@ -1646,72 +1668,6 @@
             drawPointLight(pa.x, pa.y, 68, "rgba(255, 212, 102, 0.34)");
             drawSprite("actor_golden_pill_acolyte", pa.x, pa.y + paBob, 78, pa.facing < 0, false, 0.98);
           }
-
-          // V23 Local 2P Same-Screen Co-Op Partner + Twin-Heart Sword-Tether Cutting Beam (`同心剑网切割线`)
-          if (arena.coop2P && arena.coop2P.active) {
-            const c2 = arena.coop2P;
-            const sp2 = PLAYABLE_COMPANIONS[c2.partnerId] || PLAYABLE_COMPANIONS.shen;
-            const dist12 = Math.hypot(c2.x - p.x, c2.y - p.y);
-            if (!c2.downed && dist12 >= 24 && dist12 <= 620) {
-              const over = (c2.tetherOverchargeT || 0) > 0;
-              ctx.save();
-              ctx.globalCompositeOperation = "lighter";
-              ctx.strokeStyle = over ? "rgba(255, 226, 138, 0.92)" : "rgba(112, 255, 230, 0.82)";
-              ctx.lineWidth = over ? 5.5 : 3.4;
-              ctx.beginPath();
-              ctx.moveTo(p.x, p.y - 18 - liftP);
-              const mx = (p.x + c2.x) * 0.5 + Math.sin(nowSec * 18) * 8;
-              const my = (p.y + c2.y) * 0.5 - 18 + Math.cos(nowSec * 18) * 6;
-              ctx.quadraticCurveTo(mx, my, c2.x, c2.y - 18);
-              ctx.stroke();
-              ctx.strokeStyle = "#ffffff";
-              ctx.lineWidth = 1.4;
-              ctx.beginPath();
-              ctx.moveTo(p.x, p.y - 18 - liftP);
-              ctx.lineTo(c2.x, c2.y - 18);
-              ctx.stroke();
-              ctx.restore();
-            }
-            for (const af2 of c2.afterimages) {
-              drawSprite(sp2.sprite, af2.x, af2.y - 12, 94, actorMotion.flip(sp2.sprite, af2.facing < 0), true, af2.a * 0.5);
-            }
-            drawBaguaCircle(c2.x, c2.y + 32, 40, sp2.color, -nowSec * 2.2, 0.72, false);
-            ctx.save();
-            ctx.globalAlpha *= c2.downed ? 0.58 : 1;
-            actorMotion.companion(sp2.sprite, c2.x, c2.y + 32, c2.facing < 0, 133, nowSec, Math.min(1, (c2.slashCd || 0)/0.25), 0, 0, c2.downed);
-            ctx.restore();
-            // 2P Overhead Player Badge & Independent HP Bar
-            ctx.save();
-            const bx2 = c2.x - 34, by2 = c2.y - 72;
-            ctx.fillStyle = "rgba(6, 16, 22, 0.88)";
-            ctx.fillRect(bx2, by2, 68, 7);
-            ctx.fillStyle = c2.downed ? "#ff4d5e" : sp2.color;
-            ctx.fillRect(bx2 + 1, by2 + 1, Math.max(0, 66 * (c2.hp / Math.max(1, c2.maxHp))), 5);
-            ctx.font = "bold 11px sans-serif";
-            ctx.fillStyle = "#ffe89e";
-            ctx.textAlign = "center";
-            ctx.fillText(c2.downed ? `2P·${sp2.name}(待救)` : `2P·${sp2.name}`, c2.x, by2 - 4);
-            ctx.restore();
-          }
-
-          // V23 Celestial Ambient Overlay: Star-Night Fireflies & Warm Sanctuary Lanterns / Blood-Dusk Tint
-          if (celPhaseNow.id === "star_night" || celPhaseNow.id === "blood_dusk") {
-            ctx.save();
-            ctx.fillStyle = celPhaseNow.ambientTint;
-            ctx.fillRect(0, 0, w, h);
-            // Sanctuary / Arena Ancient Warm Point-Light Lanterns (`古灯点光源`)
-            drawPointLight(w * 0.22, h * 0.34, 155, "rgba(255, 184, 92, 0.26)");
-            drawPointLight(w * 0.78, h * 0.34, 155, "rgba(255, 184, 92, 0.26)");
-            ctx.globalCompositeOperation = "lighter";
-            for (const ff of celestialState.fireflies) {
-              const fx = w * ff.rx + Math.sin(nowSec * 1.4 + ff.seed) * 28;
-              const fy = h * ff.ry + Math.cos(nowSec * 1.8 + ff.seed) * 18;
-              const fa = 0.35 + 0.55 * Math.abs(Math.sin(nowSec * 2.6 + ff.seed));
-              ctx.fillStyle = celPhaseNow.id === "star_night" ? `rgba(144, 255, 232, ${fa.toFixed(2)})` : `rgba(255, 148, 82, ${fa.toFixed(2)})`;
-              ctx.beginPath(); ctx.arc(fx, fy, 2.6, 0, Math.PI * 2); ctx.fill();
-            }
-            ctx.restore();
-          }
         }
 
         for (let z = 0; z < (p.zenStacks || 0); z++) {
@@ -1919,28 +1875,106 @@
       ctx.restore();
     }
 
+    // Foreground combat VFX (attenuated by dWeight during enemy windups)
+    bladeShow.front(rm, degLvl, dWeight);
+
+    // PASS 2 of Danger Telegraphs (ABOVE Actors & Player VFX): ink-backed edges, claw vectors, wave-fronts & footing anchor
+    for (const signal of signals) {
+      worldArt.groundSignalEdge(signal);
+    }
+    if (game && arena.player) {
+      worldArt.playerAnchor(arena.player, opp.hasThreat, dWeight);
+    }
+
+    if (game && !photoMode.active && arena.showHitboxes) {
+      const p = arena.player;
+      ctx.save();
+      ctx.strokeStyle = p.invuln > 0 ? "#70ffe6" : "#38ef7d";
+      ctx.lineWidth = p.invuln > 0 ? 3.0 : 1.8;
+      ctx.setLineDash(p.invuln > 0 ? [] : [5, 4]);
+      ctx.beginPath(); ctx.arc(p.x, p.y - 6, 24, 0, Math.PI * 2); ctx.stroke();
+      if (p.invuln > 0) {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(p.x, p.y - 6, 34, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillStyle = "#70ffe6";
+        ctx.textAlign = "center";
+        ctx.fillText(`I-FRAME 无敌帧 ${(p.invuln * 1000).toFixed(0)}ms`, p.x, p.y - 52);
+      }
+      ctx.setLineDash([4, 3]);
+      arena.enemies.forEach(e => {
+        ctx.strokeStyle = e.perilous ? "#ff4d4f" : "#52ffa8";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(e.x, e.y - 6, e.r, 0, Math.PI * 2); ctx.stroke();
+      });
+      arena.props.forEach(pr => {
+        if (pr.destructible) {
+          ctx.strokeStyle = "#ffd166";
+          ctx.beginPath(); ctx.arc(pr.x, pr.y - 10, pr.r, 0, Math.PI * 2); ctx.stroke();
+        }
+      });
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(255, 190, 65, 0.9)";
+      ctx.lineWidth = 1.8;
+      arena.projectiles.forEach(pr => {
+        ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r * 0.75, 0, Math.PI * 2); ctx.stroke();
+      });
+      arena.bladeArcs.forEach(ba => {
+        ctx.beginPath(); ctx.arc(ba.x, ba.y, ba.r * 0.88, ba.ang - 1.05, ba.ang + 1.05); ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    const worldTransform = ctx.getTransform();
+    ctx.restore();
+
+    // SCREEN-SPACE OVERLAYS (after ctx.restore so pan/zoom/shake never shift or clip full-screen layers!)
+    const weatherDim = 1 - Math.min(0.62, dWeight * 0.62);
+    if (arena.tribulation) {
+      ctx.fillStyle = "rgba(16, 6, 30, 0.34)";
+      ctx.fillRect(0, 0, w, h);
+    }
+    const celPhaseScreen = typeof getCelestialPhaseSpec === "function" ? getCelestialPhaseSpec() : null;
+    if (celPhaseScreen && (celPhaseScreen.id === "star_night" || celPhaseScreen.id === "blood_dusk")) {
+      ctx.save();
+      ctx.fillStyle = celPhaseScreen.ambientTint;
+      ctx.fillRect(0, 0, w, h);
+      if (!rm && degLvl < 2) {
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = weatherDim;
+        for (const ff of celestialState.fireflies) {
+          const fx = w * ff.rx + Math.sin(nowSec * 1.4 + ff.seed) * 28;
+          const fy = h * ff.ry + Math.cos(nowSec * 1.8 + ff.seed) * 18;
+          const fa = 0.32 + 0.48 * Math.abs(Math.sin(nowSec * 2.6 + ff.seed));
+          ctx.fillStyle = celPhaseScreen.id === "star_night" ? `rgba(144, 255, 232, ${fa.toFixed(2)})` : `rgba(255, 148, 82, ${fa.toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(fx, fy, 2.4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     const stg = swordRoom.rainy ? STAGES[0] : arena.sanctumMode ? STAGES[1] : arena.towerMode ? STAGES[3] : STAGES[arena.stageIdx];
-    // AAA Multi-Biome Climate: Bamboo Rain + Puddle Ripples, Cold-Pond Blizzard, Cloud-Sea Plumes & Boss Domain Sky!
     const domWeather = arena.bossDomain ? arena.bossDomain.weather : null;
     if ((stg.particleKind === "rain_mist" || domWeather === "blood_rain") && !rm) {
-      const rainScale = typeof arena.rainIntensity === "number" ? Math.max(0.25, Math.min(1.0, arena.rainIntensity)) : 1.0;
-      const rainAlpha = (domWeather === "blood_rain" ? 0.30 : 0.26) * rainScale;
+      const rainScale = (typeof arena.rainIntensity === "number" ? Math.max(0.25, Math.min(1.0, arena.rainIntensity)) : 1.0) * weatherDim;
+      const rainAlpha = (domWeather === "blood_rain" ? 0.28 : 0.24) * rainScale;
       ctx.strokeStyle = domWeather === "blood_rain"
         ? `rgba(255, 110, 110, ${rainAlpha.toFixed(3)})`
         : `rgba(185, 230, 240, ${rainAlpha.toFixed(3)})`;
-      ctx.lineWidth = 1.15;
+      ctx.lineWidth = 1.1;
       const rainStep = degLvl >= 1 ? 2 : 1;
       ctx.beginPath();
       for (let ri = 0; ri < rainDrops.length; ri += rainStep) {
         const r = rainDrops[ri];
-        const y = ((r.y + nowSec * r.speed) % 1) * (h+30)-30;
+        const y = ((r.y + nowSec * r.speed) % 1) * (h + 30) - 30;
         const x = (r.x * w - y * .21 + w) % w;
         ctx.moveTo(x, y);
         ctx.lineTo(x - r.l * .21, y + r.l);
       }
       ctx.stroke();
     } else if (((!arena.sanctumMode && arena.stageIdx === 2) || domWeather === "blizzard") && !rm) {
-      ctx.fillStyle = "rgba(220, 250, 255, 0.55)";
+      ctx.fillStyle = `rgba(220, 250, 255, ${(0.52 * weatherDim).toFixed(2)})`;
       const snowCount = degLvl >= 1 ? 14 : 28;
       for (let sn = 0; sn < snowCount; sn++) {
         const sxN = ((sn * 0.137 + nowSec * (0.03 + (sn % 3) * 0.01)) % 1.0) * w;
@@ -1956,15 +1990,16 @@
       ctx.fillRect(0, 0, w, h);
     }
     if (arena.witchTime > 0) {
-      ctx.fillStyle = "rgba(22, 85, 98, 0.18)";
+      const wtA = Math.min(0.22, arena.witchTime * 0.22);
+      const wtG = ctx.createRadialGradient(w * .5, h * .5, Math.min(w, h) * .22, w * .5, h * .5, Math.max(w, h) * .74);
+      wtG.addColorStop(0, `rgba(28, 108, 132, ${(wtA * 0.45).toFixed(3)})`);
+      wtG.addColorStop(1, `rgba(18, 52, 86, ${(wtA * 1.15).toFixed(3)})`);
+      ctx.fillStyle = wtG;
       ctx.fillRect(0, 0, w, h);
     }
     if (depthCache) {
-      worldArt.nearPass(depthCache, nowSec, rm, degLvl, visualLayersRuntime.fgOffsetX, visualLayersRuntime.fgOffsetY);
+      worldArt.nearPass(depthCache, nowSec, rm, degLvl, visualLayersRuntime.fgOffsetX, visualLayersRuntime.fgOffsetY, dWeight);
     }
-
-    // Static vignette handled by zero-cost GPU #stage-vignette-css layer!
-
     if (game) {
       const stV = getCombatStats(game);
       if (game.hp > 0 && game.hp / stV.maxHp < 0.35) {
@@ -1976,74 +2011,32 @@
         ctx.fillRect(0, 0, w, h);
       }
     }
-
-    bladeShow.front(rm,degLvl,signals.length>0);
-    if (game && !photoMode.active && arena.showHitboxes) {
-      const p = arena.player;
+    if (!rm && arena.flash > 0.01) {
       ctx.save();
-      // Player Hurtbox (Green) vs I-Frame Invulnerability Halo (Bright Cyan-White)
-      ctx.strokeStyle = p.invuln > 0 ? "#70ffe6" : "#38ef7d";
-      ctx.lineWidth = p.invuln > 0 ? 3.0 : 1.8;
-      ctx.setLineDash(p.invuln > 0 ? [] : [5, 4]);
-      ctx.beginPath(); ctx.arc(p.x, p.y - 6, 24, 0, Math.PI * 2); ctx.stroke();
-      if (p.invuln > 0) {
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.arc(p.x, p.y - 6, 34, 0, Math.PI * 2); ctx.stroke();
-        ctx.font = "bold 11px sans-serif";
-        ctx.fillStyle = "#70ffe6";
-        ctx.textAlign = "center";
-        ctx.fillText(`I-FRAME 无敌帧 ${(p.invuln * 1000).toFixed(0)}ms`, p.x, p.y - 52);
-      }
-      // Enemy & Destructible Prop Hurtboxes
-      ctx.setLineDash([4, 3]);
-      arena.enemies.forEach(e => {
-        ctx.strokeStyle = e.perilous ? "#ff4d4f" : "#52ffa8";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.arc(e.x, e.y - 6, e.r, 0, Math.PI * 2); ctx.stroke();
-      });
-      arena.props.forEach(pr => {
-        if (pr.destructible) {
-          ctx.strokeStyle = "#ffd166";
-          ctx.beginPath(); ctx.arc(pr.x, pr.y - 10, pr.r, 0, Math.PI * 2); ctx.stroke();
-        }
-      });
-      // Active Attack Hitboxes (Gold/Amber)
-      ctx.setLineDash([]);
-      ctx.strokeStyle = "rgba(255, 190, 65, 0.9)";
-      ctx.lineWidth = 1.8;
-      arena.projectiles.forEach(pr => {
-        ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r * 0.75, 0, Math.PI * 2); ctx.stroke();
-      });
-      arena.bladeArcs.forEach(ba => {
-        ctx.beginPath(); ctx.arc(ba.x, ba.y, ba.r * 0.88, ba.ang - 1.05, ba.ang + 1.05); ctx.stroke();
-      });
+      ctx.fillStyle = arena.flashColor;
+      ctx.globalAlpha = Math.min(arena.flash, signals.length ? .10 : .28);
+      ctx.fillRect(0, 0, w, h);
       ctx.restore();
     }
 
-    const worldTransform = ctx.getTransform();
-    if (!photoMode.active) duelControl.camera(worldTransform);
-
-    if (!rm && arena.flash > 0.01) {
-      ctx.fillStyle = arena.flashColor;
-      ctx.globalAlpha = Math.min(arena.flash, signals.length ? .12 : .32);
-      ctx.fillRect(0, 0, w, h);
+    if ((!rm && arena.impactFrames > 0) || (photoMode.active && photoMode.previewImpact)) {
+      const pos = worldTransform.transformPoint({ x: arena.impactX ?? w / 2, y: arena.impactY ?? h / 2 });
+      const px = pos.x, py = pos.y;
+      const f = signals.length ? .38 : .86;
+      const acc = pigment.tint(arena.impactAccent || "blood");
+      pigment.plate("splash_ink", px, py, 520, 310, -.40, .58 * f);
+      pigment.plate("vfx_slash_heavy", px, py, 640, 210, -.26, f * .92, "source-over");
+      pigment.plate("vfx_blade_clash_sparks", px, py, 280, 280, .18, f * .88, "lighter");
+      if (acc !== "blood") pigment.glow(px, py, 160, acc, f * .45);
     }
-    ctx.restore();
 
-    if((!rm && arena.impactFrames>0) || (photoMode.active&&photoMode.previewImpact)) {
-      const pos=worldTransform.transformPoint({x:arena.impactX??w/2,y:arena.impactY??h/2});
-      const px=pos.x,py=pos.y;
-      const f=signals.length?.39:.84;
-      pigment.plate("splash_ink",px,py,569,327,-.42,.61*f);
-      pigment.silk(px-317,py+93,px+308,py-84,97,"blood",f);
-      pigment.silk(px-253,py+71,px+308,py-84,38,"ivory",f,true);
-      if(!arena.paused&&arena.impactFrames>0)arena.impactFrames--;
-    }
-    // Timer seals must stay legible even over an execution flash or a full-screen burst.
+    // Off-screen threat arrows in screen space
+    worldArt.offscreenWarnings(signals, worldTransform, w, h);
+
+    // Timer seals, enemy meters & collision-free annotations stay crisp on top!
     ctx.save();
     ctx.setTransform(worldTransform);
-    worldArt.annotate(frameNameplates, signals, w, h, rm);
+    worldArt.annotate(frameNameplates, signals, w, h, rm, worldTransform);
     frameNameplates.length = 0;
     ctx.restore();
 

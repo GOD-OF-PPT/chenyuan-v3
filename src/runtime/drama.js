@@ -42,9 +42,12 @@
       lu_farewell:["一言为定。最后一阶，等我来砌。"],
       yan_gate:["好。等我回来，再向你借一回笔。"]
     };
+    const crestKey = () => (typeof combatIntent !== "undefined" && typeof combatIntent.primaryBindingOnly === "function"
+      ? combatIntent.primaryBindingOnly("spiritCrest")
+      : "") || "0";
     const bonds = {
-      crane:{title:"唤醒青鸾",line:"我去引风。等风掀开它们的眼睛，你就往石阶上走。",note:"穿阵击退群敌，命中再按 0 召回追击"},
-      carp:{title:"放出赤鲤",line:"借我一捧雨水。我要让这石坪，变成一条河。",note:"聚敌回血，命中再按 0 结成护盾"}
+      crane:{title:"唤醒青鸾",line:"我去引风。等风掀开它们的眼睛，你就往石阶上走。",note:()=>`穿阵击退群敌，命中再按 ${crestKey()} 召回追击`},
+      carp:{title:"放出赤鲤",line:"借我一捧雨水。我要让这石坪，变成一条河。",note:()=>`聚敌回血，命中再按 ${crestKey()} 结成护盾`}
     };
     const cost = {
       help:{title:"和她同行",note:"沈清禾入队 · 获青莲药师袍，气血 +34，减伤 +4"},
@@ -57,7 +60,7 @@
         shen("别动。你若再往前走一步，那盏灯就会照见你。",{scene:"lantern",aside:"青岚山脚，子夜。三道爪痕一直拖到门内。"}),
         hero("你脚边的狼，怎么系着药庐的铃铛？",{aside:"檐下传来三声脆响。剑匣里的残玉，跟着亮了。"}),
         shen("是我养大的。天门碎了以后，它们就不认人了。你匣里那两枚玉符……还能唤醒哪一枚？",
-          {decision:"bond",choices:Object.entries(bonds).map(([id,v])=>({id,label:v.title,detail:v.note}))})
+          {decision:"bond",choices:Object.entries(bonds).map(([id,v])=>({id,label:v.title,detail:typeof v.note==="function"?v.note():v.note}))})
       ];
       if(key==="prologue_rescue")return [
         shen((g.firstCrest||g.raincrest)==="carp"?"水退了。你看，铃铛还在。一条鱼竟能把整座山的雨都唤来。":"它们跟着那只青鸟往林子里去了。多谢你，没叫它们再撞上剑锋。"),
@@ -232,9 +235,9 @@
       Sound.dialogueCue(subject);
     }
 
-    function choose(index){
+    function choose(index, fromClick = false){
       const line=page(), opt=line?.choices?.[index];
-      if(!run||run.epoch!==arena.stageEpoch || run.issued || !cutscene.active || !opt || logOpen || isCutsceneInputGuarded())return;
+      if(!run||run.epoch!==arena.stageEpoch || run.issued || !cutscene.active || !opt || logOpen || (!fromClick && isCutsceneInputGuarded()))return;
       if(!line.decision && !canAffordStoryOpt(game,opt))return;
       run.issued=true;
       stamp(game.name,replies[line.storyId]?.[index]||opt.label);
@@ -250,7 +253,8 @@
         if(Array.isArray(game.journal))game.journal.unshift("破庙初见 · "+opt.label);
         if(!sandboxMode)saveGame();
         updateHud();
-        cutscene.lines=[...cutscene.lines,{...hero,text:bonds[opt.id].line,aside:"按 0 唤灵，或长按右键至第二声再松开。金环亮起时再按 0 追招。",finalBtnLabel:"破门入雨"}];
+        const ck=crestKey();
+        cutscene.lines=[...cutscene.lines,{...hero,text:bonds[opt.id].line,aside:`按 ${ck} 唤灵，或长按右键至第二声再松开。金环亮起时再按 ${ck} 追招。`,finalBtnLabel:"破门入雨"}];
       }else if(line.decision==="gift"){
         run.gift=opt.id;
         cutscene.lines=[...cutscene.lines,{speaker:"沈清禾",art:"char_shen",role:"悬壶医修",
@@ -285,7 +289,7 @@
       else if(logOpen){ if(!el.closest("#theatre-archive"))replay(false); }
       else if(b?.id==="auto-lines")toggleAuto();
       else if(b?.id==="btn-dlg-skip")progress(true);
-      else if(b?.dataset.theatreAnswer!==undefined)choose(Number(b.dataset.theatreAnswer));
+      else if(b?.dataset.theatreAnswer!==undefined)choose(Number(b.dataset.theatreAnswer), true);
       else if(!b||b.id==="btn-dlg-next")progress(false);
       return true;
     }
@@ -307,9 +311,14 @@
         return;
       }
       if(code==="KeyA"){toggleAuto();return;}
-      if(code==="Escape"){progress(true);return;}
+      if(code==="Escape"){
+        if(isCutsceneInputGuarded(code,ev.repeat))return;
+        cutscene.heldKeysUntilRelease.add(code);
+        progress(true);
+        return;
+      }
       if(isCutsceneInputGuarded(code,ev.repeat))return;
-      if(/^Digit[1-4]$/.test(code)){choose(Number(code.slice(-1))-1);return;}
+      if(/^Digit[1-4]$/.test(code)){choose(Number(code.slice(-1))-1, false);return;}
       if(code.startsWith("Arrow")&&page()?.choices){
         const opts=Array.from($("dlg-choices-box").querySelectorAll("button:not(:disabled)"));
         if(!opts.length)return;

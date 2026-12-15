@@ -1,10 +1,12 @@
-# 尘缘问道 · 剑阵万象　V4.0 月照青岚
+# 尘缘问道 · 剑阵万象　V5.0 月照青岚 · 剑韵重制
 
-[打开游戏](https://god-of-ppt.github.io/chenyuan-v3/playable-v3.html?v=4.0.0)　·　[离线单文件](web/public/playable-v3.html)　·　[本版设计与美术](docs/月照青岚.md)　·　[资源清单](docs/art-manifest.md)
+[打开游戏](https://god-of-ppt.github.io/chenyuan-v3/playable-v3.html?v=5.0.0)　·　[离线单文件](web/public/playable-v3.html)　·　[V5 战斗重制说明](docs/剑韵重制.md)　·　[V4 美术基线](docs/月照青岚.md)　·　[资源清单](docs/art-manifest.md)
 
 ![月照青岚封面画](docs/gallery/moon-cover.webp)
 
 雨夜，沈清禾在破庙里拦住你。她养大的狼已认不得人，剑匣中两块残玉却跟着铃声亮了起来。选择一枚玉符，再决定动身时带走的是一柄旧剑，还是一位同行的医修。
+
+**V5.0 重点重制**：在完整保留 V4 立绘、过场、九景与六卷修仙体系的基础上，重绘 39 项国风剑气/法阵/兵器/技能图标资产，建立单一真相战斗意图与双层危招指示体系，全面打磨青鸾回程、赤鲤聚潮、四式切手、金反/红闪/青跃/擒拼、三兵六象、高阶神通及全流程 HUD 交互。
 
 ## 从哪里开始
 
@@ -29,9 +31,10 @@
 
 ## 制作与发布
 
-- [V4 玩法、分档与制作方案](docs/月照青岚.md)　·　[战斗人物与灵契图版](docs/gallery/moon-poses.webp)　·　[九景图版](docs/gallery/moon-world.webp)
+- [V5 战斗体验与交互重制说明](docs/剑韵重制.md)　·　[战斗美术与交互开发指南](docs/战斗美术与交互开发指南.md)　·　[V4 玩法、分档与制作方案](docs/月照青岚.md)
+- [战斗人物与灵契图版](docs/gallery/moon-poses.webp)　·　[九景图版](docs/gallery/moon-world.webp)
 - [基础玩法资料](gameplay-overview.md)　·　[六卷规则与数值](docs/玩法策划案.md)　·　[剑招数值](docs/剑招设计.md)
-- [旧版实施方案](docs/实施方案.md)、[早期美术拆分](docs/美术需求.md) 及旧版实机记录留作历史资料。这里展示的是 V4 美术原画与合成图版。V4 试玩由项目方人工完成。
+- [旧版实施方案](docs/实施方案.md)、[早期美术拆分](docs/美术需求.md) 及旧版实机记录留作历史资料。本版试玩由项目方人工验收。
 
 使用 Node.js 20 或以上版本。在仓库根目录执行以下命令，构建时无需绘图模型。
 

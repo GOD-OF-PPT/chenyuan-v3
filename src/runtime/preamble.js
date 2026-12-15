@@ -55,10 +55,11 @@
         ceiling.release.value = .165;
         this.master.connect(ceiling).connect(this.ctx.destination);
         const sr = this.ctx.sampleRate;
-        const len = Math.floor(sr * 0.25);
+        // Full 1.5s un-decayed noise buffer so sweeps (jadeVoice, slash, dash, thunder) never truncate early
+        const len = Math.floor(sr * 1.5);
         const buf = this.ctx.createBuffer(1, len, sr);
         const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.32));
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
         this.noiseBuf = buf;
 
         // V16 BGM Dynamic Low-Pass Filter + Sidechain Ducking Bus
@@ -436,22 +437,35 @@
         src.start(now);
       }
     },
-    drum(vol = 0.2) {
+    drum(vol = 0.2, toBgmBus = false) {
       vol = vol * (this.stems ? this.stems.drum : 1.0);
       if (vol <= 0.0005) return;
       const ctx = this.ensure();
       if (!ctx) return;
       const now = ctx.currentTime;
+      const dest = (toBgmBus && this.bgmFilter) ? this.bgmFilter : (this.master || ctx.destination);
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(142, now);
-      osc.frequency.exponentialRampToValueAtTime(36, now + 0.34);
+      osc.frequency.setValueAtTime(148, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.30);
       g.gain.setValueAtTime(vol, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-      osc.connect(g).connect(this.master || ctx.destination);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(g).connect(dest);
       osc.start(now);
-      osc.stop(now + 0.4);
+      osc.stop(now + 0.38);
+      // Crisp wooden mallet attack transient for non-BGM combat impacts
+      if (!toBgmBus && this.noiseBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const lp = ctx.createBiquadFilter();
+        lp.type = "bandpass"; lp.frequency.setValueAtTime(420, now); lp.Q.value = 1.4;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(vol * 0.28, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        src.connect(lp).connect(ng).connect(dest);
+        src.start(now, Math.random() * 0.7, 0.055);
+      }
     },
     qiOrb(combo) {
       const scale = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
@@ -459,103 +473,178 @@
       this.pluck(f, 0.32, 0.095, "sine");
       setTimeout(() => this.pluck(f * 1.5, 0.22, 0.055, "triangle"), 44);
     },
-    slash(heavy, step = 0) {
+    dashWhoosh(worldX = null) {
       const bScale = this.stems ? this.stems.blade : 1.0;
       const ctx = (bScale > 0.0005) ? this.ensure() : null;
-      this.recordCue(heavy ? "slash_heavy" : "slash_light", heavy ? "heavy" : "light", { stem: "blade", step });
+      if (bScale <= 0.0005 || !ctx || this.muted || !this.noiseBuf) return;
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.Q.value = 1.45;
+      bp.frequency.setValueAtTime(520, now);
+      bp.frequency.exponentialRampToValueAtTime(1950, now + 0.032);
+      bp.frequency.exponentialRampToValueAtTime(480, now + 0.125);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.16 * bScale, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.13);
+      src.connect(bp).connect(g);
+      this.connectSfxOut(g, 0.16, worldX);
+      src.start(now, Math.random() * 0.8, 0.14);
+    },
+    slash(heavy, step = 0, weapon = "sword", worldX = null) {
+      const bScale = this.stems ? this.stems.blade : 1.0;
+      const ctx = (bScale > 0.0005) ? this.ensure() : null;
+      this.recordCue(heavy ? "slash_heavy" : "slash_light", heavy ? "heavy" : "light", { stem: "blade", step, weapon });
       if (bScale <= 0.0005 || !ctx || this.muted) return;
       const now = ctx.currentTime;
-      // A blade moving through air. No impact transient on a whiff.
-      const stroke = Math.floor(Math.max(0,step))%4;
-      const dur = [.13,.152,.207,.243][stroke] * (heavy && stroke<2 ? 1.17 : 1);
+      const stroke = Math.floor(Math.max(0, step)) % 4;
+      const jit = 0.93 + Math.random() * 0.14;
+      const wPitch = weapon === "spear" ? 0.72 : weapon === "chakram" ? 1.24 : 1.0;
+      const dur = [.125, .148, .195, .235][stroke] * (heavy && stroke < 2 ? 1.15 : 1);
       const whoosh = (offset, ratio, amplitude) => {
         if (!this.noiseBuf) return;
-        const at=now+offset;
-        const src=ctx.createBufferSource();
-        src.buffer=this.noiseBuf;
-        src.playbackRate.value=heavy?.79:1.11;
-        const air=ctx.createBiquadFilter();
-        air.type="bandpass";air.Q.value=1.25;
-        air.frequency.setValueAtTime(490*ratio,at);
-        air.frequency.exponentialRampToValueAtTime((heavy?1940:3140)*ratio,at+.028);
-        air.frequency.exponentialRampToValueAtTime((heavy?290:640)*ratio,at+dur);
-        const amp=ctx.createGain();
-        amp.gain.setValueAtTime(.0001,at);
-        amp.gain.linearRampToValueAtTime(amplitude*bScale,at+.023);
-        amp.gain.exponentialRampToValueAtTime(.0003,at+dur);
-        src.connect(air).connect(amp);this.connectSfxOut(amp,.16);
-        src.start(at);src.stop(at+dur+.006);
+        const at = now + offset;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        src.loop = true;
+        const air = ctx.createBiquadFilter();
+        air.type = "bandpass";
+        air.Q.value = weapon === "chakram" ? 3.2 : weapon === "spear" ? 1.6 : 1.25;
+        const r = ratio * wPitch * jit;
+        air.frequency.setValueAtTime(520 * r, at);
+        air.frequency.exponentialRampToValueAtTime((heavy ? 1880 : 3180) * r, at + .026);
+        air.frequency.exponentialRampToValueAtTime((heavy ? 310 : 680) * r, at + dur);
+        const amp = ctx.createGain();
+        amp.gain.setValueAtTime(.0001, at);
+        amp.gain.linearRampToValueAtTime(amplitude * bScale, at + .020);
+        amp.gain.exponentialRampToValueAtTime(.0003, at + dur);
+        src.connect(air).connect(amp);
+        this.connectSfxOut(amp, .15, worldX);
+        src.start(at, Math.random() * 0.9);
+        src.stop(at + dur + .01);
       };
-      whoosh(0,[1.12,1.36,.87,.69][stroke],heavy?.37:.26);
-      if(stroke===1 || stroke===3)whoosh(stroke===1?.048:.068,.83,.19);
+      whoosh(0, [1.08, 1.32, .88, .72][stroke], heavy ? .26 : .19);
+      if (stroke === 1 || stroke === 3) whoosh(stroke === 1 ? .044 : .064, .84, .14);
+      // Crisp metallic blade shimmer (differentiated per weapon)
+      const glint = ctx.createOscillator(), gg = ctx.createGain();
+      glint.type = weapon === "chakram" ? "triangle" : "sine";
+      const baseHz = (weapon === "spear" ? 1120 : weapon === "chakram" ? 1740 : 2150) * jit;
+      glint.frequency.setValueAtTime(baseHz, now);
+      glint.frequency.exponentialRampToValueAtTime(baseHz * (weapon === "chakram" ? 1.35 : 0.62), now + 0.085);
+      gg.gain.setValueAtTime(0.0001, now);
+      gg.gain.linearRampToValueAtTime((heavy ? 0.032 : 0.020) * bScale, now + 0.012);
+      gg.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+      glint.connect(gg); this.connectSfxOut(gg, 0.14, worldX);
+      glint.start(now); glint.stop(now + 0.10);
       if (heavy) {
-        const hum=ctx.createOscillator(),g=ctx.createGain();
-        hum.type="sine";
-        hum.frequency.setValueAtTime(252,now);
-        hum.frequency.exponentialRampToValueAtTime(76,now+.133);
-        g.gain.setValueAtTime(.0002,now);
-        g.gain.linearRampToValueAtTime(.07*bScale,now+.019);
-        g.gain.exponentialRampToValueAtTime(.0002,now+.17);
-        hum.connect(g);this.connectSfxOut(g,.09);
-        hum.start(now);hum.stop(now+.18);
+        const hum = ctx.createOscillator(), g = ctx.createGain();
+        hum.type = "sine";
+        hum.frequency.setValueAtTime(246 * jit, now);
+        hum.frequency.exponentialRampToValueAtTime(72, now + .14);
+        g.gain.setValueAtTime(.0002, now);
+        g.gain.linearRampToValueAtTime(.075 * bScale, now + .018);
+        g.gain.exponentialRampToValueAtTime(.0002, now + .17);
+        hum.connect(g); this.connectSfxOut(g, .10, worldX);
+        hum.start(now); hum.stop(now + .18);
       }
     },
-    // Gliding partials over a short burst of filtered air or water.
-    jadeVoice(kind,fromX,toX,reply=false){
-      const vol=this.stems?.blade??1;
-      if(this.muted||vol<=.0005)return;
-      const ac=this.ensure();
-      if(!ac)return;
-      const at=ac.currentTime;
-      const bird=kind==="crane";
-      const notes=bird?[1319,1760,1976,1568]:[262,392,523,784,1047,1568];
-      if(reply)notes.reverse();
-      notes.forEach((hz,i)=>{
-        const t=at+i*(bird?.072:.053),u=i/(notes.length-1);
-        const x=fromX+(toX-fromX)*u;
-        const wave=ac.createOscillator(),g=ac.createGain();
-        wave.type="sine";
-        wave.frequency.setValueAtTime(hz*(bird?1.11:.58),t);
-        wave.frequency.exponentialRampToValueAtTime(hz,t+(bird?.092:.044));
-        wave.frequency.exponentialRampToValueAtTime(hz*(bird?.86:1.08),t+.26);
-        g.gain.setValueAtTime(.0001,t);
-        g.gain.linearRampToValueAtTime(vol*(bird?.029:.052)/(1+i*.18),t+.021);
-        g.gain.exponentialRampToValueAtTime(.0001,t+.29);
-        wave.connect(g);this.connectSfxOut(g,.28,x);
-        wave.start(t);wave.stop(t+.31);
-        if(!this.noiseBuf||i%2)return;
-        const noise=ac.createBufferSource(),band=ac.createBiquadFilter(),gain=ac.createGain();
-        noise.buffer=this.noiseBuf;band.type="bandpass";
-        band.Q.value=bird?.96:3.6;
-        band.frequency.setValueAtTime(bird?3180:390,t);
-        band.frequency.exponentialRampToValueAtTime(bird?320:1810,t+.34);
-        gain.gain.setValueAtTime(.0001,t);
-        gain.gain.linearRampToValueAtTime(vol*(bird?.146:.21),t+.069);
-        gain.gain.exponentialRampToValueAtTime(.0001,t+.38);
-        noise.connect(band).connect(gain);this.connectSfxOut(gain,.2,x);
-        noise.start(t);noise.stop(t+.39);
+    // Gliding partials over a full un-truncated filtered air or water stream.
+    jadeVoice(kind, fromX, toX, reply = false) {
+      const vol = this.stems?.blade ?? 1;
+      if (this.muted || vol <= .0005) return;
+      const ac = this.ensure();
+      if (!ac) return;
+      const at = ac.currentTime;
+      const bird = kind === "crane";
+      const notes = bird ? [1319, 1760, 1976, 1568] : [262, 392, 523, 784, 1047, 1568];
+      if (reply) notes.reverse();
+      notes.forEach((hz, i) => {
+        const t = at + i * (bird ? .072 : .053), u = i / (notes.length - 1);
+        const x = fromX + (toX - fromX) * u;
+        const wave = ac.createOscillator(), g = ac.createGain();
+        wave.type = "sine";
+        wave.frequency.setValueAtTime(hz * (bird ? 1.11 : .58), t);
+        wave.frequency.exponentialRampToValueAtTime(hz, t + (bird ? .092 : .044));
+        wave.frequency.exponentialRampToValueAtTime(hz * (bird ? .86 : 1.08), t + .26);
+        g.gain.setValueAtTime(.0001, t);
+        g.gain.linearRampToValueAtTime(vol * (bird ? .032 : .054) / (1 + i * .18), t + .021);
+        g.gain.exponentialRampToValueAtTime(.0001, t + .29);
+        wave.connect(g); this.connectSfxOut(g, .28, x);
+        wave.start(t); wave.stop(t + .31);
+        if (!this.noiseBuf || i % 2) return;
+        const noise = ac.createBufferSource(), band = ac.createBiquadFilter(), gain = ac.createGain();
+        noise.buffer = this.noiseBuf; noise.loop = true;
+        band.type = "bandpass";
+        band.Q.value = bird ? .96 : 3.4;
+        band.frequency.setValueAtTime(bird ? 3180 : 390, t);
+        band.frequency.exponentialRampToValueAtTime(bird ? 320 : 1810, t + .34);
+        gain.gain.setValueAtTime(.0001, t);
+        gain.gain.linearRampToValueAtTime(vol * (bird ? .115 : .155), t + .065);
+        gain.gain.exponentialRampToValueAtTime(.0001, t + .38);
+        noise.connect(band).connect(gain); this.connectSfxOut(gain, .2, x);
+        noise.start(t, Math.random() * 0.7); noise.stop(t + .39);
       });
     },
-    swordContact(x,guarded,step) {
-      const scale=this.stems?.blade??1;
-      if (this.muted || scale<=.0005) return;
-      const ac=this.ensure();
-      if (!ac)return;
-      const at=ac.currentTime;
-      const tone=guarded ? [725,1187,2070] : [180,458,894];
-      const notes=[1,1.125,1.3333,1.5];
-      tone.forEach((f,i)=>{
-        const sample=ac.createOscillator(),amp=ac.createGain();
-        sample.type="sine";
-        const hz=f*(notes[step]||1);
-        sample.frequency.setValueAtTime(hz,at);
-        sample.frequency.exponentialRampToValueAtTime(hz*(guarded?.96:.66),at+.047);
-        amp.gain.setValueAtTime(.054*scale/(i+1),at);
-        const duration=guarded?.18:.083;
-        amp.gain.exponentialRampToValueAtTime(.0001,at+duration);
-        sample.connect(amp);this.connectSfxOut(amp,.13,x);
-        sample.start(at);sample.stop(at+duration+.002);
+    swordContact(x, guarded, step) {
+      const scale = this.stems?.blade ?? 1;
+      if (this.muted || scale <= .0005) return;
+      const ac = this.ensure();
+      if (!ac) return;
+      const at = ac.currentTime;
+      const jit = 0.94 + Math.random() * 0.12;
+      const tone = guarded ? [780, 1290, 2240] : [175, 420, 880];
+      const notes = [1, 1.125, 1.26, 1.5];
+      tone.forEach((f, i) => {
+        const sample = ac.createOscillator(), amp = ac.createGain();
+        sample.type = i === 0 && !guarded ? "triangle" : "sine";
+        const hz = f * (notes[step % 4] || 1) * jit;
+        sample.frequency.setValueAtTime(hz, at);
+        sample.frequency.exponentialRampToValueAtTime(hz * (guarded ? .94 : .52), at + .055);
+        amp.gain.setValueAtTime((guarded ? .068 : .082) * scale / (i + 1), at);
+        const duration = guarded ? .17 : .092;
+        amp.gain.exponentialRampToValueAtTime(.0001, at + duration);
+        sample.connect(amp); this.connectSfxOut(amp, .14, x);
+        sample.start(at); sample.stop(at + duration + .005);
       });
+      // Crisp 24ms blade-impact transient so light strikes feel tactile instead of soft sine blips!
+      if (this.noiseBuf) {
+        const n = ac.createBufferSource(), f = ac.createBiquadFilter(), ng = ac.createGain();
+        n.buffer = this.noiseBuf;
+        f.type = "bandpass";
+        f.frequency.setValueAtTime(guarded ? 3400 * jit : 1450 * jit, at);
+        f.Q.value = guarded ? 3.5 : 1.1;
+        ng.gain.setValueAtTime((guarded ? 0.11 : 0.095) * scale, at);
+        ng.gain.exponentialRampToValueAtTime(0.0005, at + (guarded ? 0.055 : 0.036));
+        n.connect(f).connect(ng); this.connectSfxOut(ng, 0.12, x);
+        n.start(at, Math.random() * 0.8, 0.065);
+      }
+    },
+    enemyDeathSfx(worldX = null, isBoss = false) {
+      const bScale = this.stems ? this.stems.blade : 1.0;
+      const ctx = (bScale > 0.0005) ? this.ensure() : null;
+      if (bScale <= 0.0005 || !ctx || this.muted) return;
+      const now = ctx.currentTime;
+      if (this.noiseBuf) {
+        const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        src.buffer = this.noiseBuf;
+        bp.type = "bandpass"; bp.Q.value = 1.6;
+        bp.frequency.setValueAtTime(isBoss ? 860 : 1380, now);
+        bp.frequency.exponentialRampToValueAtTime(220, now + (isBoss ? 0.34 : 0.18));
+        g.gain.setValueAtTime((isBoss ? 0.16 : 0.085) * bScale, now);
+        g.gain.exponentialRampToValueAtTime(0.0006, now + (isBoss ? 0.36 : 0.19));
+        src.connect(bp).connect(g); this.connectSfxOut(g, 0.24, worldX);
+        src.start(now, Math.random() * 0.7, 0.38);
+      }
+      const osc = ctx.createOscillator(), og = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(isBoss ? 293.66 : 523.25, now);
+      osc.frequency.exponentialRampToValueAtTime(isBoss ? 146.83 : 329.63, now + (isBoss ? 0.42 : 0.14));
+      og.gain.setValueAtTime((isBoss ? 0.09 : 0.038) * bScale, now);
+      og.gain.exponentialRampToValueAtTime(0.0005, now + (isBoss ? 0.44 : 0.16));
+      osc.connect(og); this.connectSfxOut(og, 0.26, worldX);
+      osc.start(now); osc.stop(now + (isBoss ? 0.46 : 0.18));
     },
     fanfare() {
       const qScale = this.stems ? this.stems.guqin : 1.0;
@@ -655,25 +744,65 @@
       if (cScale <= 0.0005) return;
       this.bianzhong(tier <= 1 ? 659.25 : 587.33, tier <= 1 ? 0.065 : 0.042);
     },
-    perilousGong() {
+    perilousGong(kind = "red") {
       const cScale = this.stems ? this.stems.chime : 1.0;
       const ctx = (cScale > 0.0005) ? this.ensure() : null;
-      this.recordCue("perilous_gong", "ui", { perilous: true, stem: "chime" });
-      this.triggerDucking(460, 0.34, 900);
+      this.recordCue("perilous_gong", "ui", { perilous: true, kind, stem: "chime" });
+      if (kind !== "gold") this.triggerDucking(460, 0.36, 760);
       if (cScale <= 0.0005 || !ctx || this.muted) return;
-      // Unmistakable ominous 【危】 warning chime!
       const now = ctx.currentTime;
+      if (kind === "gold") {
+        // Crisp short antique-brass ping for gold parry windup
+        [880, 1318.5].forEach((f, idx) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, now);
+          osc.frequency.exponentialRampToValueAtTime(f * 1.04, now + 0.14);
+          g.gain.setValueAtTime((idx === 0 ? 0.045 : 0.025) * cScale, now);
+          g.gain.exponentialRampToValueAtTime(0.0005, now + 0.18);
+          osc.connect(g); this.connectSfxOut(g, 0.24);
+          osc.start(now); osc.stop(now + 0.19);
+        });
+        return;
+      }
+      if (kind === "low") {
+        // Deep rolling ground-tremor thud for jumpable sweep
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(126, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.34);
+        g.gain.setValueAtTime(0.14 * cScale, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.36);
+        osc.connect(g); this.connectSfxOut(g, 0.28);
+        osc.start(now); osc.stop(now + 0.38);
+        return;
+      }
+      if (kind === "grab") {
+        // Sharp metallic iron chain-clank for grab intercept
+        [523.25, 783.99, 1568].forEach((f, idx) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = idx === 0 ? "sawtooth" : "triangle";
+          osc.frequency.setValueAtTime(f, now);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.78, now + 0.26);
+          g.gain.setValueAtTime((idx === 0 ? 0.042 : 0.055) * cScale, now);
+          g.gain.exponentialRampToValueAtTime(0.0006, now + 0.28);
+          osc.connect(g); this.connectSfxOut(g, 0.30);
+          osc.start(now); osc.stop(now + 0.30);
+        });
+        return;
+      }
+      // Unmistakable ominous 【危】 crimson warning bell
       [196.0, 207.65, 392.0].forEach((f, idx) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = idx === 1 ? "sawtooth" : "triangle";
         osc.frequency.setValueAtTime(f * 1.08, now);
-        osc.frequency.exponentialRampToValueAtTime(f * 0.92, now + 0.48);
-        g.gain.setValueAtTime((idx === 1 ? 0.045 : 0.085) * cScale, now);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.52);
-        osc.connect(g); this.connectSfxOut(g, 0.32);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.92, now + 0.46);
+        g.gain.setValueAtTime((idx === 1 ? 0.042 : 0.082) * cScale, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.48);
+        osc.connect(g); this.connectSfxOut(g, 0.30);
         osc.start(now);
-        osc.stop(now + 0.55);
+        osc.stop(now + 0.50);
       });
     },
     thunderCrack() {
@@ -682,39 +811,55 @@
       this.recordCue("thunder_crack", "heavy", { stem: "drum" });
       if (dScale <= 0.0005 || !ctx || this.muted) return;
       const now = ctx.currentTime;
-      this.drum(0.20);
+      this.drum(0.18);
       if (this.noiseBuf) {
         const src = ctx.createBufferSource();
         src.buffer = this.noiseBuf;
         const bp = ctx.createBiquadFilter();
         bp.type = "bandpass";
-        bp.frequency.setValueAtTime(1450, now);
-        bp.Q.setValueAtTime(1.4, now);
+        bp.frequency.setValueAtTime(1650, now);
+        bp.frequency.exponentialRampToValueAtTime(520, now + 0.26);
+        bp.Q.setValueAtTime(1.2, now);
         const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.14 * dScale, now);
-        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        ng.gain.setValueAtTime(0.15 * dScale, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
         src.connect(bp).connect(ng); this.connectSfxOut(ng, 0.26);
-        src.start(now);
+        src.start(now, Math.random() * 0.7, 0.30);
       }
     },
-    fleshHit(tier = 1) {
+    _lastFleshTs: 0,
+    fleshHit(tier = 1, worldX = null) {
       const bScale = this.stems ? this.stems.blade : 1.0;
       const ctx = (bScale > 0.0005) ? this.ensure() : null;
       this.recordCue(tier >= 2 ? "flesh_heavy" : "flesh_light", tier >= 2 ? "heavy" : "light", { hitTier: tier, stem: "blade" });
       if (bScale <= 0.0005 || !ctx || this.muted) return;
       const now = ctx.currentTime;
+      // Smooth 24ms throttle so multi-target heavy AoEs sound crisp without clipping the master compressor
+      if (now - this._lastFleshTs < 0.024) return;
+      this._lastFleshTs = now;
+      const jit = 0.92 + Math.random() * 0.16;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(tier >= 2 ? 168 : 230, now);
-      osc.frequency.exponentialRampToValueAtTime(48, now + (tier >= 2 ? 0.16 : 0.09));
-      g.gain.setValueAtTime((tier >= 2 ? 0.12 : 0.065) * bScale, now);
+      osc.frequency.setValueAtTime((tier >= 2 ? 176 : 228) * jit, now);
+      osc.frequency.exponentialRampToValueAtTime(46, now + (tier >= 2 ? 0.16 : 0.095));
+      g.gain.setValueAtTime((tier >= 2 ? 0.145 : 0.078) * bScale, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-      osc.connect(g); this.connectSfxOut(g, tier >= 2 ? 0.24 : 0.16);
-      osc.start(now);
-      osc.stop(now + 0.18);
+      osc.connect(g); this.connectSfxOut(g, tier >= 2 ? 0.22 : 0.14, worldX);
+      osc.start(now); osc.stop(now + 0.18);
+      if (this.noiseBuf) {
+        const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
+        src.buffer = this.noiseBuf;
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime((tier >= 2 ? 1150 : 1850) * jit, now);
+        bp.Q.value = 1.1;
+        ng.gain.setValueAtTime((tier >= 2 ? 0.13 : 0.075) * bScale, now);
+        ng.gain.exponentialRampToValueAtTime(0.0008, now + (tier >= 2 ? 0.065 : 0.036));
+        src.connect(bp).connect(ng); this.connectSfxOut(ng, 0.14, worldX);
+        src.start(now, Math.random() * 0.7, 0.08);
+      }
     },
-    bianzhong(freq = 523.25, vol = 0.08) {
+    bianzhong(freq = 523.25, vol = 0.08, toBgmBus = false) {
       vol = vol * (this.stems ? this.stems.chime : 1.0);
       if (vol <= 0.0005) return;
       const ctx = this.ensure();
@@ -727,7 +872,9 @@
         osc.frequency.setValueAtTime(freq * harm, now);
         g.gain.setValueAtTime(vol / (idx * 1.6 + 1), now);
         g.gain.exponentialRampToValueAtTime(0.0008, now + 1.35);
-        osc.connect(g); this.connectSfxOut(g, 0.42);
+        osc.connect(g);
+        if (toBgmBus && this.bgmFilter) g.connect(this.bgmFilter);
+        else this.connectSfxOut(g, 0.42);
         osc.start(now);
         osc.stop(now + 1.4);
       });
@@ -827,8 +974,8 @@
       const freq = notes[phrase[beat]] * key;
       if (freq) this.pluck(freq, intense ? .46 : inBattle ? .65 : 1.45, intense ? .069 : .047, "triangle", true);
       if (!(beat % 4)) this.pluck(notes[[1,4,5,3,1,2,4,1][beat/4]] * key * .5,1.95,.046,"sine",true);
-      if (intense && (beat%8===0 || beat%8===5)) this.bianzhong(293.66*key,.041);
-      if ((intense && beat % 2 === 0) || (inBattle && beat % 4 === 0)) this.drum(intense ? .065 : .043);
+      if (intense && (beat % 8 === 0 || beat % 8 === 5)) this.bianzhong(293.66 * key, .041, true);
+      if ((intense && beat % 2 === 0) || (inBattle && beat % 4 === 0)) this.drum(intense ? .065 : .043, true);
     }
   };
 

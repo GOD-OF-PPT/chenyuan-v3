@@ -33,6 +33,64 @@
     </svg>`;
   }
 
+  let lastHudVitalsSig = "";
+
+  function renderSmeltAllGearButtonHtml(compact = false) {
+    if (!game || !Array.isArray(game.gearBag) || game.gearBag.length === 0) return "";
+    const count = game.gearBag.length;
+    const totalSell = game.gearBag.reduce((s, x) => s + Math.max(1, Math.floor(num(x && x.sell, 15))), 0);
+    const sig = `${count}:${totalSell}`;
+    const armed = Boolean(
+      typeof smeltAllConfirm !== "undefined" &&
+      smeltAllConfirm &&
+      smeltAllConfirm.sig === sig &&
+      performance.now() < smeltAllConfirm.expiresAt
+    );
+    const cls = armed
+      ? "btn-ghost btn-smelt-danger confirming confirm-armed"
+      : (compact ? "btn-secondary btn-jade" : "btn-jade");
+    const pad = compact ? "padding:2px 8px;font-size:var(--fs-xs);" : "padding:3px 9px;font-size:11px;";
+    const txt = armed
+      ? `确认熔炼 ${count}件 (+${totalSell}灵石)`
+      : (compact ? `熔炼 ${count}件 (+${totalSell}石)` : `一键熔炼 ${count} 件 (+${totalSell}石)`);
+    return `<button type="button" class="${cls}" style="${pad}" data-action="smelt-all-gear" data-smelt-armed="${armed ? "1" : "0"}">${txt}</button>`;
+  }
+
+  function syncTopHudVitalsFast(statsOverride = null) {
+    if (!game) return;
+    const st = statsOverride || getCombatStats(game);
+    const maxHp = Math.max(1, Math.round(num(st.maxHp, 1)));
+    const curHp = Math.max(0, Math.min(maxHp, Math.ceil(num(game.hp, 0))));
+    const maxMp = Math.max(1, Math.round(num(st.maxMp, 1)));
+    const curMp = Math.max(0, Math.min(maxMp, Math.round(num(game.mp, 0))));
+    const shieldAmt = Math.max(0, Math.round(num(arena.player && arena.player.shieldHp, 0)));
+    const sig = `${curHp}/${maxHp}|${curMp}/${maxMp}|${shieldAmt}`;
+    if (sig === lastHudVitalsSig) return;
+    lastHudVitalsSig = sig;
+
+    const hpBar = document.getElementById("hud-hp-bar");
+    if (hpBar) hpBar.style.width = `${Math.min(100, Math.round((curHp / maxHp) * 100))}%`;
+    const shieldFill = document.getElementById("hud-shield-fill");
+    if (shieldFill) shieldFill.style.width = `${Math.min(100, (shieldAmt / maxHp) * 100).toFixed(1)}%`;
+    const mpBar = document.getElementById("hud-mp-bar");
+    if (mpBar) mpBar.style.width = `${Math.min(100, Math.round((curMp / maxMp) * 100))}%`;
+
+    const hpNum = document.getElementById("hud-hp-num");
+    if (hpNum) hpNum.textContent = `${curHp} / ${maxHp}`;
+    const shieldNum = document.getElementById("hud-shield-num");
+    if (shieldNum) {
+      shieldNum.hidden = shieldAmt <= 0;
+      shieldNum.textContent = shieldAmt > 0 ? `+${shieldAmt}` : "";
+    }
+    const mpNum = document.getElementById("hud-mp-num");
+    if (mpNum) mpNum.textContent = `${curMp}/${maxMp}`;
+
+    const hpTxtEl = document.getElementById("hud-hp-txt");
+    if (hpTxtEl) hpTxtEl.textContent = `${Math.max(0, Math.round(num(game.hp, 0)))}/${maxHp}`;
+    const mpTxtEl = document.getElementById("hud-mp-txt");
+    if (mpTxtEl) mpTxtEl.textContent = `${curMp}/${maxMp}`;
+  }
+
   function updateComboRankSeal() {
     const seal = document.getElementById("combo-rank-seal");
     if (!seal) return;
@@ -52,21 +110,36 @@
     seal.classList.add("active");
     const sp = getStyleRankSpec(arena.styleScore || 0);
     seal.classList.toggle("rank-s", sp.rank === "S");
+    seal.style.setProperty("--combo-rank-color", sp.color || "#ffd865");
     const tierEl = document.getElementById("combo-tier-txt");
-    tierEl.textContent = `${sp.title} ${sp.rank}`;
-    tierEl.style.color = sp.color;
-    document.getElementById("combo-count-txt").textContent = `×${Math.max(1, arena.comboCount)}`;
-    document.getElementById("combo-buff-txt").textContent = sp.haste > 0
+    if (tierEl) {
+      const nextTierTxt = `${sp.title} ${sp.rank}`;
+      if (tierEl.textContent !== nextTierTxt) tierEl.textContent = nextTierTxt;
+      tierEl.style.color = sp.color;
+    }
+    const cntEl = document.getElementById("combo-count-txt");
+    const nextCntTxt = `×${Math.max(1, arena.comboCount)}`;
+    if (cntEl && cntEl.textContent !== nextCntTxt) cntEl.textContent = nextCntTxt;
+    const buffEl = document.getElementById("combo-buff-txt");
+    const nextBuffTxt = sp.haste > 0
       ? `攻速+${Math.round(sp.haste * 100)}% · 暴伤+${Math.round(sp.critDmg * 100)}%${sp.dropPct ? ` · 掉宝+${sp.dropPct}%` : ""}`
       : "多招式变招衔接可飙升剑道风华";
+    if (buffEl && buffEl.textContent !== nextBuffTxt) buffEl.textContent = nextBuffTxt;
     const varRow = document.getElementById("combo-variety-row");
     if (varRow) {
-      varRow.innerHTML = (arena.recentMoveHistory || []).slice(-4).map(m => `<span class="style-move-tag">${STYLE_MOVE_LABELS[m] || m}</span>`).join("");
+      const recentMoves = (arena.recentMoveHistory || []).slice(-4);
+      const moveSig = recentMoves.join("|");
+      if (varRow.dataset.moveSig !== moveSig) {
+        varRow.dataset.moveSig = moveSig;
+        varRow.innerHTML = recentMoves.map(m => `<span class="style-move-tag">${STYLE_MOVE_LABELS[m] || m}</span>`).join("");
+      }
     }
-    document.getElementById("combo-decay-bar").style.width = `${Math.max(8, Math.min(100, ((arena.styleDecayTimer || 0) / 4.6) * 100))}%`;
+    const decBar = document.getElementById("combo-decay-bar");
+    if (decBar) decBar.style.width = `${Math.max(8, Math.min(100, ((arena.styleDecayTimer || 0) / 4.6) * 100))}%`;
   }
 
   function updateBossBannerAndRecallOrb() {
+    syncTopHudVitalsFast();
     const bossBanner = document.getElementById("boss-hud-banner");
     const titanHud = document.getElementById("titan-parts-hud");
     const climbBtn = document.getElementById("titan-climb-btn");
@@ -79,13 +152,11 @@
       if (regionCardTimer) { clearTimeout(regionCardTimer); regionCardTimer = null; }
       if (titanHud) titanHud.classList.remove("active");
       if (climbBtn) climbBtn.classList.remove("active");
-      document.getElementById("boss-banner-name").textContent = skyBoss ? `☁ ${skyBoss.name}` : "☁ 九霄云海 · 高速御剑破阵航程";
+      document.getElementById("boss-banner-name").textContent = skyBoss ? skyBoss.name : "九霄云海 · 御剑破阵";
       document.getElementById("boss-banner-state").textContent = `弹反×${cf.deflectedCount} · 滚筒×${cf.barrelRolls} · 破阵 ${Math.round(cf.progress)}%`;
       document.getElementById("boss-hp-fill").style.width = skyBoss ? `${Math.round((skyBoss.hp / skyBoss.maxHp) * 100)}%` : `${Math.round(cf.progress)}%`;
       document.getElementById("boss-posture-fill").style.width = "100%";
-      return;
-    }
-    if (arena.celestialSpire && arena.celestialSpire.active && bossBanner) {
+    } else if (arena.celestialSpire && arena.celestialSpire.active && bossBanner) {
       const sp = arena.celestialSpire;
       const rMeta = SPIRE_ROOM_TYPES.find(x => x.id === sp.roomType) || SPIRE_ROOM_TYPES[0];
       const rem = arena.enemies.filter(e => e.hp > 0).length;
@@ -96,15 +167,13 @@
       if (titanHud) titanHud.classList.remove("active");
       if (climbBtn) climbBtn.classList.remove("active");
       const spPractice = Boolean(sp.practiceMode || (sp.startFloor && sp.startFloor > 1));
-      document.getElementById("boss-banner-name").textContent = `${spPractice ? "【练习模式】" : ""}🏯 太虚登仙台 · 第 ${sp.floor}/9 重天【${rMeta.name}】`;
+      document.getElementById("boss-banner-name").textContent = `${spPractice ? "【练习】" : ""}太虚登仙台 · 第 ${sp.floor}/9 重【${rMeta.name}】`;
       document.getElementById("boss-banner-state").textContent = spPractice
-        ? `练习模式（无奖不记榜）· 镇守余 ${rem}`
-        : `奇物×${Object.values(game.spireCurios || {}).reduce((a, b) => a + Math.min(PERM_GROWTH_CAPS.spireCurioMaxStack, num(b, 0)), 0)}层 · 镇守余 ${rem}`;
+        ? `练习模式（无奖不记榜）· 余敌 ${rem}`
+        : `奇物×${Object.values(game.spireCurios || {}).reduce((a, b) => a + Math.min(PERM_GROWTH_CAPS.spireCurioMaxStack, num(b, 0)), 0)}层 · 余敌 ${rem}`;
       document.getElementById("boss-hp-fill").style.width = `${Math.round((sp.floor / 9) * 100)}%`;
       document.getElementById("boss-posture-fill").style.width = "100%";
-      return;
-    }
-    if (arena.sectDefense && arena.sectDefense.active && bossBanner) {
+    } else if (arena.sectDefense && arena.sectDefense.active && bossBanner) {
       const sd = arena.sectDefense;
       bossBanner.style.display = "flex";
       const rcc = document.getElementById("region-cinema-card");
@@ -112,64 +181,70 @@
       if (regionCardTimer) { clearTimeout(regionCardTimer); regionCardTimer = null; }
       if (titanHud) titanHud.classList.remove("active");
       if (climbBtn) climbBtn.classList.remove("active");
-      document.getElementById("boss-banner-name").textContent = `🛡 护山大阵 · 第 ${sd.wave}/${sd.maxWaves} 波百鬼夜行`;
+      document.getElementById("boss-banner-name").textContent = `护山大阵 · 第 ${sd.wave}/${sd.maxWaves} 波`;
       document.getElementById("boss-banner-state").textContent = `灵脉 ${Math.ceil(sd.coreHp)}/${sd.maxCoreHp} · 双剑塔协防`;
       document.getElementById("boss-hp-fill").style.width = `${Math.max(0, Math.round((sd.coreHp / sd.maxCoreHp) * 100))}%`;
       document.getElementById("boss-posture-fill").style.width = "100%";
-      return;
-    }
-    const boss = arena.enemies.find(e => e.isBoss);
-    if (boss && bossBanner) {
-      if (titanHud) {
-        titanHud.classList.toggle("active", !!boss.isTitan);
-        if (boss.isTitan && boss.titanParts) {
-          const mapIds = [
-            ["left_claw", "titan-pct-left", "titan-bar-left"],
-            ["brow_eye", "titan-pct-eye", "titan-bar-eye"],
-            ["right_halberd", "titan-pct-right", "titan-bar-right"]
-          ];
-          mapIds.forEach(([pk, pctId, barId]) => {
-            const pt = boss.titanParts[pk];
-            const pct = pt.broken ? 0 : Math.max(0, Math.ceil((pt.hp / Math.max(1, pt.maxHp)) * 100));
-            const pEl = document.getElementById(pctId); if (pEl) pEl.textContent = pt.broken ? "已破" : `${pct}%`;
-            const bEl = document.getElementById(barId); if (bEl) bEl.style.width = `${pct}%`;
-            const chip = titanHud.querySelector(`[data-lock-titan-part="${pk}"]`);
-            if (chip) {
-              chip.classList.toggle("locked", arena.lockedTitanPart === pk && !pt.broken);
-              chip.classList.toggle("broken", !!pt.broken);
-            }
-          });
+    } else {
+      const boss = arena.enemies.find(e => e.isBoss);
+      if (boss && bossBanner) {
+        if (titanHud) {
+          titanHud.classList.toggle("active", !!boss.isTitan);
+          if (boss.isTitan && boss.titanParts) {
+            const mapIds = [
+              ["left_claw", "titan-pct-left", "titan-bar-left"],
+              ["brow_eye", "titan-pct-eye", "titan-bar-eye"],
+              ["right_halberd", "titan-pct-right", "titan-bar-right"]
+            ];
+            mapIds.forEach(([pk, pctId, barId]) => {
+              const pt = boss.titanParts[pk];
+              const pct = pt.broken ? 0 : Math.max(0, Math.ceil((pt.hp / Math.max(1, pt.maxHp)) * 100));
+              const pEl = document.getElementById(pctId); if (pEl) pEl.textContent = pt.broken ? "已破" : `${pct}%`;
+              const bEl = document.getElementById(barId); if (bEl) bEl.style.width = `${pct}%`;
+              const chip = titanHud.querySelector(`[data-lock-titan-part="${pk}"]`);
+              if (chip) {
+                chip.classList.toggle("locked", arena.lockedTitanPart === pk && !pt.broken);
+                chip.classList.toggle("broken", !!pt.broken);
+              }
+            });
+          }
         }
+        if (climbBtn) {
+          climbBtn.classList.toggle("active", !!(boss.isTitan && boss.titanCollapsed && !boss.climbExecuted && !boss.climbInProgress));
+        }
+        bossBanner.style.display = "flex";
+        const rcc = document.getElementById("region-cinema-card");
+        if (rcc) rcc.classList.remove("show");
+        if (regionCardTimer) { clearTimeout(regionCardTimer); regionCardTimer = null; }
+        const brPracticePrefix = (arena.bossRush && arena.bossRush.active && (arena.bossRush.practiceMode || (arena.bossRush.startBout && arena.bossRush.startBout > 1))) ? "【练习·无奖】" : "";
+        document.getElementById("boss-banner-name").textContent = `${brPracticePrefix}${boss.name}`;
+        const hasPylon = arena.props.some(p => p.kind === "ward_pylon" && p.hp > 0);
+        const wpSpecB = BOSS_WEAKPOINTS[boss.id];
+        const stunMultTxt = hasLaw(game, "stagger_surge")
+          ? `${COMBAT_RULE_PARAMS.laws.stagger_surge.enhancedStunMult}×易伤`
+          : `${COMBAT_RULE_PARAMS.laws.stagger_surge.baseStunMult}×易伤`;
+        document.getElementById("boss-banner-state").textContent = hasPylon
+          ? "阵眼金身护体 · 先斩镇妖阵眼柱"
+          : (arena.reversedDomainTimer || 0) > 0
+            ? "天象逆转 · 剑威+20% · 攻速+20%"
+            : boss.partSevered
+              ? "妖脉已寸断 · 危招废除"
+              : boss.state === "stun"
+                ? `破势绞杀 · ${stunMultTxt}`
+                : (boss.wardHp || 0) > 0
+                  ? "护山金阵 · 重击或爆印破盾"
+                  : (wpSpecB && !boss.partSevered)
+                    ? `弱点 ${wpSpecB.shortName} ${Math.ceil((boss.partHp / Math.max(1, boss.maxPartHp)) * 100)}%`
+                    : boss.enraged
+                      ? "血怒狂化 · 剑轮斩弹"
+                      : "架势";
+        document.getElementById("boss-hp-fill").style.width = `${Math.max(0, Math.round((boss.hp / boss.maxHp) * 100))}%`;
+        document.getElementById("boss-posture-fill").style.width = `${Math.max(0, Math.round((boss.posture / boss.maxPosture) * 100))}%`;
+      } else if (bossBanner) {
+        bossBanner.style.display = "none";
+        if (titanHud) titanHud.classList.remove("active");
+        if (climbBtn) climbBtn.classList.remove("active");
       }
-      if (climbBtn) {
-        climbBtn.classList.toggle("active", !!(boss.isTitan && boss.titanCollapsed && !boss.climbExecuted && !boss.climbInProgress));
-      }
-      bossBanner.style.display = "flex";
-      const rcc = document.getElementById("region-cinema-card");
-      if (rcc) rcc.classList.remove("show");
-      if (regionCardTimer) { clearTimeout(regionCardTimer); regionCardTimer = null; }
-      const brPracticePrefix = (arena.bossRush && arena.bossRush.active && (arena.bossRush.practiceMode || (arena.bossRush.startBout && arena.bossRush.startBout > 1))) ? "【练习·无奖】" : "";
-      document.getElementById("boss-banner-name").textContent = `${brPracticePrefix}${boss.name}`;
-      const hasPylon = arena.props.some(p => p.kind === "ward_pylon" && p.hp > 0);
-      const wpSpecB = BOSS_WEAKPOINTS[boss.id];
-      const stunMultTxt = hasLaw(game, "stagger_surge")
-        ? `${COMBAT_RULE_PARAMS.laws.stagger_surge.enhancedStunMult}×易伤`
-        : `${COMBAT_RULE_PARAMS.laws.stagger_surge.baseStunMult}×易伤`;
-      document.getElementById("boss-banner-state").textContent = hasPylon ? "🛡 阵眼金身护体 (先斩镇妖阵眼柱!)" : (arena.reversedDomainTimer || 0) > 0 ? "☯ 天象已逆转 (剑威+20%·攻速+20%!)" : boss.partSevered ? "💥 妖脉已寸断 (危招废除!)" : boss.state === "stun" ? `★ 破势绞杀中 (${stunMultTxt})` : (wpSpecB && !boss.partSevered) ? `◎ 弱点:${wpSpecB.shortName} ${Math.ceil((boss.partHp / Math.max(1, boss.maxPartHp)) * 100)}%` : (boss.wardHp || 0) > 0
-        ? "🛡 护山金阵 (重击/爆剑破盾)"
-        : boss.enraged ? "🔥 血怒狂化 · 剑轮斩弹!" : "白金架势";
-      document.getElementById("boss-hp-fill").style.width = `${Math.max(0, Math.round((boss.hp / boss.maxHp) * 100))}%`;
-      document.getElementById("boss-posture-fill").style.width = `${Math.max(0, Math.round((boss.posture / boss.maxPosture) * 100))}%`;
-    } else if (bossBanner) {
-      bossBanner.style.display = "none";
-      if (titanHud) titanHud.classList.remove("active");
-      if (climbBtn) climbBtn.classList.remove("active");
-    }
-
-    const totalMarks = arena.enemies.reduce((s, e) => s + (e.swordMarks || 0), 0);
-    const recallBtn = document.getElementById("orb-recall");
-    if (recallBtn) {
-      recallBtn.classList.toggle("glow-gold", totalMarks >= 3 && arena.player.recallCd <= 0);
     }
 
     const medBtn = document.getElementById("orb-meditate");
@@ -235,15 +310,16 @@
       const cTier = Math.max(0, Math.floor(Number(game.calamityTier) || 0));
       if (cTier > 0) {
         const calSp = getCalamityCycleSpec(cTier);
+        const tierWord = ["", "一重", "二重", "三重", "四重", "五重"][cTier] || `${cTier}重`;
         calBadge.style.display = "inline-flex";
-        calBadge.textContent = `🔥 劫火×${cTier}`;
+        calBadge.textContent = `${tierWord}劫火`;
         calBadge.setAttribute("data-tip", `劫火周目 · ${calSp.name}|${calSp.desc}`);
       } else {
         calBadge.style.display = "none";
       }
     }
     const lf = getLifespanInfo(game);
-    document.getElementById("hud-age-school").textContent = `寿 ${lf.curYears}/${lf.maxYears}载 · 飞剑×${getSwordCount(game)} · 攻${st.atk}`;
+    document.getElementById("hud-age-school").textContent = `寿元 ${lf.curYears}/${lf.maxYears}年 · 飞剑×${getSwordCount(game)} · 攻${st.atk}`;
     const lifeBadge = document.getElementById("hud-lifespan-badge");
     if (lifeBadge) {
       if (lf.status === "normal") {
@@ -254,26 +330,22 @@
         lifeBadge.style.display = "inline-flex";
         lifeBadge.className = `hud-lifespan-pill ${lf.status}${lf.status === "exhausted" ? " lifespan-pulse" : ""}`;
         if (lf.status === "exhausted") {
-          lifeBadge.textContent = "💀 寿尽 · 兵解/延寿";
+          lifeBadge.textContent = `寿尽 ${lf.curYears}/${lf.maxYears}年`;
           lifeBadge.setAttribute("data-tip", escTip(`大限已至 (${lf.curYears}/${lf.maxYears}载)`, `修炼效率降至 ${Math.round(lf.xpEfficiencyMult * 100)}%（不删档）；点击可服延寿青莲丹、暂留延寿或兵解转世`));
         } else if (lf.status === "critical") {
-          lifeBadge.textContent = `⏳ 修炼${Math.round(lf.xpEfficiencyMult * 100)}%`;
+          lifeBadge.textContent = `寿元 ${lf.curYears}/${lf.maxYears}年`;
           lifeBadge.setAttribute("data-tip", escTip(`大限临近 (${lf.curYears}/${lf.maxYears}载)`, `修炼效率降至 ${Math.round(lf.xpEfficiencyMult * 100)}%（-${lf.penaltyPct}%）；点击前往修行抽屉服延寿丹或破境延寿`));
         } else {
-          lifeBadge.textContent = `⚠ 寿元${Math.round(lf.ratio * 100)}%`;
+          lifeBadge.textContent = `寿元 ${lf.curYears}/${lf.maxYears}年`;
           lifeBadge.setAttribute("data-tip", escTip(`寿元警报 (${lf.curYears}/${lf.maxYears}载)`, "寿元已过 75%，建议炼制【延寿青莲丹】或积满修为破境延寿"));
         }
       }
     }
 
-    document.getElementById("hud-hp-bar").style.width = `${Math.min(100, Math.round((game.hp / st.maxHp) * 100))}%`;
-    document.getElementById("hud-mp-bar").style.width = `${Math.min(100, Math.round(((game.mp || 0) / st.maxMp) * 100))}%`;
+    lastHudVitalsSig = "";
+    syncTopHudVitalsFast(st);
     const xpPct = r.xpCap ? Math.min(100, Math.round((game.xp / r.xpCap) * 100)) : 100;
     document.getElementById("hud-xp-bar").style.width = `${xpPct}%`;
-    const hpTxtEl = document.getElementById("hud-hp-txt");
-    if (hpTxtEl) hpTxtEl.textContent = `${Math.max(0, Math.round(num(game.hp, 0)))}/${Math.max(1, Math.round(num(st.maxHp, 1)))}`;
-    const mpTxtEl = document.getElementById("hud-mp-txt");
-    if (mpTxtEl) mpTxtEl.textContent = `${Math.max(0, Math.round(num(game.mp, 0)))}/${Math.max(1, Math.round(num(st.maxMp, 1)))}`;
     const xpTxtEl = document.getElementById("hud-xp-txt");
     if (xpTxtEl) xpTxtEl.textContent = r.xpCap ? `${Math.max(0, Math.round(num(game.xp, 0)))}/${Math.max(1, Math.round(num(r.xpCap, 1)))}` : "圆满";
     document.getElementById("hud-stones").textContent = String(game.stones);
@@ -365,7 +437,7 @@
     else if (arena.domain) subTag.textContent = `☯ 太虚剑域 ${arena.domain.life.toFixed(1)}s`;
     else if (arena.player.meditating) subTag.textContent = lf.xpEfficiencyMult < 1 ? `☯ 周天吐纳 (${xpPct}% · 效率${Math.round(lf.xpEfficiencyMult * 100)}% · 每3秒耗1月寿元)` : `☯ 周天吐纳 (${xpPct}% · 每3秒耗1月寿元)`;
     else if (arena.towerMode) subTag.textContent = hostiles > 0 ? `余妖 ×${hostiles}` : "点击/Enter 进下一层";
-    else if (arena.stageIdx === 0 && !game.openingChoice) subTag.textContent = hostiles > 0 ? `救沈清禾 (${hostiles})` : arena.props.some(x => x.kind === "pedestal") ? "听沈清禾的答谢" : "妖狼既退";
+    else if (arena.stageIdx === 0 && !game.openingChoice) subTag.textContent = hostiles > 0 ? `救沈清禾 (${hostiles})` : "妖狼既退";
     else if (arena.props.some(x => x.kind === "ascend_gate")) subTag.textContent = game.realm === "spirit" ? "点击/Enter 叩九霄仙门" : "点击/Enter 登九霄化神台";
     else if (arena.props.some(x => x.kind === "portal")) subTag.textContent = "点击/Enter 启下卷传送阵";
     else if (selectableHud.length > 0) subTag.textContent = "本层已清 · 按 9 择路";
@@ -425,9 +497,11 @@
       stanceImg.src = ART[curStance.icon];
       stanceLbl.textContent = curStance.name;
     }
-    document.getElementById("orb-img-dash").src = ART.icon_seal;
+    document.getElementById("orb-img-dash").src = ART.icon_dash || ART.blink_sword;
     const medImg = document.getElementById("orb-img-meditate");
-    if (medImg) medImg.src = ART.char_player_seated;
+    if (medImg) medImg.src = ART.ui_meditation_ink || ART.char_player_seated;
+    const postureImg = document.getElementById("posture-emblem-img");
+    if (postureImg && ART.vfx_switch_yin_yang) postureImg.src = ART.vfx_switch_yin_yang;
     document.getElementById("orb-img-ult").src = game.loadout.relic ? ART[RELICS[game.loadout.relic].art] : ART.relic_soul_lamp;
     const finImg1 = document.getElementById("orb-img-finisher"); if (finImg1) finImg1.src = ART.item_ascension_seal;
     const hasPei = game.aids.pei || Object.keys(game.choices).some(k => k.startsWith("pei"));
@@ -608,6 +682,9 @@
         btn.removeAttribute("data-eco-lock-tag");
       }
     });
+    if (pendingCompareGear && (!game || !Array.isArray(game.gearBag) || !game.gearBag.includes(pendingCompareGear))) {
+      renderGearCompareCard();
+    }
   }
 
   function updateCooldownMasks() {
@@ -616,68 +693,105 @@
       const el = document.getElementById(id);
       if (!el) return;
       if (val > 0.05) {
-        if(el.style.display!=="flex") el.style.display="flex";
-        const total = Math.max(Number(el.dataset.total || 0),val);
+        if (el.style.display !== "flex") el.style.display = "flex";
+        const total = Math.max(Number(el.dataset.total || 0), val);
         const amount = Math.ceil(val / total * 64);
-        if (String(amount)!==el.dataset.remaining || Number(el.dataset.total)!==total) {
-          el.dataset.remaining=String(amount);
-          el.dataset.total=String(total);
-          el.style.setProperty("--shade", (amount * 360 / 64).toFixed(1)+"deg");
+        if (String(amount) !== el.dataset.remaining || Number(el.dataset.total) !== total) {
+          el.dataset.remaining = String(amount);
+          el.dataset.total = String(total);
+          el.style.setProperty("--shade", (amount * 360 / 64).toFixed(1) + "deg");
         }
-        const label=val.toFixed(1);
-        if(el.textContent!==label) el.textContent=label;
-      } else if(el.style.display!=="none") {
-        el.style.display="none";el.dataset.total="0";
+        const label = val.toFixed(1);
+        if (el.textContent !== label) el.textContent = label;
+      } else if (el.style.display !== "none") {
+        el.style.display = "none";
+        el.dataset.total = "0";
       }
     };
-    const mode=duelControl.secondaryMode();
-    const canChain=mode==="follow";
-    const charging=duelControl.charging;
-    const finisher=bladeExecutionReady(duelControl.subject,p) && (canChain || (mode==="burst" && p.recallCd<=0));
+    const rightInfo = typeof combatIntent !== "undefined" ? combatIntent.describeRightAction() : null;
+    const leftInfo = typeof combatIntent !== "undefined" ? combatIntent.describeLeftAction() : null;
+    const rAct = rightInfo ? rightInfo.actionId : "backswing";
+    const recallCdMask = rightInfo
+      ? ((!rightInfo.allowed && (rAct === "burst" || rAct === "backswing" || rAct === "astral" || rAct === "reflect")) ? (rightInfo.timeLeft || 0) : 0)
+      : (p.recallCd || 0);
+
     setCd("cd-soul", arena.soulCd || 0);
-    setCd("cd-recall", (mode==="burst" && !charging) ? p.recallCd : 0);
+    setCd("cd-recall", recallCdMask);
     setCd("cd-dash", p.dashCd);
     setCd("cd-ult", p.ultCd);
     setCd("cd-jump", p.jumpCd || 0);
     setCd("cd-blink", p.blinkCd || 0);
     setCd("cd-ally", p.allyCd);
     setCd("cd-pet", arena.petUltCd || 0);
-    const jmpLbl=document.getElementById("lbl-jump-state");
-    if (jmpLbl) jmpLbl.textContent = (p.z||0)>14 ? "凌空" : "御空";
-    const recBtn=document.getElementById("orb-recall"), recLbl=document.getElementById("lbl-recall-marks");
-    if (recBtn && recLbl && game) {
+
+    const jmpLbl = document.getElementById("lbl-jump-state");
+    if (jmpLbl) jmpLbl.textContent = (p.z || 0) > 14 ? "凌空" : "御空";
+
+    const postureImg = document.getElementById("posture-emblem-img");
+    if (postureImg && ART.vfx_switch_yin_yang && postureImg.src !== ART.vfx_switch_yin_yang) {
+      postureImg.src = ART.vfx_switch_yin_yang;
+    }
+
+    const recBtn = document.getElementById("orb-recall"), recLbl = document.getElementById("lbl-recall-marks");
+    if (recBtn && recLbl && game && rightInfo) {
       const primary = document.getElementById("lbl-blade-strike");
-      const next=p.comboWindow>0 ? (p.comboStep+1)%4 : 0;
-      const primaryName = mode==="plunge" ? (p.airComboStep>=3?"坠劈":"空连") :
-        mode==="clash" ? "拼刀" : mode==="reflect" ? "御剑" : p.comboWindow>0 ? BLADE_STEPS[next].name : "剑舞";
-      if(primary && primary.textContent!==primaryName)primary.textContent=primaryName;
-      const total=arena.enemies.reduce((n,e)=>n+(e.hp>0?(e.swordMarks||0):0),0);
-      const special={reflect:"剑盾",plunge:"坠劈",astral:"轰落",vault:"跃马",clash:"拼刀"};
-      const label=charging ? (duelControl.spiritAimed?"松开唤灵":duelControl.charge>=1?"松开齐射":"聚剑") : finisher?"诛邪":canChain ? getBladeFollowupName() :
-        special[mode] || (total>0?"爆印×"+total:"回锋");
-      const state=charging?"charge":finisher?"execute":canChain?"morph":total>0?"detonate":"idle";
-      const sig = [state,label,mode,total,game.weaponForm,arena.weaponPosture].join("|");
-      if(recBtn.dataset.artKey!==sig){
-        recBtn.dataset.artKey=sig;
-        recBtn.dataset.morphState=state;
-        recBtn.classList.toggle("glow-gold", finisher || (total>=3 && p.recallCd<=0 && !canChain));
-        recBtn.classList.toggle("morph-ready", canChain && !finisher);
-        recLbl.textContent=label;
-        const icon=charging?"stance_dragons":finisher?"stance_summit":canChain
-          ? isActionUnlockedByRealm(game,"weapon_form")
-            ? game.weaponForm==="chakram"?"stance_orbit":game.weaponForm==="spear"?"blink_sword":arena.weaponPosture==="xuanzhong"?"stance_summit":"stance_dragons"
-            : ["icon_seal","blink_sword","stance_orbit","stance_summit"][p.comboStep||0]
-          : total?"item_ascension_seal":"relic_frost_sword";
-        const art=document.getElementById("orb-img-recall");
-        if(art && art.dataset.art!==icon){art.src=ART[icon];art.dataset.art=icon;}
-        const effect=["挑起小妖，炼气后跟跳","向前突刺，削弱正面护盾","收拢周围敌人","重劈落点，引爆圈内剑印"][p.comboStep||0];
-        const desc=finisher?"破势且已有三层剑印，按右键近身处决。":canChain?
-          (isActionUnlockedByRealm(game,"weapon_form") ? getCurrentSixAspectSpec().desc : effect) :
-          mode==="plunge"?"右键立刻坠地。":mode==="reflect"?"右键举盾反弹雷球。":
-          "轻点引爆全场剑印，无印时近身回锋。右键蓄力 0.25 秒齐射，最多耗 10 剑元。0.58 秒松开唤灵，灵契调息中仍为齐射。";
-        recBtn.setAttribute("data-tip",escTip("右键 · "+label,desc));
+      const primaryName = rAct === "plunge" ? (p.airComboStep >= 3 ? "坠劈" : "空连")
+        : rAct === "clash" ? "拼刀"
+        : rAct === "reflect" ? "御剑"
+        : (leftInfo && (leftInfo.comboLeft > 0 || leftInfo.airborne)) ? leftInfo.moveName : "剑舞";
+      if (primary && primary.textContent !== primaryName) primary.textContent = primaryName;
+
+      const totalMarks = rAct === "burst" && Array.isArray(rightInfo.targetsPreview)
+        ? rightInfo.targetsPreview.reduce((s, e) => s + (e.swordMarks || 0), 0)
+        : 0;
+      const label = rAct === "charge_spirit" ? "松开唤灵"
+        : rAct === "charge_volley" ? "松开齐射"
+        : rAct === "charge_tap" ? "聚剑"
+        : rAct === "burst" ? (totalMarks > 0 ? "爆印×" + totalMarks : "爆印")
+        : rAct === "grab_intercept" ? "截击"
+        : rAct === "clash" ? "拼刀"
+        : rAct === "reflect" ? "剑盾"
+        : rAct === "plunge" ? "坠劈"
+        : rAct === "astral" ? "轰落"
+        : rAct === "vault" ? "跃马"
+        : (rightInfo.moveName || "回锋");
+      const state = (rAct === "charge_spirit" || rAct === "charge_volley" || rAct === "charge_tap") ? "charge"
+        : (rAct === "execute" || rAct === "grab_intercept") ? "execute"
+        : (rAct === "follow" || rAct === "clash" || rAct === "plunge" || rAct === "astral" || rAct === "vault") ? "morph"
+        : rAct === "burst" ? "detonate"
+        : "idle";
+      const glowGold = Boolean(
+        rAct === "execute" ||
+        rAct === "grab_intercept" ||
+        rAct === "clash" ||
+        (rAct === "burst" && rightInfo.tone === "gold" && rightInfo.allowed)
+      );
+      const morphReady = Boolean(
+        rAct === "follow" || rAct === "plunge" || rAct === "charge_spirit"
+      );
+      // Distinct V5 icon per right-action state (never duplicating adjacent #orb-slash icon_blade or #orb-dash icon_dash)
+      const iconKey = (rAct === "burst" || rAct === "execute" || rAct === "backswing" || rAct === "charge_tap" || rAct === "idle")
+        ? "icon_seal"
+        : "vfx_switch_yin_yang";
+      const sig = [rAct, state, label, glowGold ? 1 : 0, morphReady ? 1 : 0, iconKey, rightInfo.subLabel || ""].join("|");
+      if (recBtn.dataset.artKey !== sig) {
+        recBtn.dataset.artKey = sig;
+        recBtn.dataset.morphState = state;
+        recBtn.classList.toggle("glow-gold", glowGold);
+        recBtn.classList.toggle("morph-ready", morphReady);
+        recLbl.textContent = label;
+        const art = document.getElementById("orb-img-recall");
+        if (art && art.dataset.art !== iconKey && ART[iconKey]) {
+          art.src = ART[iconKey];
+          art.dataset.art = iconKey;
+        }
+        const desc = rightInfo.subLabel
+          ? `${rightInfo.subLabel}｜轻点引爆剑印或切手变招，蓄力 0.25s 齐射，0.58s 唤灵。`
+          : "轻点引爆全场剑印，无印时近身回锋。蓄力 0.25 秒齐射，0.58 秒松开唤灵。";
+        recBtn.setAttribute("data-tip", escTip(`${rightInfo.binding || "右键"} · ${label}`, desc));
       }
     }
+
     const finBtn = document.getElementById("orb-finisher");
     const finLbl = document.getElementById("lbl-finisher-intent");
     const finMask = document.getElementById("cd-finisher");
@@ -685,8 +799,18 @@
       const pct = Math.min(100, Math.floor(arena.swordIntent || 0));
       const ready = pct >= 100;
       finBtn.classList.toggle("finisher-ready", ready);
-      finLbl.textContent = ready ? "★奥义" : `剑意${pct}%`;
-      if (finMask) finMask.style.height = ready ? "0%" : `${100 - pct}%`;
+      const nextFinTxt = ready ? "★奥义" : `剑意${pct}%`;
+      if (finLbl.textContent !== nextFinTxt) finLbl.textContent = nextFinTxt;
+      if (finMask) {
+        const nextDisp = ready ? "none" : "flex";
+        if (finMask.style.display !== nextDisp) finMask.style.display = nextDisp;
+        finMask.style.height = ready ? "0%" : `${100 - pct}%`;
+        finMask.style.setProperty("--shade", `${((100 - pct) * 3.6).toFixed(1)}deg`);
+      }
+    }
+
+    if (game && !game._rainReplyDone && !game.openingChoice && arena.stageIdx === 0 && typeof renderOnboardingCoach === "function") {
+      renderOnboardingCoach();
     }
   }
 
@@ -857,7 +981,8 @@
     "spire_curio",
     "run_boon",
     "encounter",
-    "pet_skill_choice"
+    "pet_skill_choice",
+    "dungeon_map"
   ]);
   const modalInputGuard = {
     guardUntil: 0,
@@ -865,6 +990,25 @@
     heldKeysUntilRelease: new Set(),
     guardedKind: ""
   };
+
+  function captureModalFocusSelector(box) {
+    const ae = document.activeElement;
+    if (!box || !ae || !box.contains(ae) || ae === box) return "";
+    if (ae.id) return `#${ae.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+    const attrs = [
+      "data-sys-tab", "data-rebind-act", "data-sanctum-upgrade", "data-batch-qty",
+      "data-batch-steps", "data-codex-pick", "data-set-notice-level", "data-craft-mode",
+      "data-goal-tab", "data-mansion-id", "data-stem-key", "data-dungeon-node",
+      "data-dmap-node-id", "data-action"
+    ];
+    for (const attr of attrs) {
+      const val = ae.getAttribute(attr);
+      if (val !== null && val !== "") {
+        return `[${attr}="${val.replace(/"/g, '\\"')}"]`;
+      }
+    }
+    return "";
+  }
 
   function openModal(html, closeable = true, opts = {}) {
     const modalKind = (opts && opts.kind) || "";
@@ -951,6 +1095,8 @@
     modalPauseToken = nextTok;
     if (prevTok) releasePauseToken(prevTok);
 
+    const isSameKindRefresh = Boolean(curOpen && modalKind && modalKind === activeModalKind);
+    const preservedFocusSel = isSameKindRefresh ? captureModalFocusSelector(box) : "";
     modalCloseable = closeable;
     if (modalKind !== "taixu_craft") craftMinigame.open = false;
     if (activeMatSourceJump && activeMatSourceJump.inModal === "sanctum" && modalKind !== "sanctum_upgrade") {
@@ -963,15 +1109,25 @@
     bd.classList.add("open");
     notePlaytestMenuOpen();
     renderPropInteractHud();
-    focusDialogSafely(box);
+    let restoredFocus = false;
+    if (preservedFocusSel) {
+      const matchEl = box.querySelector(preservedFocusSel);
+      if (matchEl && isElementFocusable(matchEl)) {
+        try {
+          matchEl.focus({ preventScroll: true });
+          restoredFocus = document.activeElement === matchEl;
+        } catch (e) {}
+      }
+    }
+    if (!restoredFocus) focusDialogSafely(box);
     return true;
   }
   function closeModal() {
     clearTransientInputs();
+    clearSmeltAllGearConfirm();
     modalInputGuard.guardUntil = 0;
     modalInputGuard.clickGuardUntil = 0;
     modalInputGuard.guardedKind = "";
-    modalInputGuard.heldKeysUntilRelease.clear();
     craftMinigame.open = false;
     rebindListeningAction = null;
     pendingCloudImport = null;
@@ -1096,6 +1252,7 @@
 
   function closeDrawer() {
     if (typeof stopHoldProgression === "function") stopHoldProgression("ui_closed");
+    clearSmeltAllGearConfirm();
     clearTransientInputs();
     if (activeMatSourceJump && !activeMatSourceJump.inModal) {
       activeMatSourceJump = null;
@@ -1298,7 +1455,7 @@
                 <strong style="font-size:var(--fs-sm);color:var(--gold-bright);">神兵仙装 · 淬火锻造</strong>
                 <div style="display:flex;gap:5px;align-items:center;">
                   ${getActiveSetBonus(game) ? `<span class="tag-chip mythic" data-tip="${escTip(getActiveSetBonus(game).name, getActiveSetBonus(game).desc)}">✦ ${getActiveSetBonus(game).name}</span>` : `<span class="tag-chip">凑齐3件激活套装</span>`}
-                  ${game.gearBag.length > 0 ? `<button class="btn-secondary btn-jade" style="padding:2px 8px;font-size:var(--fs-xs);" data-action="smelt-all-gear">熔炼(${game.gearBag.length})</button>` : ""}
+                  ${renderSmeltAllGearButtonHtml(true)}
                 </div>
               </div>
               ${showQiTier ? (() => {
@@ -1918,8 +2075,24 @@
               </div>
             </div>
             <div style="display:flex;gap:6px;">
-              <button type="button" class="btn-primary btn-gold ${canRefillGourdInAlchemyDrawer() ? "" : "is-locked"}" style="padding:5px 10px;font-size:var(--fs-xs);" data-craft-open="alchemy" ${canRefillGourdInAlchemyDrawer() ? "" : "disabled"} data-tip="${escTip("八卦控火炼丹", canRefillGourdInAlchemyDrawer() ? "于听雨洞府静息时开启八卦丹炉控火炼丹并满酿仙葫" : "请先按 H 返回听雨洞府静息状态再开启八卦炼丹")}">${canRefillGourdInAlchemyDrawer() ? "🔥 八卦炼丹" : "🔥 炼丹(限洞府)"}</button>
-              <button type="button" class="btn-secondary btn-jade ${canRefillGourdInAlchemyDrawer() ? "" : "is-locked"}" style="padding:5px 10px;font-size:var(--fs-xs);" data-craft-open="forge" ${canRefillGourdInAlchemyDrawer() ? "" : "disabled"} data-tip="${escTip("天工星火锻剑", canRefillGourdInAlchemyDrawer() ? "于听雨洞府静息时开启天工剑炉落锤锻剑" : "请先按 H 返回听雨洞府静息状态再开启星火锻剑")}">${canRefillGourdInAlchemyDrawer() ? "🔨 星火锻剑" : "🔨 锻剑(限洞府)"}</button>
+              ${(() => {
+                const craftOk = canOpenTaixuCraftInDrawer();
+                const ecoOk = isEcosystemSystemUnlocked(game, "bagua_alchemy");
+                const alchReason = !ecoOk
+                  ? "炼气期解封八卦控火炼丹（洞府与百工台一致）"
+                  : craftOk
+                    ? "于听雨洞府静息时开启八卦丹炉控火炼丹并满酿仙葫"
+                    : "请先按 H 返回听雨洞府静息状态再开启八卦炼丹";
+                const forgeReason = !ecoOk
+                  ? "炼气期解封天工星火锻剑（洞府与百工台一致）"
+                  : craftOk
+                    ? "于听雨洞府静息时开启天工剑炉落锤锻剑"
+                    : "请先按 H 返回听雨洞府静息状态再开启星火锻剑";
+                return `
+                  <button type="button" class="btn-primary btn-gold ${craftOk ? "" : "is-locked"}" style="padding:5px 10px;font-size:var(--fs-xs);" data-craft-open="alchemy" ${craftOk ? "" : "disabled"} data-tip="${escTip("八卦控火炼丹", alchReason)}">${craftOk ? "八卦炼丹" : (!ecoOk ? "炼丹(炼气启)" : "炼丹(限洞府)")}</button>
+                  <button type="button" class="btn-secondary btn-jade ${craftOk ? "" : "is-locked"}" style="padding:5px 10px;font-size:var(--fs-xs);" data-craft-open="forge" ${craftOk ? "" : "disabled"} data-tip="${escTip("天工星火锻剑", forgeReason)}">${craftOk ? "星火锻剑" : (!ecoOk ? "锻剑(炼气启)" : "锻剑(限洞府)")}</button>
+                `;
+              })()}
             </div>
           </div>
           <div id="alchemy-perm-cap-row" style="display:flex;gap:6px;flex-wrap:wrap;padding-top:5px;border-top:1px solid rgba(132,208,194,0.18);font-size:var(--fs-xs);">
@@ -2134,12 +2307,12 @@
 
         ${game.gearBag.length > 0 ? `
           <div class="jade-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
               <strong style="font-size:12px;color:var(--gold-bright);">闲置仙装袋 (${game.gearBag.length}/${GEAR_BAG_LIMIT})</strong>
-              <button class="btn-jade" style="padding:3px 9px;font-size:11px;" data-action="smelt-all-gear">一键熔炼化灵石</button>
+              ${renderSmeltAllGearButtonHtml(false)}
             </div>
-            <div class="grid-2">
-              ${game.gearBag.slice(0, 8).map((it, idx) => {
+            <div class="grid-2 gear-bag-scroll-grid">
+              ${game.gearBag.map((it, idx) => {
                 const curEq = game.equippedGear[it.slot];
                 const curEqLvl = Math.max(0, Math.floor(num(curEq && curEq.lvl, 0)));
                 const itLvl = Math.max(0, Math.floor(num(it.lvl, 0)));
@@ -2205,6 +2378,14 @@
 
   function canRefillGourdInAlchemyDrawer() {
     return Boolean(game && arena.sanctumMode && isCombatCalm() && !arena.tribulation);
+  }
+
+  function canOpenTaixuCraftInDrawer() {
+    return Boolean(
+      canRefillGourdInAlchemyDrawer() &&
+      isEcosystemSystemUnlocked(game, "bagua_alchemy") &&
+      !isPracticeModeActive()
+    );
   }
 
   function executeAlchemyQuickCraft(recId) {
@@ -2637,7 +2818,8 @@
       stageSweepState: JSON.parse(JSON.stringify(game.stageSweepState || {})),
       goalStats: game.goalStats ? Object.assign({}, game.goalStats) : null,
       journalLen: Array.isArray(game.journal) ? game.journal.length : 0,
-      pendingCompareGear
+      pendingCompareGear,
+      pendingCompareQueue: Array.isArray(pendingCompareQueue) ? pendingCompareQueue.slice() : []
     };
 
     const rolled = rollStageSweepRewards(game, stageIdx, { rng: opts && opts.rng });
@@ -2693,6 +2875,10 @@
           game.journal.splice(0, game.journal.length - snap.journalLen);
         }
         pendingCompareGear = snap.pendingCompareGear;
+        if (Array.isArray(pendingCompareQueue)) {
+          pendingCompareQueue.length = 0;
+          if (Array.isArray(snap.pendingCompareQueue)) pendingCompareQueue.push(...snap.pendingCompareQueue);
+        }
         syncFlyingSwords();
         renderGearCompareCard();
         syncPendingRewardsBadge();
@@ -3586,8 +3772,11 @@
   }
 
   // Complete Game System Center: Compendium + Claimable Achievements + Controls/Save + Presets!
-  function openSettingsModal() {
+  function openSettingsModal(initialTab = null) {
     if (!game || isWelcomeScreenVisible()) return;
+    if (typeof initialTab === "string" && ["compendium", "achievements", "controls", "accessibility"].includes(initialTab)) {
+      currentSysTab = initialTab;
+    }
     const seenE = metaState.seenEnemies || [];
     const seenL = metaState.seenLaws || [];
     const totalColl = Object.keys(ENEMIES).length + Object.keys(DAO_LAWS).length;
@@ -3765,20 +3954,23 @@
         </div>
         ${lastKeybindConflictMsg ? `<div class="kb-conflict-banner">${escapeHtml(lastKeybindConflictMsg)}</div>` : ""}
         ${(() => {
+          const crestKeyTxt = (typeof combatIntent !== "undefined" ? combatIntent.primaryBindingOnly("spiritCrest") : "") || "0";
           const tiers = [
-            { title: "一 · 核心动作（凡人起步 6 键）", sub: "按住左键连斩 · 右键切手或爆印 · 停手蓄力齐射 · 0 唤灵，见金环再按 0 · 滚轮换目标", acts: ["slash", "recall", "dash", "pill", "meditate", "hub"] },
+            { title: "一 · 核心动作（凡人起步 7 键）", sub: `按住左键连斩 · 右键切手或爆印 · 停手蓄力齐射 · ${crestKeyTxt} 唤灵，见金环再按 ${crestKeyTxt} 追招 · 滚轮换目标`, acts: ["slash", "recall", "dash", "spiritCrest", "pill", "meditate", "hub"] },
             { title: "二 · 进阶战技（炼气 / 筑基解封）", sub: "随境界逐步解封 · 剑阵/跃破/剑域/助阵/双姿态/魂印/奥义", acts: ["stance", "jump", "ult", "ally", "pet", "posture", "soul", "swordBlink", "finisher", "tagSwitch"] },
             { title: "三 · 高阶神通与系统快捷键（金丹+ / 绘卷）", sub: "J/U/7 金丹 · 4/O/8/L 元婴 · 5/6 化神 · M 舆图 · T 目标 · N 星图", acts: ["astral", "mount", "qimen", "photo", "telemetry"] }
           ];
           const renderRow = (act) => {
-            const cfg = keybinds[act];
+            const fallbackCrest = act === "spiritCrest" ? { label: "雨夜灵契唤灵 / 追招", kb: "Digit0", mouseLabel: null, padBtn: null, padGlyph: "未绑" } : null;
+            const cfg = keybinds[act] || fallbackCrest;
             if (!cfg) return "";
+            const defCfg = DEFAULT_KEYBINDS[act] || cfg;
             const listening = rebindListeningAction === act;
-            const kbTxt = cfg.mouseLabel && cfg.kb === DEFAULT_KEYBINDS[act].kb ? `${cfg.mouseLabel}/${formatKeyCodeShort(cfg.kb)}` : formatKeyCodeShort(cfg.kb);
+            const kbTxt = cfg.mouseLabel && defCfg && cfg.kb === defCfg.kb ? `${cfg.mouseLabel}/${formatKeyCodeShort(cfg.kb)}` : formatKeyCodeShort(cfg.kb);
             return `<div class="kb-row">
               <span style="font-size:11.5px;color:#e6f4f1;">${escapeHtml(cfg.label)}</span>
               <button type="button" class="kb-cap-btn ${listening ? "listening" : ""}" data-rebind-act="${act}">
-                ${listening ? "请按键/手柄..." : `${escapeHtml(kbTxt)} · 🎮${escapeHtml(cfg.padGlyph || "未绑")}`}
+                ${listening ? "请按键盘键位（Esc 取消）" : `${escapeHtml(kbTxt)} · 🎮${escapeHtml(cfg.padGlyph || "未绑")}`}
               </button>
             </div>`;
           };
@@ -3846,7 +4038,7 @@
           </button>
         </div>
       </div>
-    `, true);
+    `, true, { kind: "settings" });
     if (currentSysTab === 'compendium') setTimeout(() => startCodexLiveLoop(), 30);
   }
 
@@ -3985,16 +4177,18 @@
     const qIco0 = document.getElementById("img-qimen-ico"); if (qIco0) qIco0.src = ART.vfx_qimen_bagua_dial;
     const stImg = document.getElementById("orb-img-stance");
     if (stImg) stImg.src = ART.stance_dragons;
-    document.getElementById("orb-img-recall").src = ART.relic_frost_sword;
-    document.getElementById("orb-img-recall").dataset.art="relic_frost_sword";
-    document.getElementById("orb-recall").dataset.artKey="";
-    document.getElementById("orb-img-dash").src = ART.icon_seal;
+    document.getElementById("orb-img-recall").src = ART.icon_seal;
+    document.getElementById("orb-img-recall").dataset.art = "icon_seal";
+    document.getElementById("orb-recall").dataset.artKey = "";
+    document.getElementById("orb-img-dash").src = ART.icon_dash || ART.blink_sword;
     const medImg = document.getElementById("orb-img-meditate");
-    if (medImg) medImg.src = ART.char_player_seated;
+    if (medImg) medImg.src = ART.ui_meditation_ink || ART.char_player_seated;
     document.getElementById("orb-img-ult").src = ART.relic_soul_lamp;
     const finImg0 = document.getElementById("orb-img-finisher"); if (finImg0) finImg0.src = ART.item_ascension_seal;
     const supImg0 = document.getElementById("style-ult-portrait"); if (supImg0) supImg0.src = ART.portrait_player;
     syncPostureBadgeHud();
+    const postureImg0 = document.getElementById("posture-emblem-img");
+    if (postureImg0 && ART.vfx_switch_yin_yang) postureImg0.src = ART.vfx_switch_yin_yang;
     syncSkillOrbKeyCaps();
     document.getElementById("orb-img-ally").src = ART.char_shen;
     document.getElementById("orb-img-pill").src = ART.item_immortal_gourd;

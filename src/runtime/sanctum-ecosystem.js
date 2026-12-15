@@ -681,7 +681,7 @@
           <span style="font-size:10.5px;color:var(--text-sub);line-height:1.4;">${tier >= 3 ? `★ 【${kp.keepsake}】已满阶激活` : hasFavMat ? `赠心仪灵材 ${dlg.favLabel}（优先）晋升 ${kp.tierTitles[tier + 1]}` : `赠 40 灵石晋升 ${kp.tierTitles[tier + 1]}`}</span>
         </button>
       </div>
-    `, true);
+    `, true, { kind: "companion_hub" });
   }
 
   function triggerCompanionHubAction(npcId, act) {
@@ -1017,7 +1017,7 @@
       closeModal(); closeDrawer(); initArenaStage(3, true);
     } else if (actionId === "cycle_posture") {
       if (!guardEcosystemAccess("dual_stance")) return;
-      closeModal(); toggleWeaponPosture();
+      closeModal(); triggerPostureSwitch();
     } else if (actionId === "start_sect_defense") startSectDefenseSiege();
     else if (actionId === "trigger_tag_switch") {
       if (!guardEcosystemAccess("tag_team")) return;
@@ -1745,7 +1745,7 @@
         <span style="font-size:var(--fs-xs);color:var(--text-sub);">快捷键：<b style="color:var(--gold-bright);">T</b> 打开九霄问道录 · <b style="color:var(--gold-bright);">M</b> 展开九州舆图 · <b style="color:var(--gold-bright);">H</b> 返听雨洞府</span>
         <span style="font-size:var(--fs-xs);color:var(--jade);">当前境界：${REALMS[game.realm].name}</span>
       </div>
-    `, true, { tier: "info" });
+    `, true, { kind: "objectives", tier: "info" });
   }
 
   function openVol5ResonanceModal() {
@@ -1885,14 +1885,16 @@
     } else if (required && required.route.startsWith("stage_")) {
       const guide = VOLUME_CAMPAIGN_GUIDE[chapter.index - 1];
       const here = isNormalCampaignStage() && arena.stageIdx === guide.stageIdx;
-      const pedestals = arena.props.some(pr => pr.kind === "pedestal");
-      const awaitingDeparture = arena.props.some(pr => pr.id === "portal_act1_wilderness" || pr.id === "portal_gate_return");
+      const hasPostRescuePortals = arena.props.some(pr => pr.id === "portal_act1_wilderness") && arena.props.some(pr => pr.id === "portal_sanctum_prep");
+      const awaitingDeparture = hasPostRescuePortals || arena.props.some(pr => pr.id === "portal_act1_wilderness" || pr.id === "portal_gate_return");
       hint = required.id === "s1_open"
-        ? pedestals ? "听沈清禾的答谢" : "击退妖狼，救下沈清禾"
-        : `击败${guide.enemyExam.bossName}`;
+        ? "击退妖狼，救下沈清禾"
+        : hasPostRescuePortals
+          ? "择阵启程：青岚山道（追击狼王）或 听雨洞府"
+          : `击败${guide.enemyExam.bossName}`;
       if (peace && (!here || awaitingDeparture)) {
         action = `data-route-goal="${required.route}"`;
-        badge = "前往";
+        badge = hasPostRescuePortals ? "青岚山道" : "前往";
       } else if (here && getSelectableNextNodeIds().length) {
         action = 'data-route-goal="next_branch"';
         badge = "择路  9";
@@ -1943,8 +1945,7 @@
       return (r && r.xpCap > 0 && (g.xp || 0) >= r.xpCap) ? "ready_tribulation" : "wilderness_explore";
     }
     if (!g.openingChoice) {
-      const hasPedestal = ar && Array.isArray(ar.props) && ar.props.some(pr => pr.kind === "pedestal");
-      return hasPedestal ? "pedestal_choice" : "prologue_rescue";
+      return "prologue_rescue";
     }
     const wolfKingActive = ar && Array.isArray(ar.enemies) && ar.enemies.some(e => e.isBoss && e.id === "wolf" && e.hp > 0);
     if (wolfKingActive || (ar && ar.roomBranch === "boss" && ar.stageIdx === 0)) return "wolf_king_boss";
@@ -2002,16 +2003,70 @@
       hideOnboardingBar();
       return;
     }
-    const pedestals = arena.props.some(pr => pr.kind === "pedestal");
-    const awaitingDeparture = arena.props.some(pr => pr.id === "portal_act1_wilderness");
+    const crestKey = (typeof combatIntent !== "undefined" && typeof combatIntent.primaryBindingOnly === "function"
+      ? combatIntent.primaryBindingOnly("spiritCrest")
+      : "") || "0";
+    const safeCrestKey = escapeHtml(crestKey);
+
+    // Sleek, non-blocking first-battle spirit pact coaching cue (retires forever once executed once!)
+    const inFirstWolfCourtyard = Boolean(
+      arena.stageIdx === 0 &&
+      !game.openingChoice &&
+      game.raincrest &&
+      !game._rainReplyDone &&
+      arena.enemies.some(e => e.hp > 0 && !e.isDummy)
+    );
+    if (inFirstWolfCourtyard) {
+      if (typeof rainSpirits !== "undefined" && rainSpirits.current && rainSpirits.current.hits && rainSpirits.current.hits.size > 0) {
+        game._rainHitDone = true;
+      }
+      const replyOpen = typeof rainSpirits !== "undefined" && rainSpirits.windowLeft() > 0;
+      const formName = typeof rainSpirits !== "undefined" && rainSpirits.form() === "carp" ? "赤鲤回潮" : "青鸾引风";
+      const replyName = typeof rainSpirits !== "undefined" && rainSpirits.form() === "carp" ? "护身" : "回风";
+      let pactTitle = "";
+      let pactHint = "";
+      if (replyOpen) {
+        pactTitle = "灵契追招";
+        pactHint = `命中！按 <b>${safeCrestKey}</b> 追招（${replyName}）`;
+      } else if (!game._rainHitDone) {
+        pactTitle = formName;
+        pactHint = `指向狼群，按 <b>${safeCrestKey}</b> 唤灵`;
+      }
+      if (pactHint) {
+        const sig = `rain_pact|${pactTitle}|${pactHint}`;
+        if (bar.dataset.obSig !== sig) {
+          const hadFocus = Boolean(document.activeElement && bar.contains(document.activeElement));
+          bar.dataset.obSig = sig;
+          bar.innerHTML = `
+            <span class="ob-step-pill">${pactTitle}</span>
+            <span style="line-height:1.35;">${pactHint}</span>
+            <span id="btn-skip-onboarding" class="ob-skip-link" role="button" tabindex="0" data-action="skip-onboarding">跳过</span>
+          `;
+          if (hadFocus) {
+            const skipEl = document.getElementById("btn-skip-onboarding");
+            if (skipEl && isElementFocusable(skipEl)) {
+              try { skipEl.focus({ preventScroll: true }); } catch (e) {}
+            }
+          }
+        }
+        bar.classList.add("show");
+        syncUnlockCardStacking();
+        return;
+      }
+    }
+
+    const hasAct1Portals = arena.props.some(pr => pr.id === "portal_act1_wilderness") && arena.props.some(pr => pr.id === "portal_sanctum_prep");
+    const awaitingDeparture = hasAct1Portals || arena.props.some(pr => pr.id === "portal_act1_wilderness");
     const step = ONBOARDING_STEPS[game.openingChoice && !awaitingDeparture ? 3 : game.tutorialStep || 0];
     if (!step) { hideOnboardingBar(); return; }
     const pips = ONBOARDING_STEPS.map(s => `<span class="ob-pip ${s.idx < step.idx ? "done" : s.idx === step.idx ? "cur" : ""}"></span>`).join("");
-    let dynamicHint = step.hint;
+    let dynamicHint = step.idx === 0
+      ? `<b>WASD</b> 走位，<b>左键</b> 连斩，指向目标按 <b>${safeCrestKey}</b> 唤灵`
+      : step.hint;
     let hintTitle = step.title;
-    if (pedestals) {
-      hintTitle = "择缘";
-      dynamicHint = "与沈清禾同行，或接过旧剑";
+    if (hasAct1Portals) {
+      hintTitle = "择路启程";
+      dynamicHint = "双阵已启：入 <b>青岚山道</b> 追击雾隐狼王，或入 <b>听雨洞府</b> 休整炼丹";
     } else if (!game.openingChoice && step.idx >= 2) {
       hintTitle = "剑反";
       dynamicHint = "金芒将尽时按 <b>空格</b> 迎击，反击后轻点 <b>右键</b> 爆印";
@@ -2050,11 +2105,11 @@
   function advanceOnboardingStep(completedIdx) {
     if (!game || game.tutorialDismissed) return;
     const cur = game.tutorialStep || 0;
-    if (cur !== completedIdx) return;
-    game.tutorialStep = Math.min(4, cur + 1);
+    if (cur > completedIdx) return;
+    game.tutorialStep = Math.min(4, completedIdx + 1);
     Sound.qiOrb(4 + cur);
     if (game.tutorialStep >= 4) {
-      showToast("🎉 入道教学圆满！已掌握挥剑、爆印识破、洞府整备与渡劫，正式踏上六卷仙途！", { tier: 2, category: "other" });
+      showToast("入道教学圆满！已掌握挥剑、爆印识破、洞府整备与渡劫，正式踏上六卷仙途！", { tier: 2, category: "other" });
     } else {
       const nextStep = ONBOARDING_STEPS[game.tutorialStep];
       if (nextStep) showToast(`✦ 入道进阶 (${game.tutorialStep + 1}/4 · ${nextStep.title})`, { tier: 3, key: `onboard_step_${game.tutorialStep}`, throttleMs: 2500 });

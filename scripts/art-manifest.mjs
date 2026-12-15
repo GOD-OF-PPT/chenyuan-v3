@@ -77,6 +77,28 @@ for (const key of ["moon_brush", "gilt_astrolabe", "splash_ink", "silk_ink",
   ...["azure","ivory","blood","iris"].flatMap(c=>["bloom_"+c, "silk_"+c])]) {
   PROVENANCE_OVERRIDES[key] = {origin:"V4 · procedural painting with Pillow and NumPy"};
 }
+const v5CombatVfxKeys = [
+  "vfx_slash_crescent", "vfx_slash_heavy", "vfx_thrust_lance",
+  "vfx_crane_wing_gust", "vfx_carp_ripple",
+  "vfx_sword_blade_spirit", "vfx_spear_blade_spirit", "vfx_chakram_wheel_spirit",
+  "splash_ink", "gilt_astrolabe", "spirit_seal_emblem",
+  "vfx_blade_clash_sparks", "world_vfx_blade_clash_sparks",
+  "vfx_ink_dragon_slash", "world_vfx_ink_dragon_slash",
+  "vfx_qimen_bagua_dial", "world_vfx_qimen_bagua_dial",
+  "vfx_relic_dharma_wheel", "world_vfx_relic_dharma_wheel",
+  "vfx_celestial_time_dial", "world_vfx_celestial_time_dial",
+  "vfx_sky_meteor_plunge", "world_vfx_sky_meteor_plunge",
+  "vfx_switch_yin_yang", "world_vfx_switch_yin_yang",
+  "icon_blade", "blink_sword", "icon_seal", "icon_dash", "icon_heart", "icon_scroll",
+  "relic_frost_sword", "relic_jade_seal", "relic_soul_lamp", "relic_cloud_mirror",
+  "stance_dragons", "stance_orbit", "stance_summit", "weapon_arsenal_trio",
+];
+for (const key of v5CombatVfxKeys) {
+  PROVENANCE_OVERRIDES[key] = {
+    origin: "V5 · painterly guofeng combat VFX & icon pack · scripts/v5-vfx-pack.py",
+    license: "Project artwork, no separate public licence",
+  };
+}
 
 const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "item_rough_jade",

@@ -188,7 +188,7 @@
     if (p.meditating) toggleMeditation(false);
     bladeShow.emit("leap", {x:p.x,y:p.y});
     p.jumpCd = 0.52;
-    p.z = Math.max(p.z || 0, 8);
+    p.z = Math.max(p.z || 0, 22);
     p.vz = 12.6;
     p.airComboStep = 0;
     p.plunging = false;
@@ -197,17 +197,38 @@
 
     // Check if Vaulting over an active or imminent Cyan-Violet Low Ground Sweep (`踏剑借力 Vault Counter`)!
     const st = getCombatStats(game);
+    const airLotusLv = getCurioStacks(game, "curio_air_lotus");
+    if (airLotusLv > 0) {
+      const lotusDur = 2.0 + airLotusLv * 0.45;
+      const lotusRad = 120 + airLotusLv * 18;
+      arena.lotusVortexes.push({
+        x: p.x, y: p.y, r: lotusRad, life: lotusDur, maxLife: lotusDur,
+        rot: 0, tickCd: 0.08, dmg: Math.round(st.atk * (0.65 + 0.25 * airLotusLv))
+      });
+      spawnDistortionRing(p.x, p.y, lotusRad + 24, "#70ffe6");
+      addRipple(p.x, p.y + 18, lotusRad, "#70ffe6");
+      arena.enemies.slice().forEach(e => {
+        if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < (e.r || 26) + lotusRad) {
+          damageEnemy(e, Math.round(st.atk * (0.90 + 0.35 * airLotusLv)), false, 18, Math.atan2(e.y - p.y, e.x - p.x), 6, false);
+        }
+      });
+      addFloat("🌸 踏云青莲 · 水墨剑莲绽！", p.x, p.y - 44, "#70ffe6", 15, true);
+    }
+
     let vaultedEnemy = null;
     for (const gs of arena.groundSweeps) {
+      if (gs.vaulted || gs.hitPlayer) continue;
       const ellDist = Math.hypot(p.x - gs.x, (p.y - gs.y) / 0.56);
-      if (!gs.vaulted && Math.abs(ellDist - gs.r) < 74) {
-        gs.vaulted = true;
-        vaultedEnemy = gs.owner || arena.enemies[0] || null;
-        break;
+      if (Math.abs(ellDist - gs.r) < 74) {
+        if (gs.owner && gs.owner.hp > 0) {
+          gs.vaulted = true;
+          vaultedEnemy = gs.owner;
+          break;
+        }
       }
     }
     if (!vaultedEnemy) {
-      vaultedEnemy = arena.enemies.find(e => e.hp > 0 && e.lowSweepWindup && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 175) || null;
+      vaultedEnemy = arena.enemies.find(e => e.hp > 0 && e.lowSweepWindup && Math.hypot(e.x - p.x, (e.y - p.y) / 0.56) < (e.r || 26) + 175) || null;
     }
 
     if (vaultedEnemy) {
@@ -224,14 +245,23 @@
       if (hasKeepsake(game, "lu")) p.shieldHp = Math.max(p.shieldHp || 0, Math.round(st.maxHp * 0.15));
       onParryOrVaultSuccess();
 
+      bladeShow.emit("vault", { x: p.x, y: p.y });
       Sound.vaultStompClang();
       GamepadSystem.rumble(0.92, 0.78, 175);
       triggerImpactFrame(3, "#38f9d7", vaultedEnemy.x, vaultedEnemy.y - 28);
       spawnDistortionRing(vaultedEnemy.x, vaultedEnemy.y, 215, "#38f9d7");
       registerStyleAction("vault", 150);
       pushTelemetryInput("🌊踏剑借力!", false);
+      if (typeof recordDojoDrillEvent === "function") recordDojoDrillEvent("vault");
+      if (typeof swordRoom !== "undefined") swordRoom.report("青跃踏波成功 · 空中可接三连斩或右键坠劈");
       addFloat("🌊 踏剑借力 · 凌霄踩头破势！！", p.x, p.y - 84, "#70ffe6", 23, true);
 
+      if (vaultedEnemy.lowSweepWindup || vaultedEnemy.state === "windup") {
+        if (!vaultedEnemy.isTitan) {
+          vaultedEnemy.state = "recover";
+          vaultedEnemy.timer = 0.65;
+        }
+      }
       vaultedEnemy.lowSweepWindup = false;
       vaultedEnemy.flinchTimer = 0.45;
       vaultedEnemy.swordMarks = Math.min(6, (vaultedEnemy.swordMarks || 0) + 3);
@@ -336,6 +366,7 @@
     if (!game) return;
     const p = arena.player;
     const st = getCombatStats(game);
+    const zenMult = typeof consumeZenEmpowerment === "function" ? consumeZenEmpowerment() : 1.0;
     bladeShow.emit("land",{x:p.x,y:p.y});
     const vaultAmp = p.vaultPrimed ? 1.32 : 1.0;
     const peiAmp = hasKeepsake(game, "pei") ? 1.38 : 1.0;
@@ -353,6 +384,7 @@
     spawnDistortionRing(p.x, p.y, 225, p.samadhiFireReady ? "#ff7b47" : "#ffe28a");
     addDecal(p.x, p.y + 14, 0, 86, "spider_crack");
     spawnSparks(p.x, p.y, 26, 0, 6.28, p.samadhiFireReady ? "#ff9f43" : "#ffe28a");
+    if (typeof enqueueSanqingEchoAction === "function") enqueueSanqingEchoAction("meteor_plunge", { x: p.x, y: p.y });
 
     if (p.samadhiFireReady) {
       p.samadhiFireReady = false;
@@ -369,7 +401,7 @@
       if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + 168) {
         e.swordMarks = Math.min(6, (e.swordMarks || 0) + 3);
         e.airborneZ = 0; e.airborneVz = 0;
-        damageEnemy(e, Math.round(st.atk * 3.65 * vaultAmp * peiAmp * samadhiAmp), true, 62, Math.atan2(e.y - p.y, e.x - p.x), 12, true);
+        damageEnemy(e, Math.round(st.atk * 3.65 * vaultAmp * peiAmp * samadhiAmp * zenMult), true, 62, Math.atan2(e.y - p.y, e.x - p.x), 12, true);
       }
     });
     arena.props.slice().forEach(pr => {
@@ -621,6 +653,7 @@
     const prevPhotoTok = photoPauseToken;
     photoPauseToken = null;
     releasePauseToken(prevPhotoTok);
+    if (typeof clearTransientInputs === "function") clearTransientInputs();
     if (wasActive) {
       syncPhotoStudioUi();
       if (!skipCalmReeval) setTimeout(() => requestCalmReevaluation(), 0);
@@ -932,12 +965,37 @@
     updateComboRankSeal();
   }
 
+  // Spire Curio (`壶天炼妖葫`): drinking Immortal Gourd resets Soul Seal CD & fires 8-way armor-breaking crescents!
+  function triggerCurioGourdSoulBurst() {
+    if (!game || getCurioStacks(game, "curio_gourd_soul") <= 0) return false;
+    const now = performance.now();
+    if (now - (arena._curioGourdSoulAt || 0) < 120) return false;
+    arena._curioGourdSoulAt = now;
+    const p = arena.player;
+    const st = getCombatStats(game);
+    arena.soulCd = 0;
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI * 2) / 8;
+      arena.projectiles.push({
+        friendly: true, kind: "crescent", x: p.x, y: p.y - 8,
+        vx: Math.cos(a) * 14.0, vy: Math.sin(a) * 10.0, ang: a, r: 48,
+        dmg: Math.round(st.atk * 1.35), heavyPosture: true, postureDmg: 20, knock: 6, addMark: 1, life: 0.56,
+        pierced: new Set(), color: "#ffd166"
+      });
+    }
+    spawnDistortionRing(p.x, p.y, 175, "#ffd166");
+    addFloat("🍶 壶天炼妖葫 · 魂印刷新 + 八方剑罡！", p.x, p.y - 84, "#ffe28a", 16, true);
+    updateHud();
+    return true;
+  }
+
   // Pillar 1: 【太虚镇妖魂印 · 精魄化身技 (`Soul-Cancel` + Cross-Elemental Fusion)】
-  function castSoulSpiritSkill() {
+  function castSoulSpiritSkill(opts = {}) {
     if (!game || arena.paused) return;
     if (!guardActionRealm("soul")) return;
-    if ((arena.soulCd || 0) > 0) return;
-    if (!consumePlayerMp(18, "镇妖魂印")) return;
+    const freeCast = Boolean(opts && opts.free);
+    if (!freeCast && (arena.soulCd || 0) > 0) return;
+    if (!freeCast && !consumePlayerMp(18, "镇妖魂印")) return;
     const eqId = hasOwn(SOUL_SPIRITS, game.equippedSoul) ? game.equippedSoul : "blood_warden";
     const sp = SOUL_SPIRITS[eqId];
     const p = arena.player;
@@ -954,7 +1012,10 @@
     p.invuln = Math.max(p.invuln, 0.48);
 
     const cdMult = hasStarCore(game, "vermilion_bird") ? 0.72 : 1.0;
-    arena.soulCd = sp.cd * cdMult;
+    const hasSoulDouble = getCurioStacks(game, "curio_soul_double") > 0;
+    const soulDoubleDmgAmp = hasSoulDouble ? 1.55 : 1.0;
+    const soulDoubleCdMult = hasSoulDouble ? 0.65 : 1.0;
+    if (!freeCast) arena.soulCd = sp.cd * cdMult * soulDoubleCdMult;
     const ringBonus = hasPrimordialAwakening(game, "primordial_soul") ? 1.38 : 1.0;
     const fusionBonus = hasStarCore(game, "vermilion_bird") ? 1.40 : 1.0;
     if (hasPrimordialAwakening(game, "primordial_soul")) {
@@ -979,6 +1040,8 @@
     const clashFoe = arena.enemies.find(e => e.hp > 0 && (e.grabWindup || (e.isBoss && (e.state === "windup" || e.state === "lunge"))) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 168);
     if (clashFoe && !arena.bladeClash && clashFoe.grabWindup) {
       startBladeClash(clashFoe, true);
+      updateHud();
+      return;
     }
 
     // Spawn Translucent Giant Boss Dharma Avatar (`妖王法相真身显化`)
@@ -1024,7 +1087,7 @@
         const bx = p.x + Math.cos(ka) * (75 + (k % 2) * 45);
         const by = p.y + Math.sin(ka) * (48 + (k % 2) * 30);
         arena.skyBolts.push({ x: bx, y: by, t: 0, color: "#d69eff" });
-        triggerElectroPoolReaction(bx, by, st.atk * 1.45 * fusionBonus);
+        triggerElectroPoolReaction(bx, by, st.atk * 1.45 * fusionBonus * soulDoubleDmgAmp);
       }
       for (let fi = arena.fireZones.length - 1; fi >= 0; fi--) {
         const fz = arena.fireZones[fi];
@@ -1040,7 +1103,7 @@
         arena.projectiles.push({
           friendly: true, kind: "crescent", x: p.x, y: p.y - 8,
           vx: Math.cos(qa) * 14.5, vy: Math.sin(qa) * 10.5, ang: qa, r: 52,
-          dmg: Math.round(st.atk * 1.35 * ringBonus), heavyPosture: true, postureDmg: 22, knock: 7, addMark: 2, life: 0.62,
+          dmg: Math.round(st.atk * 1.35 * ringBonus * soulDoubleDmgAmp), heavyPosture: true, postureDmg: 22, knock: 7, addMark: 2, life: 0.62,
           pierced: new Set(), color: "#ffd166"
         });
       }
@@ -1065,7 +1128,7 @@
         if (sp.elem === "frost") e.chillTimer = 4.5;
         if (sp.elem === "fire") e.burnTimer = 4.5;
         e.swordMarks = Math.min(6, (e.swordMarks || 0) + (sp.elem === "metal" ? 4 : 2));
-        damageEnemy(e, Math.round(st.atk * baseMult * ringBonus * elemFusionAmp), true, 60, ang, 11, true);
+        damageEnemy(e, Math.round(st.atk * baseMult * ringBonus * elemFusionAmp * soulDoubleDmgAmp), true, 60, ang, 11, true);
       }
     });
     arena.props.slice().forEach(pr => {
@@ -1095,7 +1158,7 @@
       midX, midY,
       timer: 1.18,
       maxTimer: 1.18,
-      power: fromGrabCounter ? 66 : 56,
+      power: fromGrabCounter ? 44 : 40,
       taps: 0,
       sparkTick: 0,
       fromGrabCounter
@@ -1119,11 +1182,16 @@
   function pumpBladeClashInput() {
     if (!arena.bladeClash) return false;
     const bc = arena.bladeClash;
+    const p = arena.player;
+    const foe = bc.foe;
     const tigerAmp = hasStarCore(game, "white_tiger") ? 1.45 : 1.0;
-    bc.power = Math.min(100, bc.power + 15 * tigerAmp);
+    bc.power = Math.min(100, bc.power + 7.5 * tigerAmp);
     bc.taps += 1;
     Sound.clang(1.35 + bc.taps * 0.08, 0.12);
     GamepadSystem.rumble(0.65, 0.50, 60);
+    const sx = (p && foe) ? (p.x + foe.x) * 0.5 : bc.midX;
+    const sy = (p && foe) ? (p.y + foe.y) * 0.5 - 24 : (bc.midY - 24);
+    bladeShow.emit("clash_spark", { x: sx, y: sy });
     spawnSparks(bc.midX, bc.midY - 14, 12, Math.random() * 6.28, 3.14, "#ffe28a");
     syncBladeClashHud();
     if (bc.power >= 100) {
@@ -1139,7 +1207,7 @@
     const fill = document.getElementById("blade-clash-fill");
     const sub = document.getElementById("blade-clash-sub");
     if (fill) fill.style.width = `${Math.round(bc.power)}%`;
-    if (sub) sub.textContent = `剑压优势 ${Math.round(bc.power)}%（余 ${bc.timer.toFixed(1)}s）· 连按左键/J/空格一剑破军！`;
+    if (sub) sub.textContent = `剑压优势 ${Math.round(bc.power)}%（余 ${bc.timer.toFixed(1)}s · 过 52% 胜出）· 连按左键/空格一剑破军！`;
   }
 
   function resolveBladeClashOutcome(won) {
@@ -1153,7 +1221,7 @@
     const p = arena.player;
     const st = getCombatStats(game);
 
-    if (won || bc.power >= 50) {
+    if (won || bc.power >= 52) {
       arena.parryCount = (arena.parryCount || 0) + 1;
       if (arena.encounterTelemetry) arena.encounterTelemetry.parryCount += 1;
       arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 32);
@@ -1169,14 +1237,21 @@
         foe.swordMarks = 6;
         foe.posture = 0;
         foe.state = "stun";
-        foe.executedThisStun = false;
+        foe.executedThisStun = true;
         foe.timer = 4.0;
         damageEnemy(foe, Math.round(st.atk * 3.85), true, 88, ang, 18, true);
+        if (foe.hp > 0) {
+          foe.state = "stun";
+          foe.executedThisStun = false;
+          foe.timer = Math.max(foe.timer || 0, 4.0);
+        }
       }
+      if (typeof swordRoom !== "undefined") swordRoom.report("拼刀角力胜出 · 目标破势眩晕，可立即右键【诛邪】处决");
       addFloat("💥 拼刀大胜 · 【破军反制斩】崩碎架势！！", p.x, p.y - 78, "#fff4b8", 23, true);
     } else {
       addRipple(p.x, p.y + 20, 85, "#ff7875");
       p.vx = -p.facing * 8;
+      if (typeof swordRoom !== "undefined") swordRoom.report("剑罡拼刀落败 · 角力条出现时需连续快速按键压制至 52% 以上");
       addFloat("剑罡震退！", p.x, p.y - 48, "#ffbe76", 16);
     }
     updateHud();
@@ -1369,27 +1444,28 @@
   // ==================== V16+V17 CONSOLE INPUT BUFFER, GAMEPAD RUMBLE, KEYBINDS, ELEMENTAL PROPS, DOJO & ULTIMATES ====================
   const KEYBIND_STORAGE_KEY = "chenyuan_keybinds_v22";
   const DEFAULT_KEYBINDS = {
-    posture:   { label: "双姿态易剑斩", kb: "Backquote", mouseLabel: null,   padBtn: 4,    padGlyph: "LB" },
-    soul:      { label: "太虚镇妖魂印", kb: "KeyC",      mouseLabel: null,   padBtn: 5,    padGlyph: "RB" },
-    slash:     { label: "四段轻剑连招", kb: "KeyI",      mouseLabel: "左键", padBtn: 2,    padGlyph: "X" },
-    astral:    { label: "法天象地真身", kb: "KeyO",      mouseLabel: null,   padBtn: 11,   padGlyph: "R3" },
-    mount:     { label: "山海神兽灵骑", kb: "KeyJ",      mouseLabel: null,   padBtn: 8,    padGlyph: "View" },
-    qimen:     { label: "奇门八门阵盘", kb: "KeyU",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
-    recall:    { label: "切手重击/爆剑", kb: "KeyK",     mouseLabel: "右键", padBtn: 3,    padGlyph: "Y" },
-    dash:      { label: "识破剑反/一闪", kb: "Space",    mouseLabel: null,   padBtn: 0,    padGlyph: "A" },
-    stance:    { label: "三才剑阵切换", kb: "KeyY",      mouseLabel: null,   padBtn: 1,    padGlyph: "B" },
-    ult:       { label: "本命法宝剑域", kb: "KeyE",      mouseLabel: null,   padBtn: 13,   padGlyph: "↓" },
-    finisher:  { label: "流派终极奥义", kb: "KeyX",      mouseLabel: null,   padBtn: 7,    padGlyph: "RT" },
-    tagSwitch: { label: "道侣同心瞬切", kb: "KeyV",      mouseLabel: null,   padBtn: 15,   padGlyph: "→" },
-    ally:      { label: "故人真身助阵", kb: "KeyR",      mouseLabel: null,   padBtn: 16,   padGlyph: "Guide" },
-    pet:       { label: "灵宠觉醒绝技", kb: "KeyG",      mouseLabel: null,   padBtn: 6,    padGlyph: "LT" },
-    meditate:  { label: "周天吐纳 / 满修渡劫", kb: "KeyB",      mouseLabel: null,   padBtn: 9,    padGlyph: "Menu" },
-    pill:      { label: "饮仙葫 / 空葫服回春丹", kb: "KeyQ",      mouseLabel: null,   padBtn: 12,   padGlyph: "↑" },
-    jump:      { label: "御风腾跃/踏剑", kb: "KeyZ",     mouseLabel: null,   padBtn: 10,   padGlyph: "L3" },
-    swordBlink:{ label: "飞剑缩地瞬身", kb: "KeyF",      mouseLabel: "中键", padBtn: 14,   padGlyph: "←" },
-    photo:     { label: "太虚摄影模式", kb: "KeyP",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
-    hub:       { label: "往返听雨洞府", kb: "KeyH",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
-    telemetry: { label: "3A动作遥测窗", kb: "F3",        mouseLabel: null,   padBtn: null, padGlyph: "未绑" }
+    posture:     { label: "双姿态易剑斩", kb: "Backquote", mouseLabel: null,   padBtn: 4,    padGlyph: "LB" },
+    soul:        { label: "太虚镇妖魂印", kb: "KeyC",      mouseLabel: null,   padBtn: 5,    padGlyph: "RB" },
+    slash:       { label: "四段轻剑连招", kb: "KeyI",      mouseLabel: "左键", padBtn: 2,    padGlyph: "X" },
+    astral:      { label: "法天象地真身", kb: "KeyO",      mouseLabel: null,   padBtn: 11,   padGlyph: "R3" },
+    mount:       { label: "山海神兽灵骑", kb: "KeyJ",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
+    qimen:       { label: "奇门八门阵盘", kb: "KeyU",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
+    recall:      { label: "切手重击/爆剑", kb: "KeyK",     mouseLabel: "右键", padBtn: 3,    padGlyph: "Y" },
+    dash:        { label: "识破剑反/一闪", kb: "Space",    mouseLabel: null,   padBtn: 0,    padGlyph: "A" },
+    spiritCrest: { label: "灵契唤灵/追招", kb: "Digit0",   mouseLabel: null,   padBtn: 8,    padGlyph: "⧉" },
+    stance:      { label: "三才剑阵切换", kb: "KeyY",      mouseLabel: null,   padBtn: 1,    padGlyph: "B" },
+    ult:         { label: "本命法宝剑域", kb: "KeyE",      mouseLabel: null,   padBtn: 13,   padGlyph: "↓" },
+    finisher:    { label: "流派终极奥义", kb: "KeyX",      mouseLabel: null,   padBtn: 7,    padGlyph: "RT" },
+    tagSwitch:   { label: "道侣同心瞬切", kb: "KeyV",      mouseLabel: null,   padBtn: 15,   padGlyph: "→" },
+    ally:        { label: "故人真身助阵", kb: "KeyR",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
+    pet:         { label: "灵宠觉醒绝技", kb: "KeyG",      mouseLabel: null,   padBtn: 6,    padGlyph: "LT" },
+    meditate:    { label: "周天吐纳 / 满修渡劫", kb: "KeyB",      mouseLabel: null,   padBtn: 9,    padGlyph: "Menu" },
+    pill:        { label: "饮仙葫 / 空葫服回春丹", kb: "KeyQ",      mouseLabel: null,   padBtn: 12,   padGlyph: "↑" },
+    jump:        { label: "御风腾跃/踏剑", kb: "KeyZ",     mouseLabel: null,   padBtn: 10,   padGlyph: "L3" },
+    swordBlink:  { label: "飞剑缩地瞬身", kb: "KeyF",      mouseLabel: "中键", padBtn: 14,   padGlyph: "←" },
+    photo:       { label: "太虚摄影模式", kb: "KeyP",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
+    hub:         { label: "往返听雨洞府", kb: "KeyH",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
+    telemetry:   { label: "3A动作遥测窗", kb: "F3",        mouseLabel: null,   padBtn: null, padGlyph: "未绑" }
   };
   let keybinds = JSON.parse(JSON.stringify(DEFAULT_KEYBINDS));
   let rumbleEnabled = true;
@@ -1402,6 +1478,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.binds && typeof parsed.binds === "object" && !Array.isArray(parsed.binds)) {
+          const LOAD_REJECTED_KB = new Set(["Tab", "Escape", "KeyW", "KeyA", "KeyS", "KeyD"]);
           const acts = Object.keys(DEFAULT_KEYBINDS);
           acts.forEach(act => {
             const def = DEFAULT_KEYBINDS[act];
@@ -1409,20 +1486,25 @@
             const saved = hasOwn(parsed.binds, act) ? parsed.binds[act] : null;
             if (saved && typeof saved === "object" && !Array.isArray(saved)) {
               if (typeof saved.kb === "string" && /^[A-Za-z0-9]{1,24}$/.test(saved.kb)) {
-                // Migrate legacy Tab bind so browser focus navigation is never hijacked
-                next.kb = saved.kb === "Tab" ? def.kb : saved.kb;
+                // Migrate legacy Tab / reserved movement/Escape binds cleanly
+                next.kb = LOAD_REJECTED_KB.has(saved.kb) ? def.kb : saved.kb;
               }
               if (saved.padBtn === null) {
                 next.padBtn = null;
                 next.padGlyph = "未绑";
               } else if (typeof saved.padBtn === "number" && Number.isInteger(saved.padBtn) && saved.padBtn >= 0 && saved.padBtn <= 31) {
-                next.padBtn = saved.padBtn;
-                next.padGlyph = PAD_GLYPH_MAP[saved.padBtn] || `B${saved.padBtn}`;
+                if (act === "ally" && saved.padBtn === 16) {
+                  next.padBtn = def.padBtn;
+                  next.padGlyph = def.padGlyph;
+                } else {
+                  next.padBtn = saved.padBtn;
+                  next.padGlyph = PAD_GLYPH_MAP[saved.padBtn] || `B${saved.padBtn}`;
+                }
               }
             }
             keybinds[act] = next;
           });
-          // Deduplicate gamepad buttons: prioritize actions whose DEFAULT_KEYBINDS padBtn matches (fixes legacy qimen/swordBlink padBtn=14 migration)
+          // Deduplicate gamepad buttons: prioritize actions whose DEFAULT_KEYBINDS padBtn matches (fixes legacy qimen/swordBlink & mount/spiritCrest migration)
           const usedPadBtns = new Set();
           acts.forEach(act => {
             const pb = keybinds[act].padBtn;
@@ -1445,6 +1527,9 @@
         if (typeof parsed.rumbleEnabled === "boolean") rumbleEnabled = parsed.rumbleEnabled;
       }
     } catch (e) {}
+    if (!keybinds.spiritCrest) {
+      keybinds.spiritCrest = safeAssignPlain({}, DEFAULT_KEYBINDS.spiritCrest);
+    }
   }
   function saveKeybinds() {
     try {
@@ -1456,6 +1541,18 @@
     if (code === "Space") return "空格";
     if (code === "Backquote") return "`";
     if (code === "Backslash") return "\\";
+    if (code === "BracketLeft") return "[";
+    if (code === "BracketRight") return "]";
+    if (code === "Semicolon") return ";";
+    if (code === "Quote") return "'";
+    if (code === "Minus") return "-";
+    if (code === "Equal") return "=";
+    if (code === "ShiftLeft" || code === "ShiftRight") return "Shift";
+    if (code === "ControlLeft" || code === "ControlRight") return "Ctrl";
+    if (code === "AltLeft" || code === "AltRight") return "Alt";
+    if (code === "MetaLeft" || code === "MetaRight") return "Meta";
+    if (code === "Enter" || code === "NumpadEnter") return "Enter";
+    if (code.startsWith("Numpad")) return "小键盘" + code.slice(6);
     if (code.startsWith("Key")) return code.slice(3);
     if (code.startsWith("Digit")) return code.slice(5);
     if (code.startsWith("Arrow")) return ({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" })[code] || code;
@@ -1473,11 +1570,22 @@
         el.textContent = (cfg.mouseLabel && cfg.kb === DEFAULT_KEYBINDS[act].kb) ? cfg.mouseLabel : formatKeyCodeShort(cfg.kb);
       }
     });
+    if (typeof rainSpirits !== "undefined" && rainSpirits.sync) rainSpirits.sync();
+    if (typeof swordRoom !== "undefined" && swordRoom.active) swordRoom.syncBar();
   }
   function applyKeybindRemap(targetAct, newCode) {
-    const reserved = ["Escape", "Tab", "KeyW", "KeyA", "KeyS", "KeyD"];
+    const reserved = [
+      "Escape", "Tab",
+      "KeyW", "KeyA", "KeyS", "KeyD",
+      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+      "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight",
+      "Enter", "NumpadEnter",
+      "BracketLeft", "BracketRight", "Backslash", "Semicolon", "Quote",
+      "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9",
+      "KeyM", "KeyT", "KeyN", "KeyL"
+    ];
     if (reserved.includes(newCode)) {
-      lastKeybindConflictMsg = `⚠ 【${formatKeyCodeShort(newCode)}】为移动或系统保留键，请换用其他按键！`;
+      lastKeybindConflictMsg = `⚠ 【${formatKeyCodeShort(newCode)}】为移动、修饰键或系统保留快捷键，请换用其他按键！`;
       showToast(lastKeybindConflictMsg);
       return false;
     }
@@ -1510,7 +1618,7 @@
   }
 
   // W3C Gamepad API + Dual-Rumble Haptic Feedback Engine
-  const PAD_GLYPH_MAP = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 6: "LT", 7: "RT", 8: "View", 9: "Menu", 10: "L3", 11: "R3", 12: "↑", 13: "↓", 14: "←", 15: "→", 16: "Guide" };
+  const PAD_GLYPH_MAP = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 6: "LT", 7: "RT", 8: "⧉", 9: "Menu", 10: "L3", 11: "R3", 12: "↑", 13: "↓", 14: "←", 15: "→", 16: "Guide" };
   const GamepadSystem = {
     inputMode: "kb",
     connectedName: null,
@@ -1551,7 +1659,15 @@
       try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { return; }
       if (!pads) return;
       const pad = Array.from(pads).find(p => p && p.connected);
-      if (!pad) { this.connectedName = null; return; }
+      if (!pad) {
+        if (this.connectedName) {
+          this.connectedName = null;
+          this.prevBtns = {};
+          duelControl.releaseLeft(true);
+          duelControl.releaseRight();
+        }
+        return;
+      }
       this.connectedName = pad.id || "标准手柄";
 
       const ax0 = pad.axes[0] || 0, ax1 = pad.axes[1] || 0;
@@ -1560,10 +1676,11 @@
         this.moveX = ax0; this.moveY = ax1;
         this.setMode("pad");
       }
-      if (Math.hypot(ax2, ax3) > 0.25 && arena.player) {
-        pointer.x = arena.player.x + ax2 * 220;
-        pointer.y = arena.player.y + ax3 * 160;
+      if (Math.hypot(ax2, ax3) > 0.25) {
         this.setMode("pad");
+        duelControl.setPadAim(ax2, ax3);
+      } else if (this.inputMode === "pad") {
+        duelControl.setPadAim(0, 0);
       }
 
       pad.buttons.forEach((btn, bIdx) => {
@@ -1572,24 +1689,39 @@
         if (pressed && !was) {
           this.setMode("pad");
           if (rebindListeningAction) {
-            const prevPadBtn = keybinds[rebindListeningAction].padBtn;
-            const prevPadGlyph = keybinds[rebindListeningAction].padGlyph;
+            const targetAct = rebindListeningAction;
+            const prevPadBtn = keybinds[targetAct].padBtn;
+            const prevPadGlyph = keybinds[targetAct].padGlyph;
             Object.keys(keybinds).forEach(otherAct => {
-              if (otherAct !== rebindListeningAction && keybinds[otherAct].padBtn === bIdx) {
+              if (otherAct !== targetAct && keybinds[otherAct].padBtn === bIdx) {
                 keybinds[otherAct].padBtn = prevPadBtn;
                 keybinds[otherAct].padGlyph = prevPadBtn != null ? (PAD_GLYPH_MAP[prevPadBtn] || prevPadGlyph || `B${prevPadBtn}`) : "未绑";
               }
             });
-            keybinds[rebindListeningAction].padBtn = bIdx;
-            keybinds[rebindListeningAction].padGlyph = PAD_GLYPH_MAP[bIdx] || `B${bIdx}`;
-            lastKeybindConflictMsg = `🎮 已将【${keybinds[rebindListeningAction].label}】手柄键设为 [${keybinds[rebindListeningAction].padGlyph}]`;
+            keybinds[targetAct].padBtn = bIdx;
+            keybinds[targetAct].padGlyph = PAD_GLYPH_MAP[bIdx] || `B${bIdx}`;
+            lastKeybindConflictMsg = `🎮 已将【${keybinds[targetAct].label}】手柄键设为 [${keybinds[targetAct].padGlyph}]`;
             rebindListeningAction = null;
             saveKeybinds(); syncSkillOrbKeyCaps(); openSettingsModal();
           } else if (game && !arena.paused) {
             Object.entries(keybinds).forEach(([act, cfg]) => {
-              if (cfg.padBtn === bIdx) triggerMappedAction(act);
+              if (cfg.padBtn !== bIdx) return;
+              if (swordRoom.active && !swordRoom.allowAction(act)) return;
+              if (act === "slash") {
+                duelControl.pressLeft(true);
+              } else if (act === "recall") {
+                duelControl.pressRight();
+              } else {
+                triggerMappedAction(act);
+              }
             });
           }
+        } else if (!pressed && was) {
+          Object.entries(keybinds).forEach(([act, cfg]) => {
+            if (cfg.padBtn !== bIdx) return;
+            if (act === "slash") duelControl.releaseLeft(true);
+            else if (act === "recall") duelControl.releaseRight();
+          });
         }
         this.prevBtns[bIdx] = pressed;
       });
@@ -1602,6 +1734,9 @@
   });
   window.addEventListener("gamepaddisconnected", () => {
     GamepadSystem.connectedName = null;
+    GamepadSystem.prevBtns = {};
+    duelControl.releaseLeft(true);
+    duelControl.releaseRight();
     GamepadSystem.setMode("kb");
   });
 
@@ -1634,6 +1769,7 @@
     return arena.softLockTarget;
   }
 
+  let lastPostureHudSig = "";
   function syncPostureBadgeHud() {
     const badge = document.getElementById("posture-switch-badge");
     const img = document.getElementById("posture-emblem-img");
@@ -1642,9 +1778,12 @@
     if (!badge || !nameEl || !subEl) return;
     const isHeavy = arena.weaponPosture === "xuanzhong";
     const p = arena.player;
-    const inMorphWin = p && (p.comboWindow > 0.12 || p.dashTimer > 0 || arena.witchTime > 0) && (arena.switchMorphCd || 0) <= 0;
+    const inMorphWin = Boolean(p && (p.comboWindow > 0.12 || p.dashTimer > 0 || arena.witchTime > 0 || p.invuln > 0.12) && (arena.switchMorphCd || 0) <= 0);
+    const sig = `${isHeavy ? 1 : 0}|${inMorphWin ? 1 : 0}`;
+    if (sig === lastPostureHudSig) return;
+    lastPostureHudSig = sig;
     badge.classList.toggle("posture-heavy", isHeavy);
-    badge.classList.toggle("morph-window", !!inMorphWin);
+    badge.classList.toggle("morph-window", inMorphWin);
     if (img) img.src = isHeavy ? ART.relic_jade_seal : ART.relic_frost_sword;
     nameEl.textContent = isHeavy ? "玄重巨阙式" : "青莲疾剑式";
     nameEl.style.color = isHeavy ? "#ffcc66" : "#70ffe6";
@@ -1664,11 +1803,23 @@
     if (p.meditating) toggleMeditation(false);
     Sound.switchStanceChime(isHeavy);
 
+    const rawAim = Math.atan2(pointer.y - p.y, pointer.x - p.x);
+    const grabFoe = typeof combatIntent !== "undefined" ? combatIntent.findGrabCandidate(p, rawAim) : null;
+    if (grabFoe && !arena.bladeClash) {
+      const gAng = Math.atan2(grabFoe.y - p.y, grabFoe.x - p.x);
+      p.facing = Math.cos(gAng) >= 0 ? 1 : -1;
+      bladeShow.emit("switch_slash", { x: p.x, y: p.y, angle: gAng });
+      startBladeClash(grabFoe, true);
+      syncPostureBadgeHud();
+      updateHud();
+      return;
+    }
+
     if (canSwitchAttack) {
       // Seamless 【太虚易剑斩 (Switch-Stance Morph Attack)】!
       arena.switchMorphCd = 0.62;
       const st = getCombatStats(game);
-      let ang = Math.atan2(pointer.y - p.y, pointer.x - p.x);
+      let ang = rawAim;
       const lockTgt = acquireSoftLockTarget(p.x, p.y, ang);
       if (lockTgt) ang = Math.atan2(lockTgt.y - p.y, lockTgt.x - p.x);
       p.facing = Math.cos(ang) >= 0 ? 1 : -1;
@@ -1687,10 +1838,9 @@
       arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 18);
       game.mp = Math.min(st.maxMp, (game.mp || 0) + 14);
 
+      bladeShow.emit("switch_slash", { x: p.x, y: p.y, angle: ang });
       arena.switchVfxList.push({ x: p.x, y: p.y, r: 128, t: 0, rot: ang });
       spawnDistortionRing(p.x, p.y, 195, isHeavy ? "#ffb84d" : "#70ffe6");
-      pushBladeArc(p.x, p.y, ang, 152, isHeavy ? "#ffb84d" : "#70ffe6", 1, true);
-      pushBladeArc(p.x, p.y, ang + Math.PI, 118, isHeavy ? "#70ffe6" : "#ffe28a", -1, true);
       addDecal(p.x, p.y + 14, ang, 66, "spider_crack");
 
       arena.hitStop = 0.075;
@@ -1718,6 +1868,43 @@
         }
       });
       arena.currentDmgBucket = prevB;
+
+      // Spire Curio (`阴阳双生匣`): spawn Sun-Moon gravity wheel + delayed twin-crescent wave & +30% bond synergy!
+      const twinCurioLv = getCurioStacks(game, "curio_posture_twin");
+      if (twinCurioLv > 0) {
+        arena.bondSynergy = Math.min(100, (arena.bondSynergy || 0) + 30);
+        if (!arena.hoverChakrams) arena.hoverChakrams = [];
+        arena.hoverChakrams.push({
+          x: p.x, y: p.y, r: 108, rot: ang, life: 2.2, tickCd: 0.04,
+          gravityPull: 0.24,
+          dmg: Math.round(st.atk * (0.72 + 0.20 * twinCurioLv)),
+          color: isHeavy ? "#ffe28a" : "#70ffe6"
+        });
+        while (arena.hoverChakrams.length > 6) arena.hoverChakrams.shift();
+        arena.scheduledStrikes = arena.scheduledStrikes || [];
+        const sx0 = p.x, sy0 = p.y, sAng = ang, sEpoch = arena.stageEpoch;
+        arena.scheduledStrikes.push({
+          delay: 0.16,
+          epoch: sEpoch,
+          fn: () => {
+            if (!game || arena.stageEpoch !== sEpoch) return;
+            const stNow = getCombatStats(game);
+            [-0.18, 0.18].forEach((off, idx) => {
+              const a = sAng + off;
+              arena.projectiles.push({
+                friendly: true, kind: "twin_x", x: sx0 + Math.cos(a) * 20, y: sy0 + Math.sin(a) * 14,
+                vx: Math.cos(a) * 16.0, vy: Math.sin(a) * 16.0, ang: a, r: 58,
+                dmg: Math.round(stNow.atk * (1.25 + 0.30 * twinCurioLv)),
+                heavyPosture: true, postureDmg: 24, knock: 7, addMark: 1, life: 0.52,
+                pierced: new Set(), color: idx === 0 ? "#ffe28a" : "#70ffe6"
+              });
+            });
+            bladeShow.emit("switch_slash", { x: sx0, y: sy0, angle: sAng });
+            Sound.slash(true, 2);
+            addFloat("☯ 阴阳双生 · 追锋双月波！", sx0, sy0 - 78, "#ffe28a", 16, true);
+          }
+        });
+      }
     } else {
       addRipple(p.x, p.y + 24, 58, isHeavy ? "#ffb84d" : "#70ffe6");
       addFloat(isHeavy ? "⚔ 易剑 · 【玄重巨阙式】(霸体崩盾)" : "🍃 易剑 · 【青莲疾剑式】(高频迅捷)", p.x, p.y - 52, isHeavy ? "#ffcc66" : "#70ffe6", 17, true);
@@ -1863,7 +2050,11 @@
       sq.clones.forEach(cl => { if (cl) cl.lungeT = 0; });
     }
     arena.sanqingEchoQueue = [];
+    arena.scheduledStrikes = [];
     arena.shanheDomain = null;
+    if (typeof document !== "undefined" && document.body) {
+      document.body.removeAttribute("data-shanhe-domain");
+    }
     arena.warshipStrike = null;
     arena.mountState = null;
     arena.pillAcolyte = null;

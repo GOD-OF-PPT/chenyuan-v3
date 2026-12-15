@@ -421,11 +421,25 @@ export function computeCombatStatLedger(g, env = null) {
   const perkHaste = gSafe.perk === "primordial_sage" ? 0.10 : 0;
   const daoB = getDaoBonuses(gSafe);
   const schoolB = getSchoolSpecBonus(gSafe);
+  const qimenShengHaste = (refArena && refArena.qimenArray && refArena.qimenArray.active && refArena.qimenArray.gate && refArena.qimenArray.gate.id === "sheng") ? 0.38 : 0;
+  let companionsMap = (env && env.PLAYABLE_COMPANIONS) ? env.PLAYABLE_COMPANIONS : null;
+  if (!companionsMap) {
+    try {
+      if (typeof PLAYABLE_COMPANIONS !== "undefined") companionsMap = PLAYABLE_COMPANIONS;
+    } catch (e) {}
+  }
+  const activeCharSpec = (companionsMap && refArena && refArena.playableCharId && hasOwn(companionsMap, refArena.playableCharId))
+    ? companionsMap[refArena.playableCharId]
+    : null;
+  const companionHasteMult = (activeCharSpec && typeof activeCharSpec.hasteMult === "number" && Number.isFinite(activeCharSpec.hasteMult) && activeCharSpec.hasteMult > 0)
+    ? activeCharSpec.hasteMult
+    : 1.0;
   const finalAtk = Math.max(8, Math.round(baseAtk * (1 + cappedPassivePct) * activeMult));
   const finalMaxMp = maxMpBase + starB.mp;
   const finalCrit = Math.min(P.critCap, critCore + pineCrit + gourdCrit + starB.crit + daoB.critBonus + masteryRes.critBonus);
   const finalCritMult = Math.min(P.critMultCap, 1.48 + styleSpec.critDmg * 0.75 + starB.critMult + celCritMult + climCritMult + perkCritMult + (schoolB.critMultBonus || 0) + (hasLaw(gSafe, "crit_lotus") ? P.laws.crit_lotus.critMult : 0) + pineMult + ((setB && setB.critMult) || 0));
-  const finalAtkHaste = Math.max(0.70, Math.min(1.85, 1 + gt.spd + starB.spd + styleSpec.haste * 0.7 + postureHasteBonus + gourdHaste + climHaste + perkHaste + (petWrathBuffActive ? 0.15 : 0) + (schoolB.hasteBonus || 0) + (refArena && refArena.domain ? 0.24 : 0) + ((refArena && (refArena.reversedDomainTimer || 0) > 0) ? 0.20 : 0)));
+  const rawAtkHaste = (1 + gt.spd + starB.spd + styleSpec.haste * 0.7 + postureHasteBonus + gourdHaste + climHaste + perkHaste + (petWrathBuffActive ? 0.15 : 0) + (schoolB.hasteBonus || 0) + (refArena && refArena.domain ? 0.24 : 0) + ((refArena && (refArena.reversedDomainTimer || 0) > 0) ? 0.20 : 0) + qimenShengHaste) * companionHasteMult;
+  const finalAtkHaste = Math.max(0.70, Math.min(1.85, rawAtkHaste));
   const finalSpeed = speedBase * postureSpdMult * (1 + gourdHaste * 0.7 + starB.spd);
 
   addEntry("base_crit", "基础暴击率", "realm", "crit", 0.10, P.critCap, "角色基础 10%", true);
@@ -463,6 +477,8 @@ export function computeCombatStatLedger(g, env = null) {
   if (petWrathBuffActive) addEntry("pet_wrath_haste", "灵宠技 · 天威狂怒攻速", "pet", "haste", 0.15, 1.85, "灵宠助战增益期间 +15%", true);
   if (refArena && refArena.domain) addEntry("domain_haste", "剑域展开攻速", "domain", "haste", 0.24, 1.85, "剑域持续期间 +24%", true);
   if (refArena && (refArena.reversedDomainTimer || 0) > 0) addEntry("reversed_domain_haste", "逆转天象 · 破阵攻速", "domain", "haste", 0.20, 1.85, "击毁阵眼柱后 10 秒 +20%", true);
+  if (qimenShengHaste > 0) addEntry("qimen_sheng_haste", "奇门 · 生门攻速", "domain", "haste", qimenShengHaste, 1.85, "生门大阵持续期间 +38%", true);
+  if (companionHasteMult !== 1.0 && activeCharSpec) addEntry("companion_haste", `道侣 · ${activeCharSpec.name || refArena.playableCharId}攻速`, "companion", "haste", Number((companionHasteMult - 1).toFixed(3)), 1.85, `当前出战角色攻速 ×${companionHasteMult.toFixed(2)}`, true);
 
   return {
     entries,

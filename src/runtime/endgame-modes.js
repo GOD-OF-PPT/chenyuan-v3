@@ -418,7 +418,7 @@
   }
 
   function triggerTitanClimbFinisher(titan) {
-    if (!game || !titan || !titan.isTitan || titan.climbExecuted || titan.climbInProgress) return false;
+    if (!game || !titan || !titan.isTitan || !titan.titanCollapsed || titan.climbExecuted || titan.climbInProgress) return false;
     titan.climbInProgress = true;
     const p = arena.player;
     const st = getCombatStats(game);
@@ -507,7 +507,16 @@
       tc.titan.climbInProgress = false;
       tc.titan.climbExecuted = true;
       arena.titanClimbCine = null;
+      arena.ultCineTimer = 0;
       p.z = 0;
+      if (getCurioStacks(game, "curio_exec_reset") > 0) {
+        const stExec = getCombatStats(game);
+        game.hp = Math.min(stExec.maxHp, game.hp + Math.round(stExec.maxHp * 0.18));
+        p.dashCd = 0;
+        p.blinkCd = 0;
+        arena.soulCd = 0;
+        addFloat("🩸 斩仙嗜血令 · 气血+18% · 全机动刷新！", p.x, p.y - 68, "#ff9f68", 17, true);
+      }
       const lbt = document.getElementById("cinema-letterbox-top"), lbb = document.getElementById("cinema-letterbox-bot");
       if (lbt) lbt.classList.remove("open"); if (lbb) lbb.classList.remove("open");
       updateHud();
@@ -537,7 +546,7 @@
       const bPct = Math.floor(arena.bondSynergy || 0);
       bondBtn.classList.toggle("ready", bPct >= 100);
       bondBtn.textContent = bPct >= 100 ? "💞合璧!" : `💞${bPct}%`;
-      bondBtn.style.display = "inline-flex";
+      if (bondBtn.style.display) bondBtn.style.display = "";
     }
     if (arsBtn && game) {
       const wf = hasOwn(WEAPON_ARSENAL_SPECS, game.weaponForm) ? WEAPON_ARSENAL_SPECS[game.weaponForm] : WEAPON_ARSENAL_SPECS.sword;
@@ -601,9 +610,10 @@
     // Snap near closest enemy & unleash Tag-In Assist Strike (`换人入场连携技`)!
     const nearE = arena.enemies.find(e => e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 310);
     if (nearE) {
+      const cv = document.getElementById("fx-canvas");
       const ang = Math.atan2(nearE.y - p.y, nearE.x - p.x);
       arena.blinkStreaks.push({ x1: p.x, y1: p.y - 16, x2: nearE.x - Math.cos(ang) * 58, y2: nearE.y - Math.sin(ang) * 34, t: 0, color: nextSpec.color });
-      const tp = clampToPlaza(nearE.x - Math.cos(ang) * 58, nearE.y - Math.sin(ang) * 34, 1440, 900);
+      const tp = clampToPlaza(nearE.x - Math.cos(ang) * 58, nearE.y - Math.sin(ang) * 34, (cv && cv.width) || 1440, (cv && cv.height) || 900);
       p.x = tp.x; p.y = tp.y;
       p.facing = Math.cos(ang) >= 0 ? 1 : -1;
     }
@@ -626,11 +636,11 @@
     });
 
     arena.bondSynergy = Math.min(100, (arena.bondSynergy || 0) + (getCurioStacks(game, "curio_bond_surge") > 0 ? 60 : 35));
-    // Spire Curio 2 (`万妖同心印`): Tag-Team Switch automatically casts equipped Boss Soul Avatar with zero cooldown!
+    // Spire Curio 2 (`万妖同心印`): Tag-Team Switch automatically casts equipped Boss Soul Avatar with zero MP & zero cooldown!
     if (getCurioStacks(game, "curio_tag_soul") > 0) {
       const prevSoulCd = arena.soulCd || 0;
       arena.soulCd = 0;
-      castSoulSpiritSkill();
+      castSoulSpiritSkill({ free: true });
       arena.soulCd = Math.min(prevSoulCd, 1.5);
     }
     addFloat(`${emergency ? "🛡 紧急救场 · " : "🤝 同心瞬切 · "}【${nextSpec.name}·${nextSpec.tagMove}】！`, p.x, p.y - 62, nextSpec.color, 19, true);
@@ -653,7 +663,7 @@
     addFloat(`⚔ 剑匣化形 · 【${spec.name}】！`, arena.player.x, arena.player.y - 54, "#ffe89e", 18, true);
     syncTagTeamHud();
     syncV22TacticalDock();
-    saveGame();
+    if (arena.sanctumMode && isCombatCalm()) saveGame();
     updateHud();
     if (drawerOpen) renderDrawerContent();
   }
@@ -1003,13 +1013,15 @@
     const wf = (game && game.weaponForm) || "sword";
     const isHeavy = arena.weaponPosture === "xuanzhong";
     const spec = getCurrentSixAspectSpec();
+    const cv = document.getElementById("fx-canvas");
+    const cw = (cv && cv.width) || 1440, ch = (cv && cv.height) || 900;
     let ang = Math.atan2(pointer.y - p.y, pointer.x - p.x);
     const lockTgt = acquireSoftLockTarget(p.x, p.y, ang);
     if (lockTgt) ang = Math.atan2(lockTgt.y - p.y, lockTgt.x - p.x);
     p.facing = Math.cos(ang) >= 0 ? 1 : -1;
+    p.slashCd = Math.max(p.slashCd || 0, 0.22);
     if (typeof setPlayerAnimState === "function") setPlayerAnimState("heavy", 0.36);
 
-    bladeShow.emit("aspect",{x:p.x,y:p.y,angle:ang,move:spec.short,variant:spec.key,color:spec.color});
     registerStyleAction("six_aspect", 115);
     enqueueSanqingEchoAction("six_aspect", { ang });
     stampNextShanheMantra(arena.player.x, arena.player.y);
@@ -1020,109 +1032,153 @@
     pushTelemetryInput(`✦六象·${spec.short}`, false);
     if (isSanctumDojoActive()) recordDojoDrillEvent("morph", spec.name);
 
-
     const bleedStacks = getCurioStacks(game, "curio_spear_bleed");
     const applyHitWithCurio = (e, rawD, postD, knockD) => {
       const pctBonus = bleedStacks > 0 ? Math.min(2600, Math.round(e.maxHp * 0.04 * bleedStacks)) : 0;
       e.swordMarks = Math.min(6, (e.swordMarks || 0) + 2);
       damageEnemy(e, Math.round(rawD + pctBonus), true, postD, ang, knockD, true);
     };
+    const hitDestructibleProps = (cx, cy, rad, dmgAmt, elemHint = null) => {
+      arena.props.slice().forEach(pr => {
+        if (pr.destructible && pr.hp > 0 && Math.hypot(pr.x - cx, pr.y - cy) < (pr.r || 32) + rad) {
+          damageBattleProp(pr, dmgAmt, elemHint);
+        }
+      });
+    };
 
-    if (wf === "sword" && !isHeavy) {
-      // 1. 飞剑 × 青莲疾剑式：【万剑游龙刺】 (7-stream rapid dragon-pierce darts + dash pierce)
-      Sound.slash(true, 2);
-      Sound.spatialSwordHum(p.x + Math.cos(ang) * 140);
-      p.x += Math.cos(ang) * 38; p.y += Math.sin(ang) * 24;
-      pushBladeArc(p.x, p.y, ang, 145, "#70ffe6", 1, true, "spear_thrust");
-      for (let i = -3; i <= 3; i++) {
-        const a = ang + i * 0.075;
-        arena.projectiles.push({
-          friendly: true, kind: "crescent", x: p.x + Math.cos(a) * 24, y: p.y + Math.sin(a) * 16,
-          vx: Math.cos(a) * 18.5, vy: Math.sin(a) * 18.5, ang: a, r: 48,
-          dmg: Math.round(st.atk * 0.72 * zenMult * samadhiBonus), postureDmg: 12, knock: 5, addMark: 1, life: 0.48,
-          pierced: new Set(), color: i % 2 === 0 ? "#70ffe6" : "#ffe28a"
+    let hitX = p.x + Math.cos(ang) * 105;
+    let hitY = p.y + Math.sin(ang) * 66;
+    let radius = 165;
+    const prevBucket = arena.currentDmgBucket;
+    arena.currentDmgBucket = "combo_morph";
+    try {
+      if (wf === "sword" && !isHeavy) {
+        // 1. 飞剑 × 青莲疾剑式：【万剑游龙刺】 (7-stream rapid dragon-pierce darts + clamped dash pierce)
+        Sound.slash(true, 2);
+        Sound.spatialSwordHum(p.x + Math.cos(ang) * 140);
+        const dashDest = clampToPlaza(p.x + Math.cos(ang) * 38, p.y + Math.sin(ang) * 24, cw, ch);
+        p.x = dashDest.x; p.y = dashDest.y;
+        hitX = p.x + Math.cos(ang) * 140;
+        hitY = p.y + Math.sin(ang) * 90;
+        radius = 150;
+        bladeShow.emit("aspect", { x: p.x, y: p.y, hitX, hitY, radius, angle: ang, move: spec.short, variant: spec.key, color: spec.color });
+        for (let i = -3; i <= 3; i++) {
+          const a = ang + i * 0.075;
+          arena.projectiles.push({
+            friendly: true, kind: "crescent", x: p.x + Math.cos(a) * 24, y: p.y + Math.sin(a) * 16,
+            vx: Math.cos(a) * 18.5, vy: Math.sin(a) * 18.5, ang: a, r: 48,
+            dmg: Math.round(st.atk * 0.72 * zenMult * samadhiBonus), postureDmg: 12, knock: 5, addMark: 1, life: 0.48,
+            pierced: new Set(), color: i % 2 === 0 ? "#70ffe6" : "#ffe28a"
+          });
+        }
+        hitDestructibleProps(p.x + Math.cos(ang) * 85, p.y + Math.sin(ang) * 54, 120, st.atk * 1.8 * zenMult * samadhiBonus);
+      } else if (wf === "sword" && isHeavy) {
+        // 2. 飞剑 × 玄重巨阙式：【巨阙开天斩】 (Colossal golden sky-cleaving greatsword slam)
+        p.hyperArmorTimer = 0.65;
+        Sound.coreSeverBoom();
+        Sound.drum(0.28);
+        arena.shake = Math.max(arena.shake, 16);
+        const ix = p.x + Math.cos(ang) * 96, iy = p.y + Math.sin(ang) * 62;
+        hitX = ix; hitY = iy; radius = 175;
+        bladeShow.emit("aspect", { x: p.x, y: p.y, hitX, hitY, radius, angle: ang, move: spec.short, variant: spec.key, color: spec.color });
+        addDecal(ix, iy + 14, ang, 94, "spider_crack");
+        spawnDistortionRing(ix, iy, 225, "#ffb84d");
+        arena.enemies.slice().forEach(e => {
+          if (e.hp > 0 && Math.hypot(e.x - ix, e.y - iy) < e.r + 175) {
+            applyHitWithCurio(e, st.atk * 3.15 * zenMult * samadhiBonus, 72, 16);
+          }
         });
-      }
-    } else if (wf === "sword" && isHeavy) {
-      // 2. 飞剑 × 玄重巨阙式：【巨阙开天斩】 (Colossal golden sky-cleaving greatsword slam)
-      p.hyperArmorTimer = 0.65;
-      Sound.coreSeverBoom();
-      Sound.drum(0.28);
-      arena.shake = Math.max(arena.shake, 16);
-      const ix = p.x + Math.cos(ang) * 96, iy = p.y + Math.sin(ang) * 62;
-      pushBladeArc(ix, iy, ang, 185, "#ffb84d", 1, true);
-      pushBladeArc(ix, iy, ang, 165, "#ffffff", -1, true);
-      addDecal(ix, iy + 14, ang, 94, "spider_crack");
-      spawnDistortionRing(ix, iy, 225, "#ffb84d");
-      arena.enemies.slice().forEach(e => {
-        if (e.hp > 0 && Math.hypot(e.x - ix, e.y - iy) < e.r + 175) {
-          applyHitWithCurio(e, st.atk * 3.15 * zenMult * samadhiBonus, 72, 16);
-        }
-      });
-    } else if (wf === "spear" && !isHeavy) {
-      // 3. 龙胆枪 × 青莲疾剑式：【百鸟朝凤·幻影疾刺】 (9 rapid fan-spread phoenix spear thrusts)
-      Sound.clang(1.32, 0.14);
-      Sound.slash(true, 1);
-      for (let i = -4; i <= 4; i++) {
-        const a = ang + i * 0.11;
-        const reach = 235;
-        arena.blinkStreaks.push({ x1: p.x, y1: p.y - 10, x2: p.x + Math.cos(a) * reach, y2: p.y + Math.sin(a) * reach * 0.64 - 10, t: 0, color: i % 2 === 0 ? "#80ffea" : "#ffe28a" });
-      }
-      pushBladeArc(p.x, p.y, ang, 168, "#80ffea", 1, true, "spear_thrust");
-      arena.enemies.slice().forEach(e => {
-        if (e.hp > 0 && Math.hypot(e.x - (p.x + Math.cos(ang) * 115), e.y - (p.y + Math.sin(ang) * 74)) < e.r + 165) {
-          if ((e.frontShieldHp || 0) > 0) e.frontShieldHp = 0;
-          applyHitWithCurio(e, st.atk * 2.85 * zenMult * samadhiBonus, 54, 9);
-        }
-      });
-    } else if (wf === "spear" && isHeavy) {
-      // 4. 龙胆枪 × 玄重巨阙式：【破军挑山·裂地贯星】 (Tectonic skyward launch + meteor crater slam)
-      p.hyperArmorTimer = 0.70;
-      p.z = 38; p.vz = 10.5;
-      Sound.meteorPlungeBoom();
-      const ix = p.x + Math.cos(ang) * 92, iy = p.y + Math.sin(ang) * 58;
-      arena.meteorBursts.push({ x: ix, y: iy + 8, r: 195, t: 0 });
-      addDecal(ix, iy + 16, 0, 92, "spider_crack");
-      spawnDistortionRing(ix, iy, 235, "#ffd166");
-      arena.enemies.slice().forEach(e => {
-        if (e.hp > 0 && Math.hypot(e.x - ix, e.y - iy) < e.r + 180) {
-          e.airborneZ = 54; e.airborneVz = 6.5;
-          applyHitWithCurio(e, st.atk * 3.35 * zenMult * samadhiBonus, 78, 14);
-        }
-      });
-    } else if (wf === "chakram" && !isHeavy) {
-      // 5. 回旋剑轮 × 青莲疾剑式：【日月双轮·引力聚怪旋涡】 (Twin Sun-Moon gravity vortex chakrams)
-      Sound.switchStanceChime(false);
-      const vx = p.x + Math.cos(ang) * 125, vy = p.y + Math.sin(ang) * 78;
-      if (!arena.hoverChakrams) arena.hoverChakrams = [];
-      [-28, 28].forEach((off, idx) => {
+        hitDestructibleProps(ix, iy, 175, st.atk * 2.8 * zenMult * samadhiBonus, samadhiBonus > 1 ? "fire" : null);
+      } else if (wf === "spear" && !isHeavy) {
+        // 3. 龙胆枪 × 青莲疾剑式：【百鸟朝凤·幻影疾刺】 (9 rapid fan-spread phoenix spear thrusts)
+        Sound.clang(1.32, 0.14);
+        Sound.slash(true, 1);
+        const ix = p.x + Math.cos(ang) * 115, iy = p.y + Math.sin(ang) * 74;
+        hitX = ix; hitY = iy; radius = 165;
+        bladeShow.emit("aspect", { x: p.x, y: p.y, hitX, hitY, radius, angle: ang, move: spec.short, variant: spec.key, color: spec.color });
+        arena.enemies.slice().forEach(e => {
+          if (e.hp > 0 && Math.hypot(e.x - ix, e.y - iy) < e.r + 165) {
+            if ((e.frontShieldHp || 0) > 0) {
+              e.frontShieldHp = 0;
+              Sound.shieldBreakSub();
+              bladeShow.emit("shield_break", { x: e.x, y: e.y - 14 });
+            }
+            applyHitWithCurio(e, st.atk * 2.85 * zenMult * samadhiBonus, 54, 9);
+          }
+        });
+        hitDestructibleProps(ix, iy, 165, st.atk * 2.5 * zenMult * samadhiBonus);
+      } else if (wf === "spear" && isHeavy) {
+        // 4. 龙胆枪 × 玄重巨阙式：【破军挑山·裂地贯星】 (Tectonic skyward launch + meteor crater slam)
+        p.hyperArmorTimer = 0.70;
+        p.z = 38; p.vz = 10.5;
+        Sound.meteorPlungeBoom();
+        const ix = p.x + Math.cos(ang) * 92, iy = p.y + Math.sin(ang) * 58;
+        hitX = ix; hitY = iy; radius = 180;
+        bladeShow.emit("aspect", { x: p.x, y: p.y, hitX, hitY, radius, angle: ang, move: spec.short, variant: spec.key, color: spec.color });
+        arena.meteorBursts.push({ x: ix, y: iy + 8, r: 195, t: 0 });
+        addDecal(ix, iy + 16, 0, 92, "spider_crack");
+        spawnDistortionRing(ix, iy, 235, "#ffd166");
+        arena.enemies.slice().forEach(e => {
+          if (e.hp > 0 && Math.hypot(e.x - ix, e.y - iy) < e.r + 180) {
+            if (!e.isBoss && !e.isTitan && !e.isDummy) {
+              e.airborneZ = 54; e.airborneVz = 6.5;
+            }
+            applyHitWithCurio(e, st.atk * 3.35 * zenMult * samadhiBonus, 78, 14);
+          }
+        });
+        hitDestructibleProps(ix, iy, 180, st.atk * 2.8 * zenMult * samadhiBonus, samadhiBonus > 1 ? "fire" : null);
+      } else if (wf === "chakram" && !isHeavy) {
+        // 5. 回旋剑轮 × 青莲疾剑式：【日月双轮·引力聚怪旋涡】 (Twin Sun-Moon gravity vortex chakrams)
+        Sound.switchStanceChime(false);
+        const vx = p.x + Math.cos(ang) * 125, vy = p.y + Math.sin(ang) * 78;
+        hitX = vx; hitY = vy; radius = 122;
+        bladeShow.emit("aspect", { x: p.x, y: p.y, hitX, hitY, radius, angle: ang, move: spec.short, variant: spec.key, color: spec.color });
+        if (!arena.hoverChakrams) arena.hoverChakrams = [];
+        [-28, 28].forEach((off, idx) => {
+          arena.hoverChakrams.push({
+            x: vx + off, y: vy, r: 122, rot: idx * 1.5, life: 3.1, tickCd: 0.02,
+            gravityPull: 0.34,
+            dmg: Math.round(st.atk * 0.86 * zenMult * samadhiBonus),
+            color: idx === 0 ? "#ffe28a" : "#70ffe6"
+          });
+        });
+        while (arena.hoverChakrams.length > 6) arena.hoverChakrams.shift();
+        spawnDistortionRing(vx, vy, 195, "#d69eff");
+        hitDestructibleProps(vx, vy, 122, st.atk * 1.6 * zenMult * samadhiBonus, "wind");
+      } else {
+        // 6. 回旋剑轮 × 玄重巨阙式：【乾坤巨轮·重碾破甲锯】 (Colossal armor-shredding Qiankun heavy saw)
+        p.hyperArmorTimer = 0.65;
+        Sound.shieldBreakSub();
+        Sound.clang(0.85, 0.18);
+        const vx = p.x + Math.cos(ang) * 112, vy = p.y + Math.sin(ang) * 70;
+        hitX = vx; hitY = vy; radius = 160;
+        bladeShow.emit("aspect", { x: p.x, y: p.y, hitX, hitY, radius, angle: ang, move: spec.short, variant: spec.key, color: spec.color });
+        if (!arena.hoverChakrams) arena.hoverChakrams = [];
         arena.hoverChakrams.push({
-          x: vx + off, y: vy, r: 122, rot: idx * 1.5, life: 3.1, tickCd: 0.02,
-          gravityPull: 0.34,
-          dmg: Math.round(st.atk * 0.86 * zenMult * samadhiBonus),
-          color: idx === 0 ? "#ffe28a" : "#70ffe6"
+          x: vx, y: vy, r: 148, rot: 0, life: 3.4, tickCd: 0.02,
+          heavySaw: true, gravityPull: 0.22,
+          dmg: Math.round(st.atk * 1.28 * zenMult * samadhiBonus),
+          color: "#ff9f43"
         });
-      });
-      spawnDistortionRing(vx, vy, 195, "#d69eff");
-    } else {
-      // 6. 回旋剑轮 × 玄重巨阙式：【乾坤巨轮·重碾破甲锯】 (Colossal armor-shredding Qiankun heavy saw)
-      p.hyperArmorTimer = 0.65;
-      Sound.shieldBreakSub();
-      Sound.clang(0.85, 0.18);
-      const vx = p.x + Math.cos(ang) * 112, vy = p.y + Math.sin(ang) * 70;
-      if (!arena.hoverChakrams) arena.hoverChakrams = [];
-      arena.hoverChakrams.push({
-        x: vx, y: vy, r: 148, rot: 0, life: 3.4, tickCd: 0.02,
-        heavySaw: true, gravityPull: 0.22,
-        dmg: Math.round(st.atk * 1.28 * zenMult * samadhiBonus),
-        color: "#ff9f43"
-      });
-      arena.enemies.slice().forEach(e => {
-        if (e.hp > 0 && Math.hypot(e.x - vx, e.y - vy) < e.r + 160) {
-          e.frontShieldHp = 0; e.wardHp = 0;
-          applyHitWithCurio(e, st.atk * 2.45 * zenMult * samadhiBonus, 68, 6);
-        }
-      });
+        while (arena.hoverChakrams.length > 6) arena.hoverChakrams.shift();
+        arena.enemies.slice().forEach(e => {
+          if (e.hp > 0 && Math.hypot(e.x - vx, e.y - vy) < e.r + 160) {
+            if ((e.frontShieldHp || 0) > 0 || (e.wardHp || 0) > 0) {
+              bladeShow.emit("shield_break", { x: e.x, y: e.y - 14 });
+            }
+            e.frontShieldHp = 0; e.wardHp = 0;
+            applyHitWithCurio(e, st.atk * 2.45 * zenMult * samadhiBonus, 68, 6);
+          }
+        });
+        hitDestructibleProps(vx, vy, 160, st.atk * 2.4 * zenMult * samadhiBonus, "wind");
+      }
+      if (samadhiBonus > 1) {
+        const fPos = clampToPlaza(hitX, hitY, cw, ch);
+        arena.fireZones.push({ x: fPos.x, y: fPos.y, r: 105, life: 4.8, tickCd: 0.1 });
+        addFloat("🔥 三昧真火 · 灼烧炎域！", fPos.x, fPos.y - 54, "#ff9f43", 17, true);
+      }
+    } finally {
+      arena.currentDmgBucket = prevBucket;
     }
   }
 
@@ -1303,6 +1359,7 @@
       progress: 0,
       spawnCd: 0.5,
       laserCd: 2.2,
+      shieldCd: 0,
       bossSpawned: false,
       deflectedCount: 0,
       barrelRolls: 0,
@@ -1318,7 +1375,7 @@
 
     // Spawn vanguard Sky-Patrol Thunder-Roc Escorts immediately!
     spawnCloudSeaAerialWave(false);
-    showBossCutIn("enemy_roc_sky_general", "九霄云海 · 高速御剑破阵", "左键攒射万剑追踪齐射 · 空格【滚筒侧闪】穿天雷激光网 · 右键/E【太虚剑盾】原路震回漫天法球！");
+    showBossCutIn("enemy_roc_sky_general", "九霄云海 · 高速御剑破阵", "左键攒射万剑追踪齐射 · 空格【滚筒侧闪】穿天雷激光网 · 右键【太虚剑盾】原路震回漫天法球！");
     updateBossBannerAndRecallOrb();
     updateHud();
   }
@@ -1389,6 +1446,16 @@
     const cf = arena.cloudFlight;
     if (!cf || !cf.active || !game) return false;
     const p = arena.player;
+    if (isDeflectFocus) {
+      if ((cf.shieldCd || 0) > 0) {
+        duelControl.speak("太虚剑盾调息 " + cf.shieldCd.toFixed(1) + " 秒");
+        return false;
+      }
+      cf.shieldCd = 0.9;
+    } else {
+      if ((p.dashCd || 0) > 0) return false;
+      p.dashCd = 0.72;
+    }
     const st = getCombatStats(game);
     p.barrelRollTimer = 0.46;
     p.skyDeflectTimer = 0.78;
@@ -1449,12 +1516,16 @@
     Sound.slash(false, 1);
     registerStyleAction("light", 38);
 
-    // 1. 3-stream forward Sword-Qi Rapid Barrage (`万剑弹幕攒射`)
-    [-18, 0, 18].forEach((oy, idx) => {
+    // 1. 3-stream forward Sword-Qi Rapid Barrage (`万剑弹幕攒射`), gently aimed toward pointer (±0.55 rad)
+    const rawAim = Math.atan2(pointer.y - p.y, Math.max(40, pointer.x - p.x));
+    const aimBase = Math.max(-0.55, Math.min(0.55, rawAim));
+    [-0.08, 0, 0.08].forEach((aOff, idx) => {
+      const a = aimBase + aOff;
+      const oy = (idx - 1) * 18;
       arena.projectiles.push({
         friendly: true, kind: "crescent",
-        x: p.x + 36, y: p.y + oy - 18,
-        vx: 20.5, vy: oy * 0.06, ang: 0, r: 38,
+        x: p.x + Math.cos(a) * 36, y: p.y + oy - 18 + Math.sin(a) * 18,
+        vx: Math.cos(a) * 20.5, vy: Math.sin(a) * 20.5, ang: a, r: 38,
         dmg: Math.round(st.atk * 0.85), postureDmg: 9, knock: 3, addMark: 1, life: 0.72,
         pierced: new Set(), color: idx === 1 ? "#ffe28a" : "#70ffe6"
       });
@@ -1486,6 +1557,7 @@
 
     cf.scrollX += dt * 680;
     cf.progress = Math.min(100, cf.progress + dt * 9.5);
+    cf.shieldCd = Math.max(0, (cf.shieldCd || 0) - dt);
     p.z = 42 + Math.sin(performance.now() * 0.006) * 7;
     if (p.barrelRollTimer > 0) {
       p.barrelRollTimer = Math.max(0, p.barrelRollTimer - dt);

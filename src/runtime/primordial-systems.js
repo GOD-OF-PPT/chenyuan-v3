@@ -192,10 +192,7 @@
     if (!guardActionRealm("astral")) return false;
     if (arena.astralForm && arena.astralForm.active) {
       // Already in Astral Form -> unleash Star-River Sword-Finger Bombardment (`星河剑指轰击`)!
-      if ((arena.astralBombCd || 0) > 0) return false;
-      arena.astralBombCd = 2.6;
-      castAstralStarRiverBombardment();
-      return true;
+      return Boolean(castAstralStarRiverBombardment());
     }
     if ((arena.astralCd || 0) > 0) {
       showToast(`法天象地调息中 (${arena.astralCd.toFixed(1)}s)`);
@@ -259,7 +256,12 @@
 
   function castAstralStarRiverBombardment() {
     const af = arena.astralForm;
-    if (!af || !af.active || !game) return;
+    if (!af || !af.active || !game) return false;
+    if ((arena.astralBombCd || 0) > 0) {
+      duelControl.speak("星河轰落调息 " + arena.astralBombCd.toFixed(1) + " 秒");
+      return false;
+    }
+    arena.astralBombCd = 2.6;
     const p = arena.player;
     const st = getCombatStats(game);
     Sound.thunderCrack();
@@ -382,6 +384,10 @@
   // ==================== PILLAR 2: MYTHIC MOUNT COMBAT (`山海神兽灵骑 · J键冲锋 & 跃马坠星劈`) ====================
   function triggerMythicMountAction() {
     if (!game) return false;
+    if (arena.cloudFlight && arena.cloudFlight.active) {
+      showToast("九霄云海空战中无法召唤地面灵骑！");
+      return false;
+    }
     if (!guardActionRealm("mount")) return false;
     if ((arena.mountCd || 0) > 0) {
       showToast(`灵骑冲锋调息中 (${arena.mountCd.toFixed(1)}s)`);
@@ -424,13 +430,13 @@
     if (mSpec.id === "qilin") {
       arena.fireZones.push({ x: p.x + Math.cos(ang) * 55, y: p.y + Math.sin(ang) * 35, r: 92, life: 4.5, tickCd: 0.1 });
     } else if (mSpec.id === "qingluan") {
-      [-0.32, -0.16, 0.16, 0.32].forEach(off => {
+      [-0.48, -0.34, -0.20, -0.07, 0.07, 0.20, 0.34, 0.48].forEach((off, idx) => {
         const a = ang + off;
         arena.projectiles.push({
           friendly: true, kind: "crescent", x: p.x, y: p.y - 12,
-          vx: Math.cos(a) * 17.5, vy: Math.sin(a) * 17.5, ang: a, r: 46,
-          dmg: Math.round(st.atk * 1.18), postureDmg: 15, knock: 6, addMark: 1, life: 0.55,
-          pierced: new Set(), color: "#70ffe6"
+          vx: Math.cos(a) * 17.5, vy: Math.sin(a) * 17.5, ang: a, r: 44,
+          dmg: Math.round(st.atk * 0.92), postureDmg: 12, knock: 5, addMark: 1, life: 0.55,
+          pierced: new Set(), color: idx % 2 === 0 ? "#70ffe6" : "#ff9f43"
         });
       });
     }
@@ -489,8 +495,10 @@
 
     arena.enemies.slice().forEach(e => {
       if (e.hp > 0 && Math.hypot(e.x - crashX, e.y - crashY) < e.r + 165) {
-        e.airborneZ = 48;
-        e.airborneVz = 5.8;
+        if (!e.isBoss && !e.isTitan && !e.isDummy) {
+          e.airborneZ = 48;
+          e.airborneVz = 5.8;
+        }
         e.swordMarks = Math.min(6, (e.swordMarks || 0) + 2);
         damageEnemy(e, Math.round(st.atk * 2.95), true, 56, ang, 11, true);
       }
@@ -505,16 +513,36 @@
   function deployOrCycleQimenArray() {
     if (!game) return false;
     if (!guardActionRealm("qimen")) return false;
+    const p = arena.player;
+    const existing = arena.qimenArray;
+    if (existing && existing.active) {
+      if ((existing.shiftCd || 0) > 0) {
+        showToast(`奇门转门调息中 (${existing.shiftCd.toFixed(1)}s)`);
+        return false;
+      }
+      const nextIdx = ((arena.qimenGateIdx || 0) + 1) % QIMEN_GATES.length;
+      arena.qimenGateIdx = nextIdx;
+      const gate = QIMEN_GATES[nextIdx];
+      existing.gate = gate;
+      existing.shiftCd = 1.8;
+      existing.tickCd = 0.15;
+      Sound.bianzhong(587.33 + nextIdx * 45, 0.10);
+      Sound.qiOrb(3);
+      addRipple(existing.x, existing.y + 6, existing.r, gate.color);
+      registerStyleAction("qimen", 54);
+      pushTelemetryInput(`☯转门·${gate.short.slice(3)}`, false);
+      addFloat(`☯ 奇门转门 · 【${gate.name}】(${gate.sub})！`, p.x, p.y - 62, gate.color, 19, true);
+      syncV22TacticalDock();
+      updateHud();
+      return true;
+    }
     if ((arena.qimenCd || 0) > 0) {
       showToast(`奇门阵盘调息中 (${arena.qimenCd.toFixed(1)}s)`);
       return false;
     }
     if (!consumePlayerMp(22, "奇门八门阵")) return false;
     arena.qimenCd = 12.0;
-    const p = arena.player;
-    const nextIdx = arena.qimenArray && arena.qimenArray.active
-      ? ((arena.qimenGateIdx || 0) + 1) % QIMEN_GATES.length
-      : (arena.qimenGateIdx || 0) % QIMEN_GATES.length;
+    const nextIdx = (arena.qimenGateIdx || 0) % QIMEN_GATES.length;
     arena.qimenGateIdx = nextIdx;
     const gate = QIMEN_GATES[nextIdx];
 
@@ -527,6 +555,7 @@
       rot: 0,
       life: 10.0,
       maxLife: 10.0,
+      shiftCd: 1.8,
       tickCd: 0.15,
       enchantedCount: 0,
       resonated: false
@@ -545,7 +574,7 @@
 
   function triggerQimenResonanceNova() {
     const qa = arena.qimenArray;
-    if (!qa || !qa.active || !game) return false;
+    if (!qa || !qa.active || qa.resonated || !game) return false;
     const p = arena.player;
     if (Math.hypot(p.x - qa.x, (p.y - qa.y) / 0.62) > qa.r + 65) return false;
     const st = getCombatStats(game);
@@ -594,6 +623,16 @@
           arena.enemies.forEach(e => {
             if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 145) e.chillTimer = Math.max(e.chillTimer || 0, 2.2);
           });
+        } else if (mId === "qilin") {
+          const movedDist = Math.hypot(p.x - (arena.mountState.lastTrailX ?? p.x), p.y - (arena.mountState.lastTrailY ?? p.y));
+          if (movedDist > 26 || arena.mountState.lastTrailX === undefined) {
+            arena.mountState.lastTrailX = p.x;
+            arena.mountState.lastTrailY = p.y;
+            if (arena.fireZones.length < 10) {
+              arena.fireZones.push({ x: p.x, y: p.y + 8, r: 58, life: 2.6, tickCd: 0.18 });
+            }
+            spawnSparks(p.x, p.y + 12, 4, 0, 6.28, "#ff9f43");
+          }
         }
       }
     }
@@ -601,6 +640,7 @@
     // Step Active Qimen Eight-Gates Field Array
     const qa = arena.qimenArray;
     if (!qa || !qa.active) { syncV22TacticalDock(); return; }
+    qa.shiftCd = Math.max(0, (qa.shiftCd || 0) - dt);
     qa.life -= dt;
     qa.rot += dt * 1.35;
     if (qa.life <= 0) {
@@ -1180,7 +1220,7 @@
       Sound.fanfare();
       spawnDistortionRing(c2.x, c2.y, 170, sp.color);
       addFloat(`👥 太虚同游开启 · 2P【${sp.name}】同屏参战！`, c2.x, c2.y - 58, sp.color, 19, true);
-      showToast(`👥 已开启【本地双人同屏共斗】！2P【${sp.name}】支持 IJKL/方向键/小键盘移动，P/;/小键盘0出招（松手自动智能拉剑网协战），按 [ 键切换已结缘 2P 伙伴（共 ${roster.length} 位）！`);
+      showToast(`👥 已开启【本地双人同屏共斗】！2P【${sp.name}】支持 IJKL/方向键/小键盘移动，; / ' / 小键盘0 出招（松手自动智能拉剑网协战），按 [ 键切换已结缘 2P 伙伴（共 ${roster.length} 位）！`);
     } else {
       showToast("已切回单人操控模式（按 ] 键可随时重开 1P+2P 双人同屏共斗）");
     }
