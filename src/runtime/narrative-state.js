@@ -1,16 +1,5 @@
   // ==================== 5C. CINEMATIC STORY DIALOGUE SCRIPTS ====================
   const CHAPTER_CUTSCENES = {
-    opening_scroll: [
-      { art: "char_shen", role: "青岚破庙", speaker: "沈清禾", text: "别走近那盏灯！它们循着火光来的。……你也听见那阵铃声了？" },
-      { art: "char_player", role: "檐下过客", speaker: "顾长青", text: "是我剑匣里的断玉在响。姑娘，你的脚怎么了？" },
-      { art: "char_shen", role: "青云药庐", speaker: "沈清禾", text: "叫狼爪划了一下。小心它们眼里的金光，跟天门落下的碎玉一个颜色。" },
-      { art: "char_player", role: "檐下过客", speaker: "顾长青", text: "往我身后退。等我出剑，你就往庙里跑。", finalBtnLabel: "拔剑入雨 ▸" }
-    ],
-    prologue_rescue: [
-      { art: "char_shen", role: "青云药庐 · 悬壶医修", speaker: "沈清禾", text: "刚才那头狼，腿上还缠着我去年给它扎的布条。它认得我的。" },
-      { art: "char_player", role: "青岚山野 · 问道少年", speaker: "顾长青", text: "它扑过来时，眉心有片金色的东西。你先拿这枚回春丹止血。" },
-      { art: "char_shen", role: "青云药庐 · 悬壶医修", speaker: "沈清禾", text: "我叫沈清禾。顺着那串爪印能找到狼王。临走前，把石阶上亮着的两朵莲花挑一朵带上吧。" }
-    ],
     enter_sect: [
       { art: "char_lu", role: "青云山门 · 传功执事", speaker: "陆玄松", text: "我是青云宗陆玄松。山脚那口钟敲了一宿，守门的石卫却连自家弟子都认不得了。" },
       { art: "char_lu", role: "青云山门 · 传功执事", speaker: "陆玄松", text: "它还肯听钟声。趁钟响换条路走，按 9 能看五层星图，先挑处好天气。" }
@@ -141,6 +130,8 @@
   };
 
   function resolveCutsceneLines(key, g) {
+    const special=theatre.script(key,g);
+    if(special)return special;
     const ch = (g && g.choices) ? g.choices : {};
     const aids = (g && g.aids) ? g.aids : {};
     if (key === "enter_vanguard") return CHAPTER_CUTSCENES_VARIANTS.enter_terrace_vol5;
@@ -159,7 +150,7 @@
     return CHAPTER_CUTSCENES[key] || null;
   }
 
-  function playCustomDialogueLines(lines, onFinish = null) {
+  function playCustomDialogueLines(lines, onFinish = null, scene = "") {
     if (!lines || !lines.length) {
       if (onFinish) onFinish();
       return;
@@ -179,14 +170,15 @@
     }
     clearTransientInputs();
     cutscene.inputGuardUntil = performance.now() + DIALOGUE_INPUT_GUARD_MS;
+    theatre.begin(lines,scene);
     cutscene.active = true;
     cutscene.lines = lines;
     cutscene.idx = 0;
     let finishFired = false;
-    cutscene.onFinish = typeof onFinish === "function" ? () => {
+    cutscene.onFinish = typeof onFinish === "function" ? (gift) => {
       if (finishFired) return;
       finishFired = true;
-      onFinish();
+      if(gift)onFinish(gift);else onFinish();
     } : null;
     if (!cutscenePauseToken) cutscenePauseToken = acquirePauseToken("cutscene", "dialogue");
     if (typeof updateComboRankSeal === "function") updateComboRankSeal();
@@ -196,7 +188,7 @@
 
   function playCutscene(key, onFinish = null) {
     if (!game) return;
-    if (game.seenCutscenes && game.seenCutscenes[key]) {
+    if (game.seenCutscenes && game.seenCutscenes[key] && !(key==="prologue_rescue"&&!game.openingChoice) && !(key==="opening_scroll"&&!game.raincrest)) {
       if (onFinish) onFinish();
       return;
     }
@@ -206,8 +198,8 @@
       return;
     }
     if (!game.seenCutscenes) game.seenCutscenes = {};
-    game.seenCutscenes[key] = true;
-    playCustomDialogueLines(seq, onFinish);
+    if (key!=="opening_scroll") game.seenCutscenes[key] = true;
+    playCustomDialogueLines(seq, onFinish, key);
   }
 
   function canAffordStoryOpt(g, opt) {
@@ -231,22 +223,11 @@
     if (!npc) return false;
     closeModal();
     closeDrawer();
-    const ks = getKarmaState(game);
-    const karmaNote = ks.mode === "demonic"
-      ? "（对方望向你周身血煞剑气，神色微凝却仍以礼相待）"
-      : ks.mode === "righteous"
-        ? "（对方感你太清正气，眼中露出欣然之意）"
-        : "";
+    const lines = theatre.words[stSpec.id];
     playCustomDialogueLines([
-      {
-        art: npc.art,
-        role: `${npc.role} · 第${stSpec.chapter}卷 · ${getStoryLocationLabel(stSpec.location)}`,
-        speaker: npc.name,
-        text: `${stSpec.body}${karmaNote ? " " + karmaNote : ""}`,
-        storyId: stSpec.id,
-        choices: stSpec.options
-      }
-    ], onFinish);
+      {art:npc.art,role:npc.role,speaker:npc.name,text:lines?.[0]||stSpec.body,
+       storyId:stSpec.id,choices:stSpec.options}
+    ],onFinish,"meeting");
     return true;
   }
 
@@ -294,7 +275,7 @@
       game.journal.unshift(`【故人机缘 · ${NPC_META[stSpec.npc].name}】《${stSpec.name}》：${opt.label}`);
     }
     Sound.fanfare();
-    showToast(opt.result || "故人盟契已成！");
+    if(!fromPortraitBar)showToast(opt.result || "故人盟契已成！");
     queueNewUnlockCardsForState(game);
     saveGame();
     updateHud();
@@ -303,16 +284,12 @@
     if (fromPortraitBar && npc) {
       const kp = COMPANION_KEEPSAKES[stSpec.npc];
       const newTier = getCompanionBondTier(game, stSpec.npc);
-      const tierLine = newTier > prevTier ? `（羁绊晋升：【${kp.tierTitles[newTier]}】${newTier >= 3 ? ` · 信物【${kp.keepsake}】已觉醒！` : ""}）` : "";
-      playCustomDialogueLines([
-        {
-          art: npc.art,
-          role: `${npc.role} · 盟契已成`,
-          speaker: npc.name,
-          text: `${opt.result || "故人盟契已成！"}${tierLine}`,
-          finalBtnLabel: "礼成收卷 ▸"
-        }
-      ]);
+      const choiceIndex=stSpec.options.findIndex(option=>option.id===oid);
+      const answer=theatre.words[sid]?.[choiceIndex+1] || opt.result;
+      const tierLine=newTier>prevTier?"  ·  "+kp.tierTitles[newTier]+(newTier>=3?" · 信物「"+kp.keepsake+"」":""):"";
+      const follow=cutscene.onFinish;
+      playCustomDialogueLines([{art:npc.art,role:npc.role,speaker:npc.name,text:answer,storyId:sid,
+        aside:opt.detail+tierLine,finalBtnLabel:"告辞"}],follow,"answer");
     } else if (drawerOpen) {
       renderDrawerContent();
     }
@@ -336,11 +313,12 @@
       const prevCutTok = cutscenePauseToken;
       cutscenePauseToken = null;
       releasePauseToken(prevCutTok);
+      const gift=theatre.finish();
       const cb = cutscene.onFinish;
       const savedTrigger = cutscene.triggerEl;
       cutscene.onFinish = null;
       cutscene.triggerEl = null;
-      if (cb) cb();
+      if (cb) cb(gift);
       renderOnboardingCoach();
       if (typeof renderQuestTracker === "function") renderQuestTracker();
       if (typeof updateComboRankSeal === "function") updateComboRankSeal();
@@ -351,61 +329,8 @@
       }
       return;
     }
-    const line = cutscene.lines[cutscene.idx];
-    Sound.dialogueCue();
-    const plate = document.getElementById("story-plate");
-    const intro = cutscene.lines === CHAPTER_CUTSCENES.opening_scroll;
-    const place = arena.sanctumMode ? "听雨洞府" : ["青岚山雨","青云山门","照影寒潭","古修剑冢","九霄天门"][arena.stageIdx];
-    document.getElementById("story-place").textContent = intro ? "第一卷　山雨初鸣" : (place || "山河故人");
-    plate.style.backgroundImage = intro && cutscene.idx < 3 ? `url(${ART.scene_opening})` : "none";
-    document.getElementById("dlg-portrait-img").alt = line.speaker;
-    document.getElementById("dlg-portrait-img").src = ART[line.art] || ART.char_player;
-    document.getElementById("dlg-role-seal").textContent = line.role;
-    document.getElementById("dlg-speaker-name").textContent = line.speaker === "顾长青" ? (game ? game.name : "顾长青") : line.speaker;
-    document.getElementById("dlg-text-content").textContent = line.text;
-
-    const chBox = document.getElementById("dlg-choices-box");
-    const nextBtn = document.getElementById("btn-dlg-next");
-    const skipBtn = document.getElementById("btn-dlg-skip");
-    if (line.choices && line.choices.length && chBox) {
-      cutscene.inputGuardUntil = Math.max(cutscene.inputGuardUntil || 0, performance.now() + DIALOGUE_INPUT_GUARD_MS);
-      if (typeof captureHeldKeysInto === "function") {
-        captureHeldKeysInto(cutscene.heldKeysUntilRelease);
-      }
-      chBox.style.display = "flex";
-      chBox.innerHTML = line.choices.map(o => {
-        const ok = canAffordStoryOpt(game, o);
-        return `<button type="button" class="dlg-choice-btn" data-story-bar-id="${escapeHtml(line.storyId)}" data-story-bar-opt="${escapeHtml(o.id)}" ${ok ? "" : "disabled"}>
-          <div style="display:flex;flex-direction:column;gap:2px;">
-            <strong style="font-size:12.5px;color:#fff3c4;">${escapeHtml(o.label)}</strong>
-            <span style="font-size:10.5px;color:#80ffea;">${escapeHtml(o.detail)}</span>
-          </div>
-          <span class="tag-chip ${ok ? "done" : ""}">${ok ? "抉择 ▸" : "灵材不足"}</span>
-        </button>`;
-      }).join("");
-      if (nextBtn) nextBtn.style.display = "none";
-      if (skipBtn) skipBtn.textContent = "暂缓离开";
-    } else {
-      if (chBox) { chBox.innerHTML = ""; chBox.style.display = "none"; }
-      if (nextBtn) {
-        nextBtn.style.display = "inline-flex";
-        const rawLabel = line.finalBtnLabel || (cutscene.idx >= cutscene.lines.length - 1 ? "拔剑启程 ▸" : "继续 ▸");
-        nextBtn.textContent = `Enter ${rawLabel}`;
-      }
-      if (skipBtn) skipBtn.textContent = "跳过";
-    }
-    bar.classList.add("open");
+    theatre.render(cutscene.lines[cutscene.idx]);
     renderOnboardingCoach();
-    const firstChoice = (line.choices && line.choices.length && chBox)
-      ? chBox.querySelector(".dlg-choice-btn:not([disabled])")
-      : null;
-    if (firstChoice && typeof firstChoice.focus === "function") {
-      try { firstChoice.focus({ preventScroll: true }); } catch (e) {}
-    } else if (nextBtn && nextBtn.style.display !== "none" && !nextBtn.disabled) {
-      try { nextBtn.focus({ preventScroll: true }); } catch (e) {}
-    } else {
-      focusDialogSafely(bar);
-    }
   }
 
   function advanceCutscene(skipAll = false) {
@@ -1027,10 +952,10 @@
 
   const PLAYABLE_COMPANIONS = {
     player: { id: "player", name: "顾长青", title: "太虚剑主", avatar: "char_player", sprite: "actor_player_battle", color: "#4ad2b8", tagMove: "万剑归宗入场斩", atkMult: 1.0, hasteMult: 1.0 },
-    shen:   { id: "shen",   name: "沈清禾", title: "青莲灵剑", avatar: "actor_shen",  sprite: "actor_shen",          color: "#70ffe6", tagMove: "青莲净世剑澜",   atkMult: 1.06, hasteMult: 1.15 },
-    pei:    { id: "pei",    name: "裴照",   title: "惊鸿重枪", avatar: "actor_pei",   sprite: "actor_pei",           color: "#80ecff", tagMove: "惊鸿破军龙枪",   atkMult: 1.24, hasteMult: 0.96 },
-    lu:     { id: "lu",     name: "陆玄松", title: "紫微雷符", avatar: "actor_lu",    sprite: "actor_lu",            color: "#ffe28a", tagMove: "紫微天罡落雷阵", atkMult: 1.14, hasteMult: 1.05 },
-    yan:    { id: "yan",    name: "砚尘",   title: "太虚影刃", avatar: "actor_yan",   sprite: "actor_yan",           color: "#d69eff", tagMove: "太虚暗影十字斩", atkMult: 1.18, hasteMult: 1.22 }
+    shen:   { id: "shen",   name: "沈清禾", title: "青莲灵剑", avatar: "char_shen",  sprite: "actor_shen",          color: "#70ffe6", tagMove: "青莲净世剑澜",   atkMult: 1.06, hasteMult: 1.15 },
+    pei:    { id: "pei",    name: "裴照",   title: "惊鸿重枪", avatar: "char_pei",   sprite: "actor_pei",           color: "#80ecff", tagMove: "惊鸿破军龙枪",   atkMult: 1.24, hasteMult: 0.96 },
+    lu:     { id: "lu",     name: "陆玄松", title: "紫微雷符", avatar: "char_lu",    sprite: "actor_lu",            color: "#ffe28a", tagMove: "紫微天罡落雷阵", atkMult: 1.14, hasteMult: 1.05 },
+    yan:    { id: "yan",    name: "砚尘",   title: "太虚影刃", avatar: "char_yan",   sprite: "actor_yan",           color: "#d69eff", tagMove: "太虚暗影十字斩", atkMult: 1.18, hasteMult: 1.22 }
   };
 
   // Catmull-Rom 2D Spline Evaluator for Smooth Ink-Silk Ribbon Slash Trails (`水墨丝绸流体刀光曲面细分`)

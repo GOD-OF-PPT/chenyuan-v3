@@ -305,7 +305,7 @@
     registerStyleAction("sanqing", 155);
     pushTelemetryInput("☯一气化三清·双法身降临!", false);
     showBossCutIn("clone_yuqing_cyan", "无上神通 ·【一气化三清】", "玉清青莲(80ms)与上清紫电(160ms)双法身同步复刻万般剑诀；再按 4 键瞬发【移形换位·三清归元斩】！", { isPlayerUlt: true, cutInKey: "ult_sanqing" });
-    addFloat("☯ 一气化三清 · 玉清/上清法身同击 (12s)！", p.x, p.y - 72, "#80ffea", 20, true);
+    addFloat("☯ 三清同击 · 10 秒", p.x, p.y - 72, "#80ffea", 20, true);
     syncV24GenesisDock();
     updateHud();
     return true;
@@ -2055,9 +2055,11 @@
     // Keep Wooden Dummy anchored cleanly & immortal
     const canvas = document.getElementById("fx-canvas");
     const w = canvas.width || 1440, h = canvas.height || 900;
-    const anchor = clampToPlaza(w * 0.54, h * 0.54, w, h);
-    e.x += (anchor.x - e.x) * 0.18;
-    e.y += (anchor.y - e.y) * 0.18;
+    const track=e.sparTrack;
+    const anchor = track ? clampToPlaza(w*track.x,h*track.y,w,h) : clampToPlaza(w * 0.54, h * 0.54, w, h);
+    const pull=track?.026:.18;
+    e.x += (anchor.x - e.x) * pull;
+    e.y += (anchor.y - e.y) * pull;
     if (e.hp < e.maxHp * 0.35) e.hp = e.maxHp;
 
     if (e.state === "stun") {
@@ -2169,13 +2171,13 @@
     arena.shake = 18;
 
     if (arch === "thunder") {
-      if (portEl) portEl.src = ART.char_player;
+      if (portEl) portEl.src = ART.portrait_player;
       if (schEl) schEl.textContent = "紫霄雷体真传";
       if (titEl) titEl.textContent = "九霄紫雷神罚";
       if (subEl) subEl.textContent = "九柱紫金神雷轰顶 · 灵泉尽化雷池麻痹";
       arena.flash = 0.42; arena.flashColor = "#e5c8ff";
     } else if (arch === "companion") {
-      if (portEl) portEl.src = ART.char_shen;
+      if (portEl) portEl.src = ART.portrait_shen;
       if (schEl) schEl.textContent = "红尘同心真传";
       if (titEl) titEl.textContent = "三才诛仙合璧阵";
       if (subEl) subEl.textContent = "故人三角结阵 · 万花青莲剑芒贯天";
@@ -2185,7 +2187,7 @@
         summonAllyCoop();
       }
     } else {
-      if (portEl) portEl.src = ART.char_player;
+      if (portEl) portEl.src = ART.portrait_player;
       if (schEl) schEl.textContent = "万剑归宗真传";
       if (titEl) titEl.textContent = "太虚万剑朝宗";
       if (subEl) subEl.textContent = "三十六天罡剑雨破界 · 瞬碎万妖护阵";
@@ -2483,7 +2485,7 @@
       location: "wilderness",
       elapsedMonths: 0,
       startAgeMonths: 216,
-      openingChoice: null,
+      openingChoice: null, raincrest:null, firstCrest:null,
       school: "sword",
       learned: ["sword_mind", "sword_build", "sword_release", "talisman_mind", "talisman_build", "talisman_release"],
       loadout: { mind: "sword_mind", builder: "sword_build", finisher: "sword_release", relic: null },
@@ -2577,6 +2579,8 @@
     const base = createFreshGame(safeText(raw && raw.name, "顾长青"), raw && typeof raw.perk === "string" ? raw.perk : "sword_bone", rawCal);
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
     const g = safeAssignPlain({}, base, raw);
+    g.raincrest=["crane","carp"].includes(raw.raincrest)?raw.raincrest:(g.openingChoice?"crane":null);
+    g.firstCrest=["crane","carp"].includes(raw.firstCrest)?raw.firstCrest:g.raincrest;
     g.name = safeText(raw.name, "顾长青").replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, "").trim() || "顾长青";
     if (typeof g.perk !== "string" || !PERKS.some(p => p.id === g.perk)) g.perk = base.perk;
     if (typeof g.titleUnlocked !== "string" && typeof g.titleUnlocked !== "boolean") g.titleUnlocked = null;

@@ -405,10 +405,6 @@
     ctx.translate(x, y);
     ctx.rotate(ang);
     ctx.scale(scale, scale);
-    if (actorMotion.blade(halfW, glowCol, edgeCol)) {
-      ctx.restore();
-      return;
-    }
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -495,40 +491,14 @@
   }
 
   function drawSingleFlyingSwordWithTrail(sw, swordTint, isRing, alphaMult = 1.0, scaleMult = 1.0) {
-    artsEffects.flight(sw, swordTint, isRing, alphaMult, scaleMult);
-    const tSkin = (game && game.cosmetics && game.cosmetics.trailSkin) || (game && game.taixuTrailActive ? "taixu_prismatic" : "ink_jade");
-    const isHighStyle = (arena.styleScore || 0) >= 580;
-    const taixuGlow = isHighStyle || tSkin === "taixu_prismatic" || !!(game && game.taixuTrailActive && tSkin === "ink_jade");
-    if (sw.trail.length > 2) {
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      for (let i = 1; i < sw.trail.length; i++) {
-        const ratio = i / sw.trail.length;
-        ctx.strokeStyle = taixuGlow
-          ? (i % 2 === 0 ? `rgba(218, 148, 255, ${(ratio * 0.86 * alphaMult).toFixed(3)})` : `rgba(112, 255, 230, ${(ratio * 0.86 * alphaMult).toFixed(3)})`)
-          : tSkin === "crimson_flame"
-            ? `rgba(255, 72, 92, ${(ratio * 0.82 * alphaMult).toFixed(3)})`
-            : tSkin === "zixiao_thunder"
-              ? `rgba(206, 148, 255, ${(ratio * 0.80 * alphaMult).toFixed(3)})`
-              : (sw.state === "orbit" && !isRing && swordTint === "jade")
-                ? `rgba(74, 210, 184, ${(ratio * 0.42 * alphaMult).toFixed(3)})`
-                : `rgba(248, 227, 172, ${(ratio * 0.80 * alphaMult).toFixed(3)})`;
-        ctx.lineWidth = (1.2 + ratio * (taixuGlow ? 7.2 : isRing ? 6.0 : sw.state === "orbit" ? 2.6 : 5.8)) * scaleMult;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(sw.trail[i - 1].x, sw.trail[i - 1].y);
-        ctx.lineTo(sw.trail[i].x, sw.trail[i].y);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-    const prev = sw.trail[sw.trail.length - 2] || { x: sw.x - 1, y: sw.y };
-    const bladeAng = Math.atan2(sw.y - prev.y, sw.x - prev.x);
-    ctx.save();
-    ctx.globalAlpha *= alphaMult;
-    drawLuminousSword(sw.x, sw.y, bladeAng, swordTint, (isRing ? 1.18 : 1.0) * scaleMult);
-    ctx.restore();
+    artsEffects.flight(sw,swordTint,isRing,alphaMult,scaleMult);
+    const guide=sw.trail[sw.trail.length-2];
+    const a=guide?Math.atan2(sw.y-guide.y,sw.x-guide.x):sw.angle||0;
+    const skin=game?.cosmetics?.bladeSkin;
+    const c=skin==="crimson_demon"?"blood":skin==="gold_greatsword"?"ivory":pigment.tint(swordTint);
+    pigment.sabre(sw.x,sw.y,a,(sw.state==="orbit"&&!isRing?38:63)*scaleMult,c,alphaMult);
   }
+
 
   // ==================== Q4 (F25) VOL 1 & SANCTUM 3-LAYER ATMOSPHERIC DEPTH + UNIFIED PARALLAX ====================
   let _lastBgTransform = "";
@@ -556,6 +526,7 @@
     saveA11ySettings();
     return getVisualLayersState();
   }
+  const trackingCamera={scale:1,x:0,y:0,last:0,epoch:-1};
   function renderArenaCanvas() {
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);
@@ -564,15 +535,34 @@
     const degLvl = getEffectivePerfDegradeLevel();
     const layersOn = Boolean(a11ySettings && a11ySettings.enhancedVisualLayers) && degLvl < 2;
     const isDepthScene = Boolean(arena.sanctumMode || arena.towerMode || (arena.stageIdx >= 0 && arena.stageIdx < STAGES.length));
-    const depthModeKey = arena.sanctumMode ? "sanctum" : `vol${Math.max(1, Math.min(STAGES.length, (arena.stageIdx || 0) + 1))}`;
+    const depthModeKey = swordRoom.rainy ? "vol1" : swordRoom.active ? "practice" : arena.sanctumMode ? "sanctum" : `vol${Math.max(1, Math.min(STAGES.length, (arena.stageIdx || 0) + 1))}`;
 
     const bgEl = document.getElementById("stage-bg-img");
-    const effZoom = photoMode.active ? Math.max(1 / 1.08, photoMode.zoom) : (rm ? 1.0 : (arena.camZoom || 1));
+    const close = game && !photoMode.active && !arena.titanClimbCine && !arena.titanDualClash &&
+      !arena.cloudFlight?.active && !arena.tribulation && !arena.sectDefense?.active && !arena.enemies.some(e=>e.isTitan)
+      && (!arena.sanctumMode||swordRoom.active);
+    const c=trackingCamera;
+    const focus=duelControl.subject;
+    const unit=arena.player;
+    const gap=close ? Math.max(...arena.enemies.filter(e=>e.hp>0).map(e=>Math.hypot(e.x-unit.x,(e.y-unit.y)*1.55)),0):0;
+    const desired=close&&!rm ? 1+Math.min(.28,Math.max(0,(w*.49-gap)/Math.max(1,w*.78))) : 1;
+    const lens=photoMode.active || rm ? 1 : desired*Math.min(1.14,Math.max(1,arena.camZoom||1));
+    const cx=close?(focus?.hp>0?unit.x*.64+focus.x*.36:unit.x):w*.5;
+    const cy=close?(focus?.hp>0?unit.y*.64+focus.y*.36:unit.y)-20:h*.5;
+    const vx=arena.camFocusT>0 && Number.isFinite(arena.camFocusX)?cx*.47+arena.camFocusX*.53:cx;
+    const vy=arena.camFocusT>0 && Number.isFinite(arena.camFocusY)?cy*.47+arena.camFocusY*.53:cy;
+    const limit=(z,half)=>Math.max(-half*(lens-1),Math.min(half*(lens-1),(half-z)*lens*.8));
+    const mix=rm||photoMode.active||c.epoch!==arena.stageEpoch ?1:1-Math.exp(-Math.min(.055,Math.max(0,nowSec-c.last))*11);
+    c.scale+=(lens-c.scale)*mix;
+    c.x+=(limit(vx,w/2)-c.x)*mix;
+    c.y+=(limit(vy,h/2)-c.y)*mix;
+    c.epoch=arena.stageEpoch;c.last=nowSec;
+    const effZoom=photoMode.active?Math.max(1/1.08,photoMode.zoom):c.scale;
     const pNormX = (game && arena.player && w > 0) ? ((arena.player.x / w) - 0.5) : 0;
     const pNormY = (game && arena.player && h > 0) ? ((arena.player.y / h) - 0.5) : 0;
     const bleed = Math.max(0, (effZoom * 1.08 - 1) / 2);
-    const bgPx = photoMode.active ? Math.max(-bleed*w, Math.min(bleed*w, photoMode.panX)) : (rm ? 0 : (pNormX * -42 * 0.35));
-    const bgPy = photoMode.active ? Math.max(-bleed*h, Math.min(bleed*h, photoMode.panY)) : (rm ? 0 : (pNormY * -28 * 0.35));
+    const bgPx = photoMode.active ? Math.max(-bleed*w, Math.min(bleed*w, photoMode.panX)) : (rm ? 0 : (c.x+pNormX * -9));
+    const bgPy = photoMode.active ? Math.max(-bleed*h, Math.min(bleed*h, photoMode.panY)) : (rm ? 0 : (c.y+pNormY * -5));
     visualLayersRuntime.enabled = Boolean(a11ySettings && a11ySettings.enhancedVisualLayers);
     visualLayersRuntime.reducedMotion = rm;
     visualLayersRuntime.stageMode = arena.sanctumMode ? "sanctum" : `stage_${arena.stageIdx}`;
@@ -610,17 +600,12 @@
     }
 
     ctx.save();
-    const focX = arena.camFocusT > 0 ? (w / 2 + (arena.camFocusX - w / 2) * 0.28) : w / 2;
-    const focY = arena.camFocusT > 0 ? (h / 2 + (arena.camFocusY - h / 2) * 0.28) : h / 2;
     if (photoMode.active) {
-      ctx.translate(w / 2 + photoMode.panX, h / 2 + photoMode.panY);
-      ctx.scale(photoMode.zoom, photoMode.zoom);
-      ctx.translate(-w / 2, -h / 2);
-    } else if (!rm && ((arena.camZoom || 1) > 1.002 || Math.abs(arena.camKickX || 0) > 0.2)) {
-      const kScale = a11ySettings.shakeScale;
-      ctx.translate(w / 2 + (arena.camKickX || 0) * kScale, h / 2 + (arena.camKickY || 0) * kScale);
-      ctx.scale(arena.camZoom || 1, arena.camZoom || 1);
-      ctx.translate(-focX, -focY);
+      ctx.translate(w/2+photoMode.panX,h/2+photoMode.panY);
+      ctx.scale(photoMode.zoom,photoMode.zoom);ctx.translate(-w/2,-h/2);
+    } else if(!rm) {
+      ctx.translate(w/2+c.x+(arena.camKickX||0)*a11ySettings.shakeScale,h/2+c.y+(arena.camKickY||0)*a11ySettings.shakeScale);
+      ctx.scale(c.scale,c.scale);ctx.translate(-w/2,-h/2);
     }
     const effShakeScale = rm || arena.paused || photoMode.active ? 0 : a11ySettings.shakeScale;
     if (arena.shake > 0.2 && effShakeScale > 0.01) {
@@ -640,21 +625,24 @@
       const reflSkew = rm ? 0 : Math.sin(nowSec * 3.2) * 0.05;
       const pRef = arena.player;
       const pPoseRef = computePlayerVisualPose(pRef, nowSec);
-      const reflectKey = pRef.meditating ? "char_player_seated" : getActivePlayableSpec().sprite;
+      const activeArt=getActivePlayableSpec().sprite;
+      const reflectKey = pRef.meditating ? "char_player_seated" : activeArt!=="actor_player_battle"||arena.mountState?.active ? activeArt
+        : pRef.dashTimer>0?"actor_player_dash":(pRef.z||0)>10?"actor_player_flight":activeArt;
       const pImg = IMG_CACHE[reflectKey];
       if (pImg && pImg.complete) {
         ctx.save();
         ctx.globalAlpha = reflAlpha * Math.max(0.25, 1 - (pRef.z || 0) / 130);
         ctx.translate(pRef.x + pPoseRef.ox, pRef.y + 36 + (pRef.z || 0) * 0.22);
         ctx.transform((actorMotion.flip(reflectKey, pRef.facing < 0) ? -1 : 1) * pPoseRef.sx, 0, reflSkew, -0.44 * pPoseRef.sy, 0, 0);
-        const dw = 108*pImg.naturalWidth/pImg.naturalHeight;
-        ctx.drawImage(pImg, -dw/2, -106, dw, 108);
+        const rh=pRef.meditating?83:pRef.dashTimer>0?108:141;
+        const dw = rh*pImg.naturalWidth/pImg.naturalHeight;
+        ctx.drawImage(pImg,-dw*.5,-rh,dw,rh);
         ctx.restore();
       }
       for (const e of arena.enemies) {
         const eImg = IMG_CACHE["world_" + e.art] || IMG_CACHE[e.art];
         if (!eImg || !eImg.complete) continue;
-        const esz = e.isBoss ? 132 : e.isTreasure ? 58 : 90;
+        const esz=e.isBoss?172:e.isTreasure?67:106;
         const eFlip = actorMotion.flip(e.art, e.facing !== undefined ? e.facing < 0 : e.x > pRef.x);
         ctx.save();
         ctx.globalAlpha = reflAlpha * 0.85 * Math.max(0.25, 1 - (e.airborneZ || 0) / 110);
@@ -1257,8 +1245,8 @@
         } else if (pr.art && pr.art.startsWith("actor_")) {
           const ward = actorMotion.wardPose(pr, nowSec);
           const left = game && (pr.kind === "npc_ward" || pDist < 260) ? arena.player.x < pr.x : pr.x > w/2;
-          actorMotion.companion(pr.art, pr.x, pr.y + 24, left, 99, nowSec, 0, 0, 0, false, false, ward);
-          drawNameplatePill(pr.bubble || pr.name, pr.badge, pr.x, pr.y - 82 + 22*ward, accentCol, showSub || !!pr.bubble);
+          actorMotion.companion(pr.art, pr.x, pr.y + 24, left, arena.sanctumMode?121:139, nowSec, 0, 0, 0, false, false, ward);
+          drawNameplatePill(pr.bubble || pr.name, pr.badge, pr.x, pr.y - 108 + 26*ward, accentCol, showSub || !!pr.bubble);
         } else if (pr.destructible) {
           const pSize = pr.kind === "ward_pylon" ? 122 : pr.kind === "frost_crystal" ? 104 : 84;
           if (pr.kind === "ward_pylon") {
@@ -1306,8 +1294,8 @@
         drawGroundedShadow(al.x, al.y + 32, 30, 13, 0.90);
         drawBaguaCircle(al.x, al.y + 30, 36, al.color, -nowSec * 2.2, 0.72, false);
         drawPointLight(al.x, al.y - 6, 78, "rgba(112, 255, 230, 0.16)");
-        actorMotion.companion(al.art, al.x, al.y + 31, al.facing < 0, 101, nowSec, Math.max(0, ((al.atkCd || 0)-0.83)/0.32));
-        drawNameplatePill(`${al.name} · 助阵`, `${Math.ceil(al.life)}s`, al.x, al.y - 72, al.color, false);
+        actorMotion.companion(al.art, al.x, al.y + 31, al.facing < 0, 134, nowSec, Math.max(0, ((al.atkCd || 0)-0.83)/0.32));
+        drawNameplatePill(`${al.name} · 助阵`, `${Math.ceil(al.life)}s`, al.x, al.y - 111, al.color, false);
         ctx.restore();
       } else if (ac.kind === "enemy") {
         const e = ac.obj;
@@ -1420,7 +1408,7 @@
             ctx.restore();
           }
           const eFacing = e.facing !== undefined ? e.facing : (e.x > arena.player.x ? -1 : 1);
-          const eSize = e.isBoss ? 132 : e.isTreasure ? 58 : 90;
+          const eSize=e.isBoss?186:e.isTreasure?67:e.isDummy?99:e.art==="enemy_wolf"?102:121;
           actorMotion.enemy(e, e.y + e.r * 0.68 - liftZ, eSize, eFacing < 0, nowSec);
           // Distinct readable windup & recovery cues across all Vol 1-6 archetypes
           if (e.state === "windup" && e.id === "wolf") {
@@ -1537,7 +1525,7 @@
         for (let i = 0; !rm && i < p.afterimages.length; i += Math.ceil(p.afterimages.length / 4)) {
           const af = p.afterimages[i];
           const dist = Math.hypot(p.x-af.x, p.y-af.y);
-          if (dist > 11) drawSprite(activeHeroSpec.sprite, af.x, af.y - 18, 106, actorMotion.flip(activeHeroSpec.sprite, af.facing < 0), true, af.a * 0.48 * Math.min(1,dist/50));
+          if (dist > 11) drawSprite(activeHeroSpec.id==="player"?"actor_player_dash":activeHeroSpec.sprite, af.x, af.y - 21, 141, actorMotion.flip(activeHeroSpec.sprite, af.facing < 0), true, af.a * 0.48 * Math.min(1,dist/50));
         }
 
         const liftP = p.z || 0;
@@ -1600,7 +1588,7 @@
             ctx.restore();
           }
           const levY = rm ? 0 : Math.sin(nowSec * 4) * 5;
-          drawSprite("char_player_seated", p.x, p.y - 20 + levY, 102, p.facing < 0, false);
+          drawSprite("char_player_seated", p.x, p.y - 20 + levY, 148, p.facing < 0, false);
         } else {
           ctx.strokeStyle = p.invuln > 0 ? "#8affea" : arena.weaponPosture === "xuanzhong" ? "#ffb84d" : SWORD_STANCES[arena.stanceIdx].color;
           ctx.lineWidth = p.invuln > 0 ? 3 : 1.9;
@@ -1609,7 +1597,7 @@
           // V13 2.5D Isometric Destiny Compass Pointer (`脚底天命引路金针`)
           let navTarget = null;
           let navCol = "#ffe28a";
-          const liveHostile = arena.enemies.find(e => !e.isTreasure);
+          const liveHostile = arena.enemies.find(e => !e.isTreasure && !e.isDummy);
           if (liveHostile) {
             navTarget = liveHostile;
             navCol = "#ffbe76";
@@ -1641,25 +1629,6 @@
             ctx.restore();
           }
 
-          if (p.scarfPts.length > 2) {
-            ctx.save();
-            ctx.globalCompositeOperation = "lighter";
-            for (let i = 1; i < p.scarfPts.length; i++) {
-              const t = 1 - i / p.scarfPts.length;
-              ctx.strokeStyle = (arena.comboCount >= 18 || (p.zenStacks || 0) > 0)
-                ? `rgba(255, 218, 120, ${t * 0.72})`
-                : `rgba(90, 235, 215, ${t * 0.58})`;
-              ctx.lineWidth = 2 + t * 7.5;
-              ctx.lineCap = "round";
-              ctx.beginPath();
-              ctx.moveTo(p.scarfPts[i - 1].x, p.scarfPts[i - 1].y);
-              ctx.lineTo(p.scarfPts[i].x, p.scarfPts[i].y);
-              ctx.stroke();
-            }
-            ctx.restore();
-          }
-
-          const bobY = Math.sin(p.bob) * 3.5;
           if (p.samadhiFireReady) drawPointLight(p.x, p.y - 14 - liftP, 78, "rgba(255, 132, 52, 0.36)");
           const onMount = !!arena.mountState?.active;
           const mountOffset = onMount ? 36 : 0;
@@ -1709,7 +1678,7 @@
             drawBaguaCircle(c2.x, c2.y + 32, 40, sp2.color, -nowSec * 2.2, 0.72, false);
             ctx.save();
             ctx.globalAlpha *= c2.downed ? 0.58 : 1;
-            actorMotion.companion(sp2.sprite, c2.x, c2.y + 32, c2.facing < 0, 100, nowSec, Math.min(1, (c2.slashCd || 0)/0.25), 0, 0, c2.downed);
+            actorMotion.companion(sp2.sprite, c2.x, c2.y + 32, c2.facing < 0, 133, nowSec, Math.min(1, (c2.slashCd || 0)/0.25), 0, 0, c2.downed);
             ctx.restore();
             // 2P Overhead Player Badge & Independent HP Bar
             ctx.save();
@@ -1825,6 +1794,7 @@
     ctx.restore();
 
     for (const pr of arena.projectiles) {
+      if(pr.friendly && pr.kind!=="chakram"){bladeShow.projectile(pr);continue;}
       // Dynamic Spell Floor Specular Point-Light Pool!
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
@@ -1890,30 +1860,25 @@
     }
     ctx.restore();
 
-    for (const sl of arena.slashes) {
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = Math.max(0, 1 - sl.t);
-      ctx.strokeStyle = sl.color;
-      ctx.shadowColor = sl.color;
-      if (sl.rain) {
-        ctx.lineWidth = 5.2;
-        ctx.beginPath();
-        ctx.moveTo(sl.x - 10, sl.y - 195 * (1 - sl.t) - 60);
-        ctx.lineTo(sl.x, sl.y);
-        ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(sl.x, sl.y, sl.r * sl.t, sl.r * sl.t * 0.58, 0, 0, Math.PI * 2); ctx.stroke();
-      } else {
-        ctx.restore();
-        worldArt.blade(sl, rm);
-        continue;
+    for(const sl of arena.slashes) {
+      const fade=1-sl.t;
+      if(sl.rain){
+        pigment.silk(sl.x-32,sl.y-306*fade,sl.x,sl.y,42,"ivory",fade,true);
+        pigment.glow(sl.x,sl.y,57,"ivory",fade,.46);
+      }else{
+        const k=pigment.tint(sl.color);
+        pigment.curve(u=>[sl.x+Math.cos(sl.ang-1+u*2)*sl.r,sl.y+Math.sin(sl.ang-1+u*2)*sl.r*.63],
+          Math.min(.94,sl.t*.8),1,sl.heavy?56:29,k,fade,12,true);
       }
-      ctx.restore();
     }
-
-    // V20 Smooth Catmull-Rom Subdivided Ink-Silk Ribbon Slash Trails (`水墨丝绸流体刀光曲面细分`)
-    for (const ba of arena.bladeArcs) {
-      drawSmoothInkSilkRibbon(ctx, ba);
+    for(const ba of arena.bladeArcs) {
+      if(ba.form==="spear_thrust"){
+        pigment.silk(ba.x,ba.y,ba.x+Math.cos(ba.ang)*ba.r*1.5,ba.y+Math.sin(ba.ang)*ba.r,43,pigment.tint(ba.color),1-ba.t,true);
+      }else{
+        const curve=u=>[ba.x+Math.cos(ba.ang+(u-.5)*2.8*ba.dir)*ba.r,
+          ba.y+Math.sin(ba.ang+(u-.5)*2.8*ba.dir)*ba.r*.65];
+        pigment.curve(curve,ba.t*.87,1,ba.heavy?66:43,pigment.tint(ba.color),.86*(1-ba.t),15,true);
+      }
     }
 
     for (const sb of arena.skyBolts) {
@@ -1954,7 +1919,7 @@
       ctx.restore();
     }
 
-    const stg = arena.sanctumMode ? STAGES[1] : arena.towerMode ? STAGES[3] : STAGES[arena.stageIdx];
+    const stg = swordRoom.rainy ? STAGES[0] : arena.sanctumMode ? STAGES[1] : arena.towerMode ? STAGES[3] : STAGES[arena.stageIdx];
     // AAA Multi-Biome Climate: Bamboo Rain + Puddle Ripples, Cold-Pond Blizzard, Cloud-Sea Plumes & Boss Domain Sky!
     const domWeather = arena.bossDomain ? arena.bossDomain.weather : null;
     if ((stg.particleKind === "rain_mist" || domWeather === "blood_rain") && !rm) {
@@ -2066,83 +2031,15 @@
     }
     ctx.restore();
 
-    // V21 Zero-Overhead Radial Speed-Lines & Prismatic Chromatic Glint (`径向速度线冲击环与高光琉璃色散`)
-    if (!rm && !signals.length && (arena.radialBurst || (arena.cloudFlight && arena.cloudFlight.active))) {
-      const rb = arena.radialBurst;
-      const fade = rb ? Math.max(0, 1 - rb.t) * rb.intensity : 0.34;
-      const cx = rb ? rb.x : w * 0.35;
-      const cy = rb ? rb.y : h * 0.50;
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const lineCount = rb ? 18 : 12;
-      const outerR = Math.max(w, h) * 0.78;
-      for (let i = 0; i < lineCount; i++) {
-        const a = (i * Math.PI * 2) / lineCount + nowSec * (rb ? 0.8 : 2.2);
-        const inR = (rb ? 155 + (i % 4) * 38 + rb.t * 95 : 290 + (i % 3) * 55);
-        // Chromatic RGB split needles (Cyan + Magenta + Accent)
-        ctx.globalAlpha = fade * 0.33;
-        ctx.strokeStyle = i % 3 === 0 ? "#ff3b7f" : i % 3 === 1 ? "#38f9d7" : (rb ? rb.accent : "#ffe28a");
-        ctx.lineWidth = i % 4 === 0 ? 3.0 : 1.5;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * inR, cy + Math.sin(a) * inR);
-        ctx.lineTo(cx + Math.cos(a) * outerR, cy + Math.sin(a) * outerR);
-        ctx.stroke();
-      }
-      if (rb) {
-        // Chromatic Glint Dispersion Twin Rings (Red-Cyan offset arcs)
-        const ringR = 54 + rb.t * 285;
-        ctx.lineWidth = 3.2 * fade;
-        ctx.globalAlpha = fade * 0.72;
-        ctx.strokeStyle = "#ff3b7f";
-        ctx.beginPath(); ctx.arc(cx - 4, cy - 2, ringR, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = "#38f9d7";
-        ctx.beginPath(); ctx.arc(cx + 4, cy + 2, ringR, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.restore();
+    if((!rm && arena.impactFrames>0) || (photoMode.active&&photoMode.previewImpact)) {
+      const pos=worldTransform.transformPoint({x:arena.impactX??w/2,y:arena.impactY??h/2});
+      const px=pos.x,py=pos.y;
+      const f=signals.length?.39:.84;
+      pigment.plate("splash_ink",px,py,569,327,-.42,.61*f);
+      pigment.silk(px-317,py+93,px+308,py-84,97,"blood",f);
+      pigment.silk(px-253,py+71,px+308,py-84,38,"ivory",f,true);
+      if(!arena.paused&&arena.impactFrames>0)arena.impactFrames--;
     }
-
-    // V18 2–3 Frame High-Contrast Black-White-Cinnabar Sumi-Ink Impact Frame (`朱砂水墨一闪定格帧`)!
-    if ((!rm && (arena.impactFrames || 0) > 0) || (photoMode.active && photoMode.previewImpact)) {
-      const ix = arena.impactX || (arena.player ? arena.player.x : w * 0.5);
-      const iy = arena.impactY || (arena.player ? arena.player.y : h * 0.5);
-      const invertPhase = !rm && (arena.impactFrames % 2 === 1) && !photoMode.previewImpact;
-      ctx.save();
-      ctx.fillStyle = invertPhase ? "rgba(248, 244, 234, 0.18)" : "rgba(6, 8, 12, 0.38)";
-      ctx.fillRect(0, 0, w, h);
-
-      // Authentic Tapered Sumi-Ink & Cinnabar Brush Wedges (`水墨飞白一闪`)
-      ctx.translate(ix, iy);
-      const maxSpan = Math.max(w, h) * 0.95;
-      for (let s = 0; s < 24; s++) {
-        const sa = (s * Math.PI * 2) / 24 + Math.sin(s * 3.7) * 0.035;
-        const inner = 78 + (s % 5) * 26;
-        const halfSpread = (s % 6 === 0 ? 0.032 : 0.014);
-        ctx.fillStyle = s % 6 === 0 ? (arena.impactAccent || "#e62e2d") : (invertPhase ? "rgba(8, 10, 14, 0.92)" : "rgba(255, 249, 236, 0.88)");
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(sa) * inner, Math.sin(sa) * inner);
-        ctx.lineTo(Math.cos(sa - halfSpread) * maxSpan, Math.sin(sa - halfSpread) * maxSpan);
-        ctx.lineTo(Math.cos(sa + halfSpread) * maxSpan, Math.sin(sa + halfSpread) * maxSpan);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // Tapered Cinnabar-Crimson & Razor-White Brush Cleave (`朱砂断界一闪`)
-      ctx.fillStyle = arena.impactAccent || "#e62e2d";
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.52, h * 0.25);
-      ctx.quadraticCurveTo(0, -14, w * 0.52, -h * 0.25);
-      ctx.quadraticCurveTo(0, 14, -w * 0.52, h * 0.25);
-      ctx.fill();
-      ctx.fillStyle = "#fffdf5";
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.46, h * 0.22);
-      ctx.quadraticCurveTo(0, -4, w * 0.46, -h * 0.22);
-      ctx.quadraticCurveTo(0, 4, -w * 0.46, h * 0.22);
-      ctx.fill();
-      ctx.restore();
-
-      if (!arena.paused && arena.impactFrames > 0) arena.impactFrames -= 1;
-    }
-
     // Timer seals must stay legible even over an execution flash or a full-screen burst.
     ctx.save();
     ctx.setTransform(worldTransform);

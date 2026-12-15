@@ -30,7 +30,7 @@ const DEFAULT_HTML_PATH = path.join(REPO_ROOT, HTML_REL);
 const ART_DIR_PATH = path.join(REPO_ROOT, ART_DIR_REL);
 const MANIFEST_PATH = path.join(REPO_ROOT, MANIFEST_REL);
 
-const DEFAULT_ART_ORIGIN = "V3 · Original Chenyuan ink illustration (see docs/美术需求.md)";
+const DEFAULT_ART_ORIGIN = "V3 retained project art · see docs/美术需求.md";
 const DEFAULT_ART_LICENSE = "Project artwork, no separate public licence";
 const DEFAULT_FAVICON_ORIGIN = "V3 · jade and rising sun, src/template.html";
 const DEFAULT_FAVICON_LICENSE = DEFAULT_ART_LICENSE;
@@ -57,8 +57,26 @@ const IGNORED_OBJECT_PROPS = new Set([
  * @type {Record<string, { origin?: string, license?: string, notes?: string }>}
  */
 const PROVENANCE_OVERRIDES = {
-  v3_brush: {origin:"Original lettering with Zhi Mang Xing (Google Fonts)",license:"Zhi Mang Xing typeface · SIL OFL 1.1. Raster output only"}
+  moon_title: {origin:"Original lettering with Zhi Mang Xing (Google Fonts)",license:"Zhi Mang Xing typeface · SIL OFL 1.1. Raster output only"}
 };
+
+const palette = JSON.parse(fs.readFileSync(path.join(REPO_ROOT,"artwork/palette.json"),"utf8"));
+const inkcast = [
+  ...Object.keys(palette.actors), ...Object.keys(palette.plates),
+  ...Object.entries(palette.portraits).flatMap(([key,v]) => v.portraitOnly ? ["portrait_"+key] : ["portrait_"+key,"char_"+key]),
+  "moon_cover","moon_layers","still_shen",
+  ...fs.readdirSync(path.join(ART_DIR_PATH,"world")).filter(k=>k.startsWith("arena_")).map(k=>path.basename(k,".webp"))
+];
+for (const key of inkcast) {
+  PROVENANCE_OVERRIDES[key] = {
+    origin:"V4 · local Animagine XL 4.0 Opt generation and compositing · artwork/inkcast.json",
+    license:"Model under OpenRAIL++ · game exports have no separate public licence"
+  };
+}
+for (const key of ["moon_brush", "gilt_astrolabe", "splash_ink", "silk_ink",
+  ...["azure","ivory","blood","iris"].flatMap(c=>["bloom_"+c, "silk_"+c])]) {
+  PROVENANCE_OVERRIDES[key] = {origin:"V4 · procedural painting with Pillow and NumPy"};
+}
 
 const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "item_rough_jade",
@@ -754,6 +772,8 @@ function scanOutsideArtBlock(lines, artStartLine, artEndLine, inlineAssets) {
 
   for (const asset of inlineAssets) {
     const sortedLines = Array.from(usageLinesByKey.get(asset.key)).sort((a, b) => a - b);
+    if (/^(silk_|bloom_)/.test(asset.key)) usageSymbolsByKey.get(asset.key).add("pigment (computed key)");
+    if (/^portrait_/.test(asset.key)) usageSymbolsByKey.get(asset.key).add("theatre (computed key)");
     const sortedSymbols = Array.from(usageSymbolsByKey.get(asset.key)).sort((a, b) =>
       a < b ? -1 : a > b ? 1 : 0
     );
@@ -1002,7 +1022,7 @@ function renderMarkdown(data) {
   );
   out.push("");
 
-  out.push("## V3 art production", "", "Original plates and sprites are built in scripts/ and stored under src/assets. See [art direction](美术需求.md) for the source of each family. Checksums cover both local source exports and the standalone build.", "");
+  out.push("## 月照青岚 · Art production", "", "Original plates and sprites are built in scripts/ and stored under src/assets. See [V4 art direction](月照青岚.md) for sources, publishing scope and runtime usage. Checksums cover both local source exports and the standalone build.", "");
   out.push("## Source files", "");
   if (differingFiles.length > 0) {
     out.push(

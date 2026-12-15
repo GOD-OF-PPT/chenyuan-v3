@@ -193,9 +193,9 @@
     {
       index: 1, realm: "mortal", vol: "第一卷", title: "山雨初鸣 · 青岚破庙",
       poem: "山雨欲来破庙寒，一剑退狼定前缘。",
-      desc: "天门崩裂百年，道影残片坠入青岚。于破庙雨夜拔剑救下沈清禾、择定玉莲仙缘，斩灭受染的【雾隐狼王】粉碎第一枚残片，攒满修为渡劫晋升炼气期！",
+      desc: "天门崩裂百年，道影残片坠入青岚。于破庙雨夜唤灵救下沈清禾、与她同行或带走旧剑，斩灭受染的【雾隐狼王】粉碎第一枚残片，攒满修为渡劫晋升炼气期！",
       steps: [
-        { id: "s1_open",  priority: "required", text: "破庙拔剑：退群狼救沈清禾并择定玉莲台仙缘", tab: "story", loc: "wilderness", route: "stage_0", reward: { stones: 35, pill: "healing_pill" }, rewardTxt: "35灵石 · 回春丹×1", check: g => !!g.openingChoice },
+        { id: "s1_open",  priority: "required", text: "破庙拔剑：唤灵退群狼，听沈清禾的答谢", tab: "story", loc: "wilderness", route: "stage_0", reward: { stones: 35, pill: "healing_pill" }, rewardTxt: "35灵石 · 回春丹×1", check: g => !!g.openingChoice },
         { id: "s1_wolf",  priority: "required", text: "青岚追猎：扫荡青岚秘境击败【雾隐狼王】", tab: "explore", loc: "wilderness", route: "stage_0", reward: { stones: 45, herb: 2 }, rewardTxt: "45灵石 · 凝气草×2", check: g => isStageBossDefeated(g, 0) },
         { id: "s1_break", priority: "required", text: "引动天劫：修为圆满后按 B 开启渡劫仪轨晋升【炼气期】", tab: "cultivate", loc: "cave", route: "tribulate", reward: { stones: 65, gearMin: 1 }, rewardTxt: "65灵石 · 灵品仙装", check: g => rankOf(g.realm) >= 1 }
       ]

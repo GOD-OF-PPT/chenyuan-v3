@@ -50,7 +50,7 @@
         <span>◆ 金芒　临身按${key("dash")}反击</span><span>▲ 红危　${key("dash")}闪避凝时</span>
         <span>〰 下段　${key("jump")} 跃起避开</span><span>⬡ 擒投　拼刀时连按左键</span>
       </div>
-      <p>停手后长按鼠标右键，扇面亮金时松开齐射。剑元足够时消耗 10 点强化。战中按 Esc 暂停。</p>
+      <p>右键蓄力 0.25 秒松开齐射。再蓄到 0.58 秒松开唤灵，也可直接按 0。命中见金环，再按 0 追击或结盾。换契请回洞府。战中按 Esc 暂停。</p>
       <button class="btn-gold" data-modal-close>${home ? "返回封面" : "继续问道"}</button>
     </section>`,true,{kind:"field_guide"});
   }

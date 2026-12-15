@@ -655,31 +655,10 @@
           arena.waveTransitioning = true;
           Sound.fanfare();
           const rescueEpoch = arena.stageEpoch;
-          const spawnProloguePedestals = (summary) => {
+          const completeRescue = (summary, gift) => {
             if (!game || arena.stageEpoch !== rescueEpoch || arena.sanctumMode) return;
             arena.waveTransitioning = false;
-            const propNow = arena.props.find(p => p.id === "shen_rescue");
-            if (propNow) {
-              propNow.bubble = "多谢拔剑相救！点击或按 Enter 于玉莲台择一谢礼：";
-            }
-            if (!game.openingChoice && !arena.props.some(p => p.kind === "pedestal")) {
-              const canvas = document.getElementById("fx-canvas");
-              const w = (canvas && canvas.width) || window.innerWidth || 1440;
-              const h = (canvas && canvas.height) || window.innerHeight || 900;
-              const p1 = clampToPlaza(w * 0.55, h * 0.62, w, h);
-              const p2 = clampToPlaza(w * 0.69, h * 0.62, w, h);
-              const pedGuardUntil = performance.now() + DIALOGUE_INPUT_GUARD_MS;
-              arena.props.push({
-                id: "ped_shen", kind: "pedestal", choice: "help", art: "item_lotus", onLotus: true,
-                name: "青莲灵契", badge: "点击/Enter 立得青莲药师袍(+34血+4减伤) · 下战按 R 唤沈清禾助阵",
-                x: p1.x, y: p1.y, r: 42, progress: 0, guardUntil: pedGuardUntil
-              });
-              arena.props.push({
-                id: "ped_sword", kind: "pedestal", choice: "trade", art: "relic_frost_sword", onLotus: true,
-                name: "惊鸿剑诀", badge: "点击/Enter 立得飞剑 +1 + 惊鸿青霜剑(+10攻+4%暴) · 对比换装",
-                x: p2.x, y: p2.y, r: 42, progress: 0, guardUntil: pedGuardUntil
-              });
-            }
+            if (gift && !game.openingChoice) activatePedestalChoice(gift);
             arena.pendingClearSummary = null;
             emitPostDialogueClearSummary(summary);
             updateHud();
@@ -693,9 +672,7 @@
                 arena.waveTransitioning = false;
                 return;
               }
-              playCutscene("prologue_rescue", () => {
-                spawnProloguePedestals(summary);
-              });
+              playCutscene("prologue_rescue", gift => completeRescue(summary, gift));
             }
           });
         } else if (arena.dungeonMap) {

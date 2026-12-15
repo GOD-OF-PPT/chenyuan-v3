@@ -1060,8 +1060,9 @@
 
   function resetStageTransitionState() {
     duelControl.forget();
-    bladeShow.reset();
+    bladeShow.reset();rainSpirits.reset();
     arena.player.comboStep=0; arena.player.comboWindow=0; arena.morphCd=0;
+    theatre.reset();
     const wasCutscene = cutscene.active;
     cutscene.active = false;
     cutscene.onFinish = null;

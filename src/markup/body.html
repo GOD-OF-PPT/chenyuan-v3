@@ -5,14 +5,14 @@
     <div class="title-inn">
       <h1 class="ink-title">
         <img id="title-lettering" alt="尘缘问道">
-        <span class="seal-script" aria-hidden="true">太虚</span>
+        <span class="seal-script" aria-hidden="true">问心</span>
       </h1>
-      <div class="title-sub"><i></i><span>剑阵万象</span><i></i></div>
+      <div class="title-sub"><i></i><span>剑 阵 万 象</span><i></i></div>
       <div id="save-status-banner" role="alert" style="display:none;"></div>
       <div class="title-menu">
-        <button id="btn-continue-save" class="ink-primary" style="display:none">再续前缘</button>
-        <button id="btn-start-new" class="ink-primary">开启新卷</button>
-        <button id="blade-room-enter" type="button" title="四式、六象与神通，独立练习，不写正式进度">
+        <button id="btn-continue-save" class="ink-primary" style="display:none">继续旅程</button>
+        <button id="btn-start-new" class="ink-primary">踏入青岚</button>
+        <button id="blade-room-enter" type="button" title="重温初遇，试用灵契、四式、六象与神通，独立练习，不写正式进度">
           <svg viewBox="0 0 24 24" class="svg-ico" aria-hidden="true"><path d="M4 20 20 4v4L10 18M8 14l3 3m-7 3 4-4M4 4v4l4 4m8 4 4 4m-1-7-6 6M4 4l8 8"/></svg>
           自由试剑
         </button>
@@ -40,7 +40,7 @@
         <svg viewBox="0 0 24 24" class="svg-ico" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
       </button>
     </div>
-    <small class="edition"><span>叁</span> V3.1</small>
+    <small class="edition">月照青岚　·　V4.0</small>
     <div id="title-custom-drawer" class="title-custom-box" role="region" aria-label="新卷道号与命格">
         <div class="origin-head"><strong>落笔定命</strong><button id="close-origin" aria-label="收起命格">收起 ×</button></div>
         <div class="origin-person">
@@ -61,6 +61,7 @@
   <section id="blade-room" hidden aria-label="自由试剑">
     <div class="spar-head"><strong>自由试剑</strong><span>独立演武 · 不写存档</span></div>
     <div class="spar-tabs">
+      <button data-room-mode="jade">雨夜唤灵</button>
       <button data-room-mode="cuts">四式切手</button>
       <button data-room-mode="counter">迎招反制</button>
       <button data-room-mode="aspects">三兵六象</button>
@@ -362,6 +363,12 @@
   </div>
 
   <div id="onboarding-coach-bar" aria-live="polite"></div>
+  <aside id="crest-dock" hidden>
+    <button id="crest-cast" type="button" aria-label="唤灵" data-tip="唤灵 · 0 或长按右键|点击自动瞄准。按 0 或蓄满右键松开，按你指的方向唤灵。命中后金环亮起，再按 0 或点击追招。每次调息 8.4 秒。">
+      <span class="crest-art"><img id="crest-icon" alt="" /><kbd>0</kbd></span><span><b id="crest-title"></b><small id="crest-status"></small></span>
+    </button>
+    <button id="crest-cycle" type="button" title="在洞府或演武中更换灵契">换契</button>
+  </aside>
   <div id="action-skill-dock">
     <button type="button" id="orb-slash" class="skill-orb-btn" data-unlock-rank="0" data-arena-skill="slash" data-tip="青霜剑舞 · 左键|轻点出一剑，按住循环四式。第四击必暴。切手窗内按右键变招。">
       <img id="orb-img-slash" alt="剑舞" />
@@ -488,22 +495,29 @@
     </button>
   </nav>
 
-  <div id="story-plate" aria-hidden="true"><span id="story-place"></span></div>
-  <div id="story-dialogue-bar" role="dialog" aria-modal="true" aria-label="剧情演出" tabindex="-1">
-    <div class="dlg-portrait-wrap"><img id="dlg-portrait-img" alt="人物" /></div>
-    <div class="dlg-body">
-      <div class="dlg-speaker-row">
-        <span id="dlg-role-seal" class="cinnabar-seal">青云药庐</span>
-        <span id="dlg-speaker-name" class="dlg-speaker-name">沈清禾</span>
+  <section id="story-dialogue-bar" role="dialog" aria-label="尘缘 · 对话" aria-modal="true" tabindex="-1">
+    <img id="theatre-photo" alt="" />
+    <div class="ink-floor"></div>
+    <img id="dlg-portrait-img" alt="" />
+    <div class="drama-atmosphere"></div>
+    <header>
+      <div class="folio"><span id="theatre-number"></span><span id="story-place"></span></div>
+      <div class="theatre-tools">
+        <button type="button" id="chronicle" aria-expanded="false" aria-controls="theatre-archive">回看 <kbd>R</kbd></button>
+        <button type="button" id="auto-lines" aria-pressed="false">自动 <kbd>A</kbd></button>
+        <button type="button" id="btn-dlg-skip">跳过</button>
       </div>
-      <div id="dlg-text-content" class="dlg-text"></div>
-      <div id="dlg-choices-box" class="dlg-choices-row" style="display:none;"></div>
+    </header>
+    <div id="theatre-copy">
+      <div class="byline"><h2 id="dlg-speaker-name"></h2><span id="dlg-role-seal"></span></div>
+      <p id="dlg-note"></p>
+      <p id="dlg-text-content"></p>
+      <div id="dlg-choices-box"></div>
+      <button id="btn-dlg-next" type="button"><b>继续</b><span></span><kbd>Enter</kbd></button>
     </div>
-    <div id="dlg-action-box" class="dlg-actions">
-      <button type="button" id="btn-dlg-next" class="btn-gold" style="padding:6px 14px;font-size:12px;">Enter 继续 ▸</button>
-      <button type="button" id="btn-dlg-skip" class="btn-ghost" style="padding:4px 10px;font-size:11px;">跳过</button>
-    </div>
-  </div>
+    <footer><i></i><span id="theatre-step"></span><div id="theatre-position"></div></footer>
+    <div id="theatre-archive" hidden role="log" aria-label="本段回忆"></div>
+  </section>
   <div id="region-cinema-card">
     <div class="rc-title-row">
       <span id="rc-seal" class="cinnabar-seal">仙门洞天</span>

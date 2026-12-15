@@ -1888,7 +1888,7 @@
       const pedestals = arena.props.some(pr => pr.kind === "pedestal");
       const awaitingDeparture = arena.props.some(pr => pr.id === "portal_act1_wilderness" || pr.id === "portal_gate_return");
       hint = required.id === "s1_open"
-        ? pedestals ? "在两座莲台间择一份谢礼" : "击退妖狼，救下沈清禾"
+        ? pedestals ? "听沈清禾的答谢" : "击退妖狼，救下沈清禾"
         : `击败${guide.enemyExam.bossName}`;
       if (peace && (!here || awaitingDeparture)) {
         action = `data-route-goal="${required.route}"`;
@@ -1927,7 +1927,7 @@
   }
 
   const ONBOARDING_STEPS = [
-    { idx: 0, title: "出剑", hint: "<b>WASD</b> 走位，指向妖狼，按住 <b>左键</b> 连舞四式" },
+    { idx: 0, title: "出剑", hint: "<b>WASD</b> 走位，<b>左键</b> 连斩，指向狼群按 <b>0</b> 唤灵" },
     { idx: 1, title: "切手", hint: "连招中按 <b>右键</b> 变招，停手后轻点 <b>右键</b> 爆印" },
     { idx: 2, title: "整备", hint: "点阵门追击狼王，或按 <b>H</b> 回洞府整备" },
     { idx: 3, title: "问道", hint: "清场后按 <b>9</b> 择路，前往第五层斩狼王" }
@@ -2011,7 +2011,7 @@
     let hintTitle = step.title;
     if (pedestals) {
       hintTitle = "择缘";
-      dynamicHint = "点左台结契沈清禾，或点右台增一柄飞剑";
+      dynamicHint = "与沈清禾同行，或接过旧剑";
     } else if (!game.openingChoice && step.idx >= 2) {
       hintTitle = "剑反";
       dynamicHint = "金芒将尽时按 <b>空格</b> 迎击，反击后轻点 <b>右键</b> 爆印";

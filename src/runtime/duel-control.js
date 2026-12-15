@@ -63,7 +63,7 @@
       const consider = t => {
         if (t.hp <= 0) return;
         const r = Math.max(28, t.r || 26);
-        const d = Math.hypot(t.x-x,(t.y-(t.airborneZ||0)-12-y)*.83);
+        const d = Math.hypot(t.x-x,(t.y-(t.airborneZ||0)-(t.isBoss?53:28)-y)*.62);
         if (d < r + 17 && d < score) { score = d; subject = t; }
       };
       for (const t of arena.enemies) consider(t);
@@ -137,6 +137,10 @@
       if (!safeToPlay() || arena.bladeClash || arena.player.plunging) return;
       if (elapsed < chargeSec) {triggerMappedAction("recall");return;}
       if (arena.cloudFlight?.active || arena.mountState?.active || arena.astralForm?.active) return;
+      if(elapsed>=rainSpirits.threshold && rainSpirits.ready() && rainSpirits.cast(false)){
+        resetDelay=.23;
+        return;
+      }
       // The release is aimed manually. It never fires a stale combo when a key was cancelled.
       releaseChargedSwordVolley();
       arena.player.slashCd=Math.max(arena.player.slashCd,.16);
@@ -202,6 +206,7 @@
       if (pendingRight) {
         const before=age;
         pointer.holdTime=age=Math.min(2,age+dt);
+        if(before<rainSpirits.threshold && age>=rainSpirits.threshold && rainSpirits.ready()) Sound.bianzhong(659.25,.068);
         if (before < chargeSec && age >= chargeSec) Sound.pluck(988,.16,.044,"sine");
       }
       const toward=Math.atan2(pointer.y-p.y,pointer.x-p.x);
@@ -221,6 +226,8 @@
       get charging(){return pendingRight && age>.08;},
       get charge(){return pendingRight?Math.min(1,age/chargeSec):0;},
       get chargeSec(){return chargeSec;},
+      get spiritAimed(){return pendingRight && age>=rainSpirits.threshold && rainSpirits.ready();},
+      get heldSeconds(){return pendingRight ? age : 0;},
       get spread(){return spread;},
       get volleyRange(){return volleyRange;},
       camera(m){matrix = m && typeof m.inverse==="function" ? m.inverse() : null;}
@@ -231,6 +238,7 @@
   const swordRoom=(()=>{
     let mode="",counter="gold_parry",relic="frost_sword";
     const modes={
+      jade:"按 0 朝指针唤灵，金环出现再按 0 追招。点击下方灵契可立即试放。",
       cuts:"左键按一至四次接右键，依次是挑月、穿云、归潮、落星。停手后按住右键，扇面亮金再松开。",
       counter:"金芒近身时按空格迎击。切换下方招式，练习闪避、跃起和拼刀。",
       aspects:"1 / 2 / 3 换兵器，反引号换姿态。左键起手，在金线耗尽前按右键。",
@@ -250,19 +258,21 @@
       const hint=document.getElementById("spar-hint");
       hint.textContent=mode==="counter"?responses[counter][1]:modes[mode];
       const pick=document.getElementById("spar-choices");
-      if(mode==="counter") pick.innerHTML=Object.entries(responses).map(([id,v])=>item(id,v[0])).join("");
+      if(mode==="jade") pick.innerHTML=item("crane","青鸾引风")+item("carp","赤鲤回潮")+item("recite","重温初遇");
+      else if(mode==="counter") pick.innerHTML=Object.entries(responses).map(([id,v])=>item(id,v[0])).join("");
       else if(mode==="arts") pick.innerHTML=Object.values(RELICS).map(v=>item(v.id,v.name)).join("");
       else if(mode==="aspects") pick.innerHTML=[["sword","飞剑"],["spear","龙枪"],["chakram","剑轮"],["posture","切换姿态"]].map(x=>item(...x)).join("");
       else pick.innerHTML="";
       for (const b of pick.querySelectorAll("button")) {
-        b.setAttribute("aria-pressed",String(b.dataset.sparChoice===(mode==="arts"?relic:mode==="counter"?counter:game.weaponForm)));
+        b.setAttribute("aria-pressed",String(b.dataset.sparChoice===(mode==="jade"?rainSpirits.form():mode==="arts"?relic:mode==="counter"?counter:game.weaponForm)));
       }
     }
     function prepare(next) {
       if(!sandboxMode || !game || !hasOwn(modes,next)) return;
+      game.raincrest=game.raincrest||"crane";
       document.getElementById("arcana-vault-wrap").classList.remove("open");
       mode=next;
-      const base=mode==="cuts"||mode==="counter";
+      const base=mode==="jade"||mode==="cuts"||mode==="counter";
       arena.playableCharId="player";
       arena.stanceIdx=0;
       arena.stageIdx=0;
@@ -279,6 +289,7 @@
       resetRuntimeCombatOverrides();
       arena.dojoMode=mode==="counter"?counter:"static";
       enterSanctumHub({skipSave:true});
+      transitionStageScene(mode==="jade"?"arena_wilderness":"arena_practice",null,{instant:true});
       arena.props=[];
       game.pet=base?{id:null,level:0,skills:{tier3:null,tier5:null}}:{id:"sword_spirit",level:4,skills:{tier3:"fury_fang",tier5:null}};
       arena.nearbyProp=null;
@@ -293,9 +304,18 @@
       for(const key of ["morphCd","switchMorphCd","ultCineTimer","soulCd","astralCd","astralBombCd","petUltCd",
                          "sanqingCd","shanheCd","warshipCd","mountCd","qimenCd","tagSwitchCd"])arena[key]=0;
       if(mode==="counter")p.x=canvas.width*.54-89;
+      if(mode==="jade" && arena.enemies[0]?.isDummy){
+        p.x=canvas.width*.395;
+        const dummy=arena.enemies[0];
+        arena.enemies=[[.537,.54],[.625,.453],[.65,.616]].map(([x,y],i)=>({
+          ...dummy,uid:"spar_illusion_"+i,art:"enemy_wolf",name:"雾狼幻影",r:26,
+          x:x*canvas.width,y:y*canvas.height,sparTrack:{x,y},facing:-1
+        }));
+      }
       pointer.x=canvas.width*.54;pointer.y=p.y;
       duelControl.forget();
       bladeShow.reset();
+      rainSpirits.reset();
       syncBar();
       updateHud();
       focusBattlefield();
@@ -310,7 +330,7 @@
       game.relicStars=Object.fromEntries(game.ownedRelics.map(id=>[id,3]));
       game.equippedSoul="thunder_lord";
       game.unlockedSouls=["thunder_lord"];
-      prepare("cuts");
+      prepare("jade");
     }
     function leave(){
       document.body.classList.remove("sparring");
@@ -322,8 +342,9 @@
       mode="";counter="gold_parry";relic="frost_sword";
     }
     function allowKey(code) {
+      if(code==="Digit0")return true;
       if(["KeyM","KeyT","KeyN","KeyL","Digit7","Digit8","Digit9","BracketLeft","BracketRight","Backslash",keybinds.hub.kb,keybinds.meditate.kb].includes(code))return false;
-      if(mode==="cuts"||mode==="counter")return [keybinds.slash.kb,keybinds.recall.kb,keybinds.dash.kb,keybinds.jump.kb,"ShiftLeft","ShiftRight",
+      if(mode==="jade"||mode==="cuts"||mode==="counter")return [keybinds.slash.kb,keybinds.recall.kb,keybinds.dash.kb,keybinds.jump.kb,"ShiftLeft","ShiftRight",
           "KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(code);
       return true;
     }
@@ -333,6 +354,16 @@
       }
       if(!t.dataset.sparChoice)return false;
       const id=t.dataset.sparChoice;
+      if(mode==="jade"){
+        rainSpirits.reset();duelControl.clearHeld();
+        if(id==="recite")playCustomDialogueLines(theatre.script("opening_scroll",game),()=>{syncBar();focusBattlefield();},"opening_scroll");
+        else if(id==="crane"||id==="carp"){
+          game.raincrest=id;
+          syncBar();focusBattlefield();
+          rainSpirits.cast(true);
+        }
+        return true;
+      }
       if(mode==="counter" && hasOwn(responses,id)) {counter=id;prepare(mode);}
       if(mode==="arts" && hasOwn(RELICS,id)) {relic=id;prepare(mode);triggerMappedAction("ult");}
       if(mode==="aspects"){
@@ -344,6 +375,7 @@
     }
     return {enter,leave,allowKey,click,syncBar,
       get active(){return !!mode && sandboxMode;},
-      get basic(){return mode==="cuts"||mode==="counter";}};
+      get rainy(){return mode==="jade"&&sandboxMode;},
+      get basic(){return mode==="jade"||mode==="cuts"||mode==="counter";}};
   })();
 

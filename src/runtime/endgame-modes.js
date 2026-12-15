@@ -1166,12 +1166,12 @@
     const schEl = document.getElementById("style-ult-school");
     const titEl = document.getElementById("style-ult-title");
     const subEl = document.getElementById("style-ult-sub");
-    if (port1) port1.src = ART.char_player;
-    if (port2) port2.src = ART[spec.portrait];
+    if (port1) port1.src = ART.portrait_player;
+    if (port2) port2.src = ART["portrait_"+spec.partner] || ART[spec.portrait];
     if (schEl) schEl.textContent = spec.seal;
     if (titEl) titEl.textContent = spec.title;
     if (subEl) subEl.textContent = spec.sub;
-    if (cutEl) cutEl.classList.add("active", "dual-bond");
+    if (cutEl) {cutEl.dataset.partner=partnerId;cutEl.classList.add("active", "dual-bond");}
 
     if (ultCineHideTimer) clearTimeout(ultCineHideTimer);
     ultCineHideTimer = setTimeout(() => {

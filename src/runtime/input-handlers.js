@@ -84,51 +84,8 @@
       }
       return;
     }
-    // 3. Cutscene overlay (GAP-15 / UX-06: only Enter or click advances; Space & KeyE never confirm; 400ms + release guard)
     if (cutscene.active) {
-      if (ev.code === "Tab") {
-        trapFocusInContainer(ev, document.getElementById("story-dialogue-bar"));
-        return;
-      }
-      if (ev.code === "Space" || ev.code === "KeyE") {
-        ev.preventDefault();
-        return;
-      }
-      const curLine = cutscene.lines && cutscene.lines[cutscene.idx];
-      const hasChoices = !!(curLine && curLine.choices && curLine.choices.length);
-      if (ev.code === "Enter" || ev.code === "NumpadEnter") {
-        if (isCutsceneInputGuarded(ev.code, ev.repeat)) {
-          ev.preventDefault();
-          return;
-        }
-        if (!hasChoices) {
-          ev.preventDefault();
-          cutscene.heldKeysUntilRelease.add(ev.code);
-          const ae = document.activeElement;
-          if (ae && ae.id === "btn-dlg-skip") {
-            advanceCutscene(true);
-          } else {
-            advanceCutscene(false);
-          }
-          return;
-        }
-        cutscene.heldKeysUntilRelease.add(ev.code);
-        return;
-      }
-      if (ev.code === "Escape") {
-        ev.preventDefault();
-        const pavPopCut = document.getElementById("pavilion-popover");
-        if (pavPopCut && pavPopCut.classList.contains("open")) {
-          pavPopCut.classList.remove("open");
-          const pavBtnCut = document.getElementById("btn-pavilion-menu");
-          if (pavBtnCut) pavBtnCut.classList.remove("open");
-          focusDialogSafely(document.getElementById("story-dialogue-bar"));
-          return;
-        }
-        if (ev.repeat || (cutscene.heldKeysUntilRelease && cutscene.heldKeysUntilRelease.has(ev.code))) return;
-        advanceCutscene(true);
-        return;
-      }
+      theatre.key(ev);
       return;
     }
 
@@ -281,6 +238,11 @@
     if (ev.repeat && !["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(ev.code)) return;
     if (swordRoom.active && !swordRoom.allowKey(ev.code)) {
       ev.preventDefault();
+      return;
+    }
+    if (ev.code === "Digit0" && !Object.values(keybinds).some(bind=>bind.kb==="Digit0")) {
+      ev.preventDefault();
+      if(rainSpirits.cast(false))duelControl.clearHeld();
       return;
     }
     if (ev.code === "BracketRight") { ev.preventDefault(); toggleLocalCoop2P(); return; }
@@ -512,10 +474,10 @@
       if (ev.button !== 0 || arena.paused) return;
       if (arena.bladeClash) { pumpBladeClashInput(); return; }
       // A click on a hostile is never intercepted by an overlapping vendor or shrine.
-      const foeHit = arena.enemies.some(e => e.hp>0 && Math.hypot(pointer.x-e.x, pointer.y-e.y+12+(e.airborneZ||0)) < (e.r||28)+16);
+      const foeHit = arena.enemies.some(e => e.hp>0 && Math.hypot(pointer.x-e.x, (pointer.y-e.y+(e.isBoss?53:28)+(e.airborneZ||0))*.62) < (e.r||28)+18);
       const objectHit = arena.props.some(pr => pr.destructible && pr.hp>0 && Math.hypot(pointer.x-pr.x,pointer.y-pr.y)<pr.r+24);
       const targets = !foeHit && !objectHit ? arena.props.filter(pr=>!pr.destructible)
-        .map(pr=>({pr,d:Math.hypot(pointer.x-pr.x,pointer.y-pr.y+8)}))
+        .map(pr=>({pr,d:Math.hypot(pointer.x-pr.x,(pointer.y-pr.y+(pr.art?.startsWith("actor_")?33:10))*.78)}))
         .filter(o=>o.d < (o.pr.r||30)+25).sort((a,b)=>a.d-b.d) : [];
       if (targets.length && interactWithProp(targets[0].pr)) return;
       if (!swordRoom.active && !foeHit && !objectHit && !arena.tribulation && !arena.cloudFlight?.active &&
@@ -582,6 +544,7 @@
 
   document.addEventListener("click", (ev) => {
     const cel = (ev.target && ev.target.nodeType === 1) ? ev.target : (ev.target && ev.target.parentElement ? ev.target.parentElement : null);
+    if (theatre.click(cel)) return;
     const t = cel ? cel.closest('button, [role="button"]') : null;
     if (!t || t.disabled) return;
     if (t.closest && t.closest("#modal-content") && !t.hasAttribute("data-modal-close")) {
@@ -603,13 +566,12 @@
       }
     }
 
-    if (t.id === "btn-dlg-next") {
-      if (isCutsceneInputGuarded()) return;
-      advanceCutscene(false);
+    if (t.id==="crest-cast" || t.id==="crest-cycle") {
+      if(t.id==="crest-cycle")rainSpirits.cycle();
+      else if(rainSpirits.cast(true))duelControl.clearHeld();
+      focusBattlefield();
       return;
     }
-    if (t.id === "btn-dlg-skip") { advanceCutscene(true); return; }
-
     if (t.id==="blade-room-enter" && isWelcomeScreenVisible() && !game) {
       enterSandboxMode({source:"title",preset:"blade_room"});
       return;
@@ -1058,7 +1020,6 @@
       Sound.fanfare();
       initArenaStage(0, false);
       playCutscene("opening_scroll");
-      focusBattlefield();
       const saved = saveGame({ forceOverwrite: true, userInitiated: true });
       renderHudSaveAlert();
       return saved;
@@ -1108,6 +1069,7 @@
       document.getElementById("welcome-screen").style.display = "none";
       if (s.sanctumMode) enterSanctumHub({ skipSave: true });
       else initArenaStage(arena.stageIdx, !!s.towerMode);
+      if (!game.openingChoice && !game.raincrest && !arena.sanctumMode && arena.stageIdx===0 && !arena.towerMode) playCutscene("opening_scroll");
       if (res.legacy) {
         if (saveGame({ forceOverwrite: true })) {
           showToast("已兼容载入旧版存档并自动升级校验封装！");
@@ -1998,11 +1960,6 @@
     }
     if (t.hasAttribute("data-play-story-bar")) {
       playStoryEventInPortraitBar(t.getAttribute("data-play-story-bar"));
-      return;
-    }
-    if (t.hasAttribute("data-story-bar-id")) {
-      if (isCutsceneInputGuarded()) return;
-      resolveStoryChoice(t.getAttribute("data-story-bar-id"), t.getAttribute("data-story-bar-opt"), true);
       return;
     }
     if (t.hasAttribute("data-buy-karma-item")) {

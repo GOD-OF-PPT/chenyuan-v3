@@ -2,3 +2,5 @@ Pillow==11.2.1
 numpy==2.2.5
 resvg-py==0.5.0
 skia-python==144.1
+# Re-isolating the V4 paintings only.
+onnxruntime>=1.20,<2

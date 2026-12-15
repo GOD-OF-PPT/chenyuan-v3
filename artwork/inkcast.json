@@ -1,0 +1,497 @@
+[
+  {
+    "id": "bust_shen",
+    "seed": 729630,
+    "prompt": "1girl, solo, safe, beautiful adult woman, chinese healer, emerald eyes, gentle gaze, long black hair, braided half updo, white lotus hair ornament, jade hairpin, tassel earrings, light teal and white hanfu, high collar, wide sleeves, flower embroidery, (upper body:1.25), looking at viewer, three-quarter view, slight wind, very detailed face, long flowing hair, beautiful eyes, (simple white background:1.18), character portrait, dynamic composition",
+    "w": 896,
+    "h": 1152,
+    "negative": "frame, border, split screen, profile, multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara",
+    "steps": 25
+  },
+  {
+    "id": "bust_player",
+    "seed": 729740,
+    "prompt": "1boy, solo, safe, handsome adult male, martial artist, lean face, narrow sharp amber eyes, determined expression, very long black hair, high ponytail, red ribbon, windblown bangs, jade earring, white hanfu, dark navy trim, gold trim, teal scarf, (upper body:1.25), looking at viewer, three-quarter view, slight wind, very detailed face, long flowing hair, beautiful eyes, (simple white background:1.18), character portrait, dynamic composition",
+    "w": 896,
+    "h": 1152,
+    "negative": "frame, border, split screen, profile, multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara",
+    "steps": 25
+  },
+  {
+    "id": "bust_pei",
+    "seed": 729850,
+    "prompt": "1boy, solo, safe, handsome adult man, swordsman, short silver hair, red eyes, smirk, black and crimson chinese robes, gold embroidery, black gloves, red scarf, shoulder armor, ear piercing, (upper body:1.25), looking at viewer, three-quarter view, slight wind, very detailed face, long flowing hair, beautiful eyes, (simple white background:1.18), character portrait, dynamic composition",
+    "w": 896,
+    "h": 1152,
+    "negative": "frame, border, split screen, profile, multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara",
+    "steps": 25
+  },
+  {
+    "id": "bust_lu",
+    "seed": 729960,
+    "prompt": "1boy, solo, safe, mature male, middle-aged, stern face, short black beard, thin mustache, very long black hair, traditional hair bun, guan, bronze hair ornament, dark blue chinese clothes, golden trim, white fur collar, (upper body:1.25), looking at viewer, three-quarter view, slight wind, very detailed face, long flowing hair, beautiful eyes, (simple white background:1.18), character portrait, dynamic composition",
+    "w": 896,
+    "h": 1152,
+    "negative": "frame, border, split screen, profile, multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara",
+    "steps": 25
+  },
+  {
+    "id": "bust_yan",
+    "seed": 730070,
+    "prompt": "1boy, solo, safe, old man, wrinkled face, white eyebrows, long white beard, white mustache, white long hair, hair bun, kind expression, dark green chinese robe, black and bronze hanfu, prayer beads, wise hermit, (upper body:1.25), looking at viewer, three-quarter view, slight wind, very detailed face, long flowing hair, beautiful eyes, (simple white background:1.18), character portrait, dynamic composition",
+    "w": 896,
+    "h": 1152,
+    "negative": "frame, border, split screen, profile, multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara",
+    "steps": 25
+  },
+  {
+    "id": "cover",
+    "seed": 719913,
+    "prompt": "1boy, solo, safe, handsome adult male, martial artist, lean face, narrow sharp amber eyes, determined expression, very long black hair, high ponytail, red ribbon, windblown bangs, jade earring, white hanfu, dark navy trim, gold trim, teal scarf, cowboy shot, from side, looking back, facing left, flying hair, wind, red maple leaves, epic mountains, mist, fog, cloudy sky, outdoors, sunrise, sun, sparks, gold dust, ink splatter, atmospheric perspective",
+    "w": 1344,
+    "h": 768,
+    "negative": "centered composition, letters, short hair, cape, looking at viewer",
+    "steps": 25
+  },
+  {
+    "id": "temple",
+    "seed": 223638,
+    "prompt": "no humans, safe, scenery, wide angle, night, ancient chinese temple, standing in a dark wooden temple looking out, dilapidated broken japanese shrine, paper lanterns, red lantern, rain, night sky, cyan moonlight, distant mountain peaks, mist, wet stone steps, red columns, cinematic, dramatic contrast, backlit, ancient ruins, starry sky",
+    "w": 1344,
+    "h": 768,
+    "negative": "humans, character, letters, modern",
+    "steps": 25
+  },
+  {
+    "id": "figure_player",
+    "seed": 4211514,
+    "prompt": "1boy, solo, safe, handsome adult male, martial artist, lean face, narrow sharp amber eyes, determined expression, very long black hair, high ponytail, red ribbon, windblown bangs, jade earring, white hanfu, dark navy trim, gold trim, teal scarf, (full body:1.38), standing, boots, wide stance, sash, chinese clothes, from side, looking to the right, dynamic angle, wind, hair blowing, long flowing clothes, (simple white background:1.3), (isolated:1.1), character design, sharp focus, intricate clothes",
+    "w": 768,
+    "h": 1344,
+    "negative": "frame, border, split screen,  multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara, weapon, sword, holding weapon, holding, scenery, cropped legs, cape, close up",
+    "steps": 25
+  },
+  {
+    "id": "figure_shen",
+    "seed": 4211745,
+    "prompt": "1girl, solo, safe, beautiful adult woman, chinese healer, emerald eyes, gentle gaze, long black hair, braided half updo, white lotus hair ornament, jade hairpin, tassel earrings, light teal and white hanfu, high collar, wide sleeves, flower embroidery, (full body:1.38), standing, boots, wide stance, sash, chinese clothes, from side, looking to the right, dynamic angle, wind, hair blowing, long flowing clothes, (simple white background:1.3), (isolated:1.1), character design, sharp focus, intricate clothes",
+    "w": 768,
+    "h": 1344,
+    "negative": "frame, border, split screen,  multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara, weapon, sword, holding weapon, holding, scenery, cropped legs, cape, close up",
+    "steps": 25
+  },
+  {
+    "id": "figure_pei",
+    "seed": 4211976,
+    "prompt": "1boy, solo, safe, handsome adult man, swordsman, short silver hair, red eyes, smirk, black and crimson chinese robes, gold embroidery, black gloves, red scarf, shoulder armor, ear piercing, (full body:1.38), standing, boots, wide stance, sash, chinese clothes, from side, looking to the right, dynamic angle, wind, hair blowing, long flowing clothes, (simple white background:1.3), (isolated:1.1), character design, sharp focus, intricate clothes",
+    "w": 768,
+    "h": 1344,
+    "negative": "frame, border, split screen,  multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara, weapon, sword, holding weapon, holding, scenery, cropped legs, cape, close up",
+    "steps": 25
+  },
+  {
+    "id": "figure_lu",
+    "seed": 4212207,
+    "prompt": "1boy, solo, safe, mature male, middle-aged, stern face, short black beard, thin mustache, very long black hair, traditional hair bun, guan, bronze hair ornament, dark blue chinese clothes, golden trim, white fur collar, (full body:1.38), standing, boots, wide stance, sash, chinese clothes, from side, looking to the right, dynamic angle, wind, hair blowing, long flowing clothes, (simple white background:1.3), (isolated:1.1), character design, sharp focus, intricate clothes",
+    "w": 768,
+    "h": 1344,
+    "negative": "frame, border, split screen,  multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara, weapon, sword, holding weapon, holding, scenery, cropped legs, cape, close up",
+    "steps": 25
+  },
+  {
+    "id": "figure_yan",
+    "seed": 4212438,
+    "prompt": "1boy, solo, safe, old man, wrinkled face, white eyebrows, long white beard, white mustache, white long hair, hair bun, kind expression, dark green chinese robe, black and bronze hanfu, prayer beads, wise hermit, (full body:1.38), standing, boots, wide stance, sash, chinese clothes, from side, looking to the right, dynamic angle, wind, hair blowing, long flowing clothes, (simple white background:1.3), (isolated:1.1), character design, sharp focus, intricate clothes",
+    "w": 768,
+    "h": 1344,
+    "negative": "frame, border, split screen,  multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara, weapon, sword, holding weapon, holding, scenery, cropped legs, cape, close up",
+    "steps": 25
+  },
+  {
+    "id": "wolf",
+    "seed": 654930,
+    "prompt": "no humans, safe, (one wolf:1.22), extremely detailed, black wolf, feral, whole body, running, paws, open mouth, sharp teeth, glowing amber eyes, bluish black fur, gold markings, side view, dynamic pose, (pure white background:1.4), isolated",
+    "w": 1216,
+    "h": 832,
+    "negative": "humans, anthropomorphic, human, humanoid, head only, multiple animals, chains, collar",
+    "steps": 25
+  },
+  {
+    "id": "crane",
+    "seed": 424842,
+    "prompt": "no humans, safe, (one red crowned crane:1.38), flying, long beak, white feathers, black wing tips, turquoise feathers, elegant, wings spread wide, flowing tail, full body, feather details, (simple black background:1.35), glowing, gold dust, fantasy",
+    "w": 1216,
+    "h": 832,
+    "negative": "multiple birds, humans, character, humanoid, scenery",
+    "steps": 25
+  },
+  {
+    "id": "carp",
+    "seed": 440719,
+    "prompt": "no humans, safe, (one orange koi fish:1.35), long flowing fins, elegant goldfish, full body, curving, tail, red scales, white markings, side view, glow, sparkling embers, (simple black background:1.3), luminous fins, fantasy",
+    "w": 1216,
+    "h": 832,
+    "negative": "multiple fish, humans, scenery, humanoid, water, bubbles",
+    "steps": 25
+  },
+  {
+    "id": "dragon",
+    "seed": 664422,
+    "prompt": "no humans, safe, chinese dragon, oriental dragon, long white mane, deer horns, snout, fangs, red eyes, teal scales, detailed dragon face, from side, feral, spirit, luminous, gold, (simple black background:1.2)",
+    "w": 1216,
+    "h": 832,
+    "negative": "human, humanoid, wings, creature girl",
+    "steps": 25
+  },
+  {
+    "id": "moon",
+    "seed": 725645,
+    "prompt": "no humans, safe, scenery, valley of jade mountains, ancient chinese shrine in the clouds, chinese pagodas on distant misty cliffs, waterfall, red maple branches, mist and clouds, morning sun, warm light, sunbeams, rays, vast landscape, sky, flying birds, atmospheric depth, ink drawing, teal, epic landscape",
+    "w": 1344,
+    "h": 768,
+    "negative": "character, modern, human, person, watermark",
+    "steps": 25
+  },
+  {
+    "id": "gu_attack",
+    "seed": 650431,
+    "prompt": "1boy, solo, safe, handsome adult male, martial artist, lean face, narrow sharp amber eyes, determined expression, very long black hair, high ponytail, red ribbon, windblown bangs, jade earring, white hanfu, dark navy trim, gold trim, teal scarf, (full body action pose:1.25), flying, slashing, sword, straight sword, holding sword, martial arts, long flowing hair, dynamic diagonal composition, wind, from side, white background, feet",
+    "w": 1152,
+    "h": 896,
+    "negative": "scenery, multiple views, motion trails, duplicate",
+    "steps": 25
+  },
+  {
+    "id": "shen_scene",
+    "seed": 773101,
+    "prompt": "1girl, solo, safe, beautiful adult woman, chinese healer, emerald eyes, gentle gaze, long black hair, braided half updo, white lotus hair ornament, jade hairpin, tassel earrings, light teal and white hanfu, high collar, wide sleeves, flower embroidery, dramatic close up, from side, rain, drenched, wet hair, looking back with parted lips, single glowing paper lantern, dark ancient chinese temple background, night, orange candlelight, blue moonlight, deep shadows, very detailed face, cinematic composition",
+    "w": 1344,
+    "h": 768,
+    "negative": "frame, border, split screen, profile, multiple views, duplicate, multiple people, sitting, head out of frame, cropped head, cropped forehead, crown, tiara",
+    "steps": 25
+  },
+  {
+    "id": "warden",
+    "seed": 842927,
+    "prompt": "safe, solo, no humans, (massive golem:1.2), full body, stone giant made of carved stone and gold, chinese warrior armor, helmet, broad pauldrons, glowing orange eyes, large fingers, action pose, clenched fists, (simple white background:1.35), isolated, character design, whole body",
+    "w": 960,
+    "h": 1088,
+    "negative": "scene, head only",
+    "steps": 24
+  },
+  {
+    "id": "serpent",
+    "seed": 542357,
+    "prompt": "safe, solo, no humans, (one giant blue serpent:1.2), fangs, coiled snake, dragon horns, sharp icy scales, frost, glowing eyes, open mouth, extremely detailed scales, black and cyan, (pure white background:1.32), isolated, character design, whole body",
+    "w": 1024,
+    "h": 1024,
+    "negative": "scene, human, head only",
+    "steps": 24
+  },
+  {
+    "id": "puppet",
+    "seed": 672543,
+    "prompt": "safe, solo, no humans, full body, (suit of ornate cursed black armor:1.3), gold demon mask, flowing crimson ribbons, glowing eyes, martial stance, holding a long sword, imposing, ancient chinese warrior, simple white background, character design",
+    "w": 896,
+    "h": 1152,
+    "negative": "scene, human face, cropped feet",
+    "steps": 24
+  },
+  {
+    "id": "gate",
+    "seed": 480503,
+    "prompt": "safe, solo, 1boy, long silver hair, adult emperor, terrifying, faceless male, god of the sky, (golden halo:1.2), white and golden chinese robes, golden pauldrons, wide sleeves, levitating, jewelry, floating gold swords, stern, (pure white background:1.4), full body, character design",
+    "w": 896,
+    "h": 1152,
+    "negative": "scenery, landscape, multiple people",
+    "steps": 24
+  },
+  {
+    "id": "roc",
+    "seed": 564984,
+    "prompt": "safe, solo, no humans, massive golden eagle, phoenix, large wings spread, glowing talons, fiery feathers, beak, attacking, golden armor, (simple white background:1.3), isolated, character design",
+    "w": 1216,
+    "h": 832,
+    "negative": "human",
+    "steps": 24
+  },
+  {
+    "id": "qilin",
+    "seed": 606950,
+    "prompt": "safe, solo, no humans, kirin, mythical beast, cyan flames, golden antlers, standing, side view, white flowing mane, horse body, jade scales, gold saddle, glowing, black fur, tail, four hooves, (simple white background:1.28), isolated",
+    "w": 1216,
+    "h": 832,
+    "negative": "human, rider, scenery",
+    "steps": 24
+  },
+  {
+    "id": "bai",
+    "seed": 723231,
+    "prompt": "safe, solo, no humans, white lion, mythical beast, white fur, gold antlers, blue flames, regal, standing, side view, extremely detailed, flowing mane, (simple white background:1.3), isolated",
+    "w": 1216,
+    "h": 832,
+    "negative": "human, scenery",
+    "steps": 24
+  },
+  {
+    "id": "ark",
+    "seed": 177477,
+    "prompt": "safe, solo, no humans, (flying chinese sailing ship:1.33), celestial ship, one airship, wing sails, curved temple roof, elaborate gilded ornaments, fantasy, chinese architecture, detailed, cyan lights, lanterns, isolated, simple white background",
+    "w": 1344,
+    "h": 768,
+    "negative": "sea, clouds, waves, human, scenery",
+    "steps": 24
+  },
+  {
+    "id": "nightroad",
+    "seed": 475633,
+    "prompt": "safe, solo, no humans, scenery, wide shot, (ancient chinese stone courtyard:1.32), (high angle:1.24), wet stone tiles, distant stairs and a small shrine, bamboo forest, lanterns at the edge, misty, raining, midnight, abandoned, dramatic cyan light, water reflections, night, red maple trees on right",
+    "w": 1344,
+    "h": 768,
+    "negative": "people, person, indoors, modern",
+    "steps": 24
+  },
+  {
+    "id": "valley",
+    "seed": 611421,
+    "prompt": "safe, solo, no humans, scenery, (misty mountains:1.21), emerald cliffs, clouds, cliffside pagoda, river winding in a deep valley, golden sun, flocks of cranes, golden trees, ancient china, sweeping panorama, glowing, distant fading peaks, ink wash, chinese landscape, romance",
+    "w": 1344,
+    "h": 768,
+    "negative": "modern, person",
+    "steps": 24
+  },
+  {
+    "id": "demon",
+    "seed": 1699521,
+    "prompt": "safe, solo, no humans, imposing deity, black humanoid, solitary, blood red demon armor, red crown, massive black wings, billowing sleeves, one huge long blade, glowing red eyes, silhouette, (simple white background:1.3), isolated",
+    "w": 896,
+    "h": 1152,
+    "negative": "scene, human, human face",
+    "steps": 24
+  },
+  {
+    "id": "figure_player_ready",
+    "seed": 960157,
+    "prompt": "1boy, solo, safe, young adult man, handsome male cultivator, (full body:1.4), standing on ground, wide stance, black boots, from side, looking to the right, long black ponytail, red hair ribbon, amber eyes, teal scarf, white and dark blue hanfu, long wide sleeves, gold trim, flowing robes, long hair, looking forward, clenched fist, plain white background, simple background, character design, action stance",
+    "w": 832,
+    "h": 1216,
+    "negative": "sword, weapon, white objects in background, background decorations, watermark, frame, letters, scenery, background, cropped feet, multiple views, ink splash, ink splatter, calligraphy",
+    "steps": 25
+  },
+  {
+    "id": "figure_player_dash",
+    "seed": 223784,
+    "prompt": "1boy, solo, safe, young adult man, martial artist, (full body:1.4), running, forward lean, dynamic pose, from side, long black ponytail, red hair ribbon, amber eyes, teal scarf, white and dark blue hanfu, wide sleeves, flowing robes, black boots, red belt, jumping, gold trim, simple white background, character design",
+    "w": 1152,
+    "h": 896,
+    "negative": "sword, weapon, white objects in background, background decorations, watermark, frame, letters, scenery, background, cropped feet, multiple views, ink splash, ink splatter, calligraphy",
+    "steps": 25
+  },
+  {
+    "id": "bust_player_light",
+    "seed": 483243,
+    "prompt": "1boy, solo, safe, handsome man, black hair, (long high ponytail:1.22), red hair ribbon, flowing hair, teal scarf, jade pendant earring, golden eyes, white chinese hanfu, navy blue collar, gold ornament, confident expression, slight smile, looking at viewer, cowboy shot, upper body, simple background, white background, detailed eyes, portrait",
+    "w": 896,
+    "h": 1152,
+    "negative": "sword, weapon, white objects in background, background decorations, watermark, frame, letters, scenery, background, cropped feet, multiple views, ink splash, ink splatter, calligraphy",
+    "steps": 25
+  },
+  {
+    "id": "bust_shen_warm",
+    "seed": 892057,
+    "prompt": "1girl, solo, safe, adult woman, chinese medicine, healer, long black hair, white lotus hairpin, gentle smile, green eyes, mint and white hanfu, traditional hair bun, hair ornament, elegant, waist up, looking to the side, beautiful eyes, jade earring, high collar, simple white background",
+    "w": 896,
+    "h": 1152,
+    "negative": "sword, weapon, white objects in background, background decorations, watermark, frame, letters, scenery, background, cropped feet, multiple views, ink splash, ink splatter, calligraphy",
+    "steps": 25
+  },
+  {
+    "id": "dragon_titan",
+    "seed": 698251,
+    "prompt": "safe, no humans, (chinese dragon:1.3), front view, snarling, glowing eyes, flaming mane, horns, two large claws extended, claws, red and black scales, head focus, growling, fangs, (simple white background:1.2), extremely detailed, contrast",
+    "w": 1216,
+    "h": 832,
+    "negative": "sword, weapon, white objects in background, background decorations, watermark, frame, letters, scenery, background, cropped feet, multiple views, ink splash, ink splatter, calligraphy",
+    "steps": 25
+  },
+  {
+    "id": "wolf_side",
+    "seed": 132941,
+    "prompt": "safe, no humans, fantasy beast, (one black wolf:1.35), dark fur, orange glowing eyes, markings, feral, muscular, full body, four legs, tail, running, from side, growling, fangs, simple white background",
+    "w": 1216,
+    "h": 832,
+    "negative": "sword, weapon, white objects in background, background decorations, watermark, frame, letters, scenery, background, cropped feet, multiple views, ink splash, ink splatter, calligraphy",
+    "steps": 25
+  },
+  {
+    "id": "cg_hof",
+    "seed": 11326913,
+    "w": 1344,
+    "h": 768,
+    "steps": 24,
+    "negative": "people, characters, modern, sky, buildings in center, low angle, running, bridge, horizon, walls, swords, character, fisheye, map icons, text, human",
+    "prompt": "safe, no humans, scenery, (from above:1.42), (aerial view:1.25), environment art, (high angle:1.33), (isometric:1.13), (wide flat empty stone floor:1.33), symmetrical, outdoor, courtyard, wet stone, temple ruins, stone paving, abandoned, lanterns around the edge, dark teal night, night, blue light, stone lanterns, red maple leaves, reflections, falling leaves, torches, ruined chinese buildings, atmosphere"
+  },
+  {
+    "id": "cg_hof2",
+    "seed": 965645,
+    "w": 1344,
+    "h": 768,
+    "steps": 24,
+    "negative": "people, characters, modern, sky, buildings in center, low angle, running, bridge, horizon, walls, swords, character, fisheye, map icons, text, human",
+    "prompt": "safe, no humans, scenery, (from above:1.42), (aerial view:1.25), environment art, (high angle:1.33), (isometric:1.13), (wide flat empty stone floor:1.33), symmetrical, outdoor, dark stone plaza in front of an ancient temple, large paving stones, dark blue slate paving, flagstones, wet pavement, moonlight and clouds, orange lantern reflections, scattered leaves, red maple trees, blue hues, black tiles, blue hour"
+  },
+  {
+    "id": "cg_pool",
+    "seed": 972173,
+    "w": 1344,
+    "h": 768,
+    "steps": 24,
+    "negative": "people, characters, modern, sky, buildings in center, low angle, running, bridge, horizon, walls, swords, character, fisheye, map icons, text, human",
+    "prompt": "safe, no humans, scenery, (from above:1.42), (aerial view:1.25), environment art, (high angle:1.33), (isometric:1.13), (wide flat empty stone floor:1.33), symmetrical, outdoor, pale marble square courtyard, lake and blue mountain peaks, lotus pond, wisteria at the edges, stone railing, ancient chinese architecture, pale pink cherry blossoms, daylight"
+  },
+  {
+    "id": "guardwolf",
+    "seed": 7283326,
+    "w": 1216,
+    "h": 832,
+    "prompt": "safe, (solo feral animal:1.3), no humans, one wolf, wolf, black fur, gleaming golden eyes, glowing red markings, growling, bared fangs, pointed ears, thick fluffy wolf tail, standing, side view, legs apart, full body, all four paws visible, monster, detailed fur, simple white background",
+    "steps": 23,
+    "negative": "ink splatter, paint, motion blur, border, multiple, text, signature, watermark, smoke, clouds, border, cropped, human face on animal, multiple views, chibi, scene"
+  },
+  {
+    "id": "guardwolf2",
+    "seed": 512326,
+    "w": 1216,
+    "h": 832,
+    "prompt": "safe, wolf, no humans, (one wolf:1.38), black fur, glowing eyes, embers, claws, angry, red eyes, fantasy creature, growling, full body, side view, entire body, four legs, fluffy black fur, (isolated on simple white background:1.4)",
+    "steps": 23,
+    "negative": "ink splatter, paint, motion blur, border, multiple, text, signature, watermark, smoke, clouds, border, cropped, human face on animal, multiple views, chibi, scene"
+  },
+  {
+    "id": "zen",
+    "seed": 717211,
+    "w": 1024,
+    "h": 1024,
+    "prompt": "safe, solo, 1boy, adult male chinese cultivator, long black high ponytail, red hair ribbon, teal scarf, detailed white and dark blue hanfu, gold trim, closed eyes, sitting cross-legged, meditating, full body, simple white background",
+    "steps": 23,
+    "negative": "ink splatter, paint, motion blur, border, multiple, text, signature, watermark, smoke, clouds, border, cropped, human face on animal, multiple views, chibi, scene"
+  },
+  {
+    "id": "alchemist",
+    "seed": 976387,
+    "w": 832,
+    "h": 1216,
+    "prompt": "safe, solo, 1boy, adult male, youthful man, light golden long hair, hair bun, yellow hanfu, dark robes, alchemist, carrying a golden gourd, blue sash, standing, full body, simple white background, full body, facing right, boots",
+    "steps": 23,
+    "negative": "ink splatter, paint, motion blur, border, multiple, text, signature, watermark, smoke, clouds, border, cropped, human face on animal, multiple views, chibi, scene"
+  },
+  {
+    "id": "snake",
+    "seed": 6544101,
+    "w": 1024,
+    "h": 1024,
+    "prompt": "safe, solo, no humans, (one snake:1.4), coiled cobra, wide open mouth, sharp fangs, glowing blue eyes, (serpentine dragon:1.24), ornate azure scales, fantasy monster, no legs, isolated, fierce, (simple white background:1.3), full body",
+    "steps": 23,
+    "negative": "ink splatter, paint, motion blur, border, multiple, text, signature, watermark, smoke, clouds, border, cropped, human face on animal, multiple views, chibi, scene"
+  },
+  {
+    "id": "cg_rain",
+    "seed": 957868,
+    "w": 1344,
+    "h": 768,
+    "steps": 25,
+    "negative": "people, characters, modern, building in center, low angle, bridge, horizon, walls, character, fisheye, map icons, text, human, characters, human silhouette, person, character, border, overhead map, interface, grid",
+    "prompt": "safe, no humans, scenery, environment art, (bird's eye view:1.28), (from above:1.4), (high angle:1.28), (center composition:1.12), isometric, fantasy, wet blue slate tiles, stone pavement, rainy night, (empty wide flat stone courtyard:1.5), stone bricks, reflection, mirrored sky, red maple trees, stone lanterns glowing near the corners, stairs at the top, chinese temple gate at the distant edge, moonlight, puddles"
+  },
+  {
+    "id": "cg_garden",
+    "seed": 959661,
+    "w": 1344,
+    "h": 768,
+    "steps": 25,
+    "negative": "people, characters, modern, building in center, low angle, bridge, horizon, walls, character, fisheye, map icons, text, human, characters, human silhouette, person, character, border, overhead map, interface, grid",
+    "prompt": "safe, no humans, scenery, environment art, (bird's eye view:1.28), (from above:1.4), (high angle:1.28), (center composition:1.12), isometric, fantasy, empty garden courtyard, ancient chinese wooden houses with teal roof around the edges, flat mossy stone plaza, warm sunlight, pink blossoming trees, white petals, hanging lanterns, koi pond, tranquil"
+  },
+  {
+    "id": "cg_cliff",
+    "seed": 961454,
+    "w": 1344,
+    "h": 768,
+    "steps": 25,
+    "negative": "people, characters, modern, building in center, low angle, bridge, horizon, walls, character, fisheye, map icons, text, human, characters, human silhouette, person, character, border, overhead map, interface, grid",
+    "prompt": "safe, no humans, scenery, environment art, (bird's eye view:1.28), (from above:1.4), (high angle:1.28), (center composition:1.12), isometric, fantasy, (wide empty stone square:1.46), stone brick pavement, cloud sea, red autumn trees at edges, golden hour, chinese mountain temple roofs at top corners, light shafts, falling leaves, mountain top, broken pillars, warm"
+  },
+  {
+    "id": "cg_ice",
+    "seed": 963247,
+    "w": 1344,
+    "h": 768,
+    "steps": 25,
+    "negative": "people, characters, modern, building in center, low angle, bridge, horizon, walls, character, fisheye, map icons, text, human, characters, human silhouette, person, character, border, overhead map, interface, grid",
+    "prompt": "safe, no humans, scenery, environment art, (bird's eye view:1.28), (from above:1.4), (high angle:1.28), (center composition:1.12), isometric, fantasy, (frozen lake:1.4), aqua, frozen waterfalls, frost, deep blue ice, stone ruins, white lotus flowers, tree branches, violet wisteria at the edges, ice crystal, clear ice, glow, night, small ripples on water"
+  },
+  {
+    "id": "cg_hell",
+    "seed": 965040,
+    "w": 1344,
+    "h": 768,
+    "steps": 25,
+    "negative": "people, characters, modern, building in center, low angle, bridge, horizon, walls, character, fisheye, map icons, text, human, characters, human silhouette, person, character, border, overhead map, interface, grid",
+    "prompt": "safe, no humans, scenery, environment art, (bird's eye view:1.28), (from above:1.4), (high angle:1.28), (center composition:1.12), isometric, fantasy, (empty broken obsidian stone floor:1.45), ruined chinese palace interior, black marble tiles, glowing hot cracks, red lanterns far away, dark, teal shadows, red rimlight, midnight, torches, broken stone statues at the corners"
+  },
+  {
+    "id": "cg_high",
+    "seed": 966833,
+    "w": 1344,
+    "h": 768,
+    "steps": 25,
+    "negative": "people, characters, modern, building in center, low angle, bridge, horizon, walls, character, fisheye, map icons, text, human, characters, human silhouette, person, character, border, overhead map, interface, grid",
+    "prompt": "safe, no humans, scenery, environment art, (bird's eye view:1.28), (from above:1.4), (high angle:1.28), (center composition:1.12), isometric, fantasy, (wide empty white jade platform:1.45), floating in the clouds, stone tiles, cosmic, nebula, ancient golden chinese architecture, glowing constellations, sunset blue violet and gold sky, heavenly, stars, storm clouds"
+  },
+  {
+    "id": "cg_blade",
+    "seed": 968626,
+    "w": 1344,
+    "h": 768,
+    "steps": 25,
+    "negative": "people, characters, modern, building in center, low angle, bridge, horizon, walls, character, fisheye, map icons, text, human, characters, human silhouette, person, character, border, overhead map, interface, grid",
+    "prompt": "safe, no humans, scenery, environment art, (bird's eye view:1.28), (from above:1.4), (high angle:1.28), (center composition:1.12), isometric, fantasy, (stone floor:1.4), ancient broken swords stuck in the ground around the sides, flat, rocky plateau, silver blades, blue hour, moonlight, cold cyan, fog, dark night, red threads fluttering, tombstones, tomb"
+  },
+  {
+    "id": "cg_sky",
+    "seed": 970419,
+    "w": 1344,
+    "h": 768,
+    "steps": 25,
+    "negative": "people, characters, modern, building in center, low angle, bridge, horizon, walls, character, fisheye, map icons, text, human, characters, human silhouette, person, character, border, overhead map, interface, grid",
+    "prompt": "safe, no humans, scenery, environment art, (bird's eye view:1.28), (from above:1.4), (high angle:1.28), (center composition:1.12), isometric, fantasy, aerial view, sunbeams above immense soft clouds, flying, dazzling warm sunlight from horizon, crisp blue skies, mountain peaks above clouds, ethereal, cloud trails, cliffs"
+  },
+  {
+    "id": "fast",
+    "seed": 163608,
+    "w": 1216,
+    "h": 832,
+    "steps": 25,
+    "negative": "multiple views, scenery, tattoo, floor, nsfw, suggestive, chibi, red hair, white hair, extra legs, splatter, watercolor splashes, smoke, barefoot, sword, swords, blood, cropped feet",
+    "prompt": "safe, 1boy, adult man, solo, long (black hair:1.2), high ponytail, red hair ribbon, red eyes, (white hanfu:1.3), flowing robe, dark blue pants, (teal scarf:1.35), gold trim, martial artist, running, from side, sprinting, running to the right, black boots, dynamic pose, leaning forward, dashing, clenched fists, full body, (simple white background:1.35)"
+  },
+  {
+    "id": "leap",
+    "seed": 206959,
+    "w": 1216,
+    "h": 832,
+    "steps": 25,
+    "negative": "multiple views, scenery, tattoo, floor, nsfw, suggestive, chibi, red hair, white hair, extra legs, splatter, watercolor splashes, smoke, barefoot, sword, swords, blood, cropped feet",
+    "prompt": "safe, 1boy, adult man, solo, long (black hair:1.2), high ponytail, red hair ribbon, red eyes, (white hanfu:1.3), flowing robe, dark blue pants, (teal scarf:1.35), gold trim, martial artist, jumping, flying kick, leaping through air, side view, black boots, arms spread, one knee raised, action pose, full body, (simple white background:1.35)"
+  },
+  {
+    "id": "peace",
+    "seed": 250310,
+    "w": 1216,
+    "h": 832,
+    "steps": 25,
+    "negative": "multiple views, scenery, tattoo, floor, nsfw, suggestive, chibi, red hair, white hair, extra legs, splatter, watercolor splashes, smoke, barefoot, sword, swords, blood, cropped feet",
+    "prompt": "safe, 1boy, adult man, solo, long (black hair:1.2), high ponytail, red hair ribbon, red eyes, (white hanfu:1.3), flowing robe, dark blue pants, (teal scarf:1.35), gold trim, martial artist, sitting cross-legged, meditating, closed eyes, from side, serene, full body, (simple white background:1.35)"
+  }
+]

@@ -1,4 +1,4 @@
-// V3. World painting, combat telegraph and annotation passes. No gameplay RNG in rendering.
+// World painting, combat telegraph and annotation passes. No gameplay RNG in rendering.
 const worldArt = (() => {
   const tau = 2 * Math.PI;
   const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
@@ -113,7 +113,7 @@ const worldArt = (() => {
   }
   function layers(mode, w, h) {
     if (cache && mode === cache.mode && w === cache.w && h === cache.h) return cache;
-    const leafy = ['vol1', 'vol2', 'sanctum'].includes(mode);
+    const leafy = mode === 'vol2';
     const width = w * 0.103,
       height = h * 0.35;
     cache = {
@@ -127,57 +127,24 @@ const worldArt = (() => {
   }
   // Relative positions within the painted image, aligned through the same cover transform as the DOM.
   const lights = {
-    vol1: [
-      [0.56, 0.178],
-      [0.584, 0.159],
-      [0.86, 0.159],
-      [0.885, 0.178],
-      [0.127, 0.305],
-      [0.159, 0.541],
-      [0.85, 0.543],
-    ],
-    sanctum: [
-      [0.16, 0.163],
-      [0.346, 0.163],
-      [0.144, 0.848],
-      [0.824, 0.803],
-    ],
-    vol2: [
-      [0.148, 0.47],
-      [0.853, 0.47],
-      [0.774, 0.2],
-    ],
-    vol3: [
-      [0.079, 0.478],
-      [0.92, 0.478],
-      [0.197, 0.576],
-      [0.803, 0.576],
-    ],
-    vol4: [
-      [0.128, 0.363],
-      [0.197, 0.303],
-      [0.871, 0.363],
-      [0.804, 0.303],
-      [0.201, 0.686],
-      [0.799, 0.686],
-    ],
-    vol5: [
-      [0.164, 0.71],
-      [0.836, 0.71],
-      [0.5, 0.105],
-    ],
+    vol1: [[.107,.529],[.252,.301],[.546,.05],[.886,.373],[.929,.581],[.613,.984]],
+    sanctum: [[.066,.256],[.86,.19],[.94,.68]],
+    vol2: [[.184,.216],[.85,.615],[.662,.784]],
+    vol3: [[.195,.443],[.824,.682],[.714,.304]],
+    vol4: [[.269,.279],[.733,.172]],
+    vol5: [[.16,.69],[.848,.61],[.52,.135]]
   };
   function depthPass(mode, w, h, t, px, py, quality) {
     const c = layers(mode, w, h);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const pale = mode === 'vol3' || mode === 'vol4';
+    const pale = mode === 'vol3' || mode === 'sanctum';
     const lamp = getGlowStamp(pale ? 'rgba(85,243,224,.42)' : 'rgba(255,118,30,.58)');
     const iw = 1.08 * Math.max(w, (h * 16) / 9),
       ih = (iw * 9) / 16;
     (lights[mode] || []).forEach(([x, y], i) => {
-      const u = (x - 0.5) * iw + w / 2 + px,
-        v = (y - 0.5) * ih + h / 2 + py;
+      const u = (x - 0.5) * iw + w / 2,
+        v = (y - 0.5) * ih + h / 2;
       const r = ih * (0.05 + 0.009 * Math.sin(t * 2.4 + i * 1.3));
       ctx.globalAlpha = 0.46 + 0.19 * Math.sin(t * 3 + i) + 0.1 * Math.sin(t * 7 + i * 2.5);
       ctx.drawImage(lamp, u - r, v - r, 2 * r, 2 * r);
@@ -573,7 +540,7 @@ const worldArt = (() => {
     ctx.save();
     const aimHere = (e) => Math.hypot(pointer.x - e.x, pointer.y - e.y) < (e.r || 32) + 10;
     if (game && p) occupied.push({ x: p.x, y: p.y - 16 - (p.z || 0), width: 48, height: 91 });
-    const meterY = (e) => e.y - (e.airborneZ || 0) - (e.isBoss ? 90 : 65);
+    const meterY = (e) => e.y - (e.airborneZ || 0) - (e.isBoss ? 140 : e.isDummy ? 80 : e.art==="enemy_wolf" ? 89 : 107);
     for (const e of list) {
       if (e.isTitan) continue;
       occupied.push({

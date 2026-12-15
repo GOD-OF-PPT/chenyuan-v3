@@ -12,204 +12,267 @@
       "key": "actor_golden_pill_acolyte",
       "file": "src/assets/actors/actor_golden_pill_acolyte.webp",
       "mime": "image/webp",
-      "bytes": 33222,
-      "sha256": "ed5e2a6e1c84a2a3a5831bad6a6c452e44ff55ceda933dd520ee851d71c1192a"
+      "bytes": 33160,
+      "sha256": "b5dd07b2728fabd4e4a008b16955d5eb90308a424bacec14a6043b4b7d59f7e7"
     },
     {
       "key": "actor_inner_demon",
       "file": "src/assets/actors/actor_inner_demon.webp",
       "mime": "image/webp",
-      "bytes": 54094,
-      "sha256": "2653bc57468e95932f91f74352c877e97ae6f3803f424a4eada8106adef330aa"
+      "bytes": 62834,
+      "sha256": "972aef702760117fcb7476d0f649ff5b9a22184a176a05b9eba31fac7b731837"
     },
     {
       "key": "actor_lu",
       "file": "src/assets/actors/actor_lu.webp",
       "mime": "image/webp",
-      "bytes": 38336,
-      "sha256": "4edbba0281304fac5c1847dc57942b9b15f23f936e3b1ae5a7fd51bfc64bd59f"
+      "bytes": 104264,
+      "sha256": "8a6b3b9e25cbdc20720a1cf0f9311ca1fb5e10be8af8de0825b513da69306202"
     },
     {
       "key": "actor_pei",
       "file": "src/assets/actors/actor_pei.webp",
       "mime": "image/webp",
-      "bytes": 40140,
-      "sha256": "55ef51c2d155f94fb08a23c6e399a406bbd06b0ab19dd6dfcdf08fcd1aadaaf5"
+      "bytes": 54842,
+      "sha256": "a59923c225ebd8b6a56ca092a836eae5ec9f649c9f7cb670d7bab77691da5e04"
     },
     {
       "key": "actor_player_battle",
       "file": "src/assets/actors/actor_player_battle.webp",
       "mime": "image/webp",
-      "bytes": 55192,
-      "sha256": "be2139936ea6207f5496d12fa046c1fa7d0d15ce839ef566693a5418abc7b62d"
+      "bytes": 96936,
+      "sha256": "db2d0201b68dabc590fc9d880db7226004ac59643eba88a58aa0f5c469f28390"
+    },
+    {
+      "key": "actor_player_dash",
+      "file": "src/assets/actors/actor_player_dash.webp",
+      "mime": "image/webp",
+      "bytes": 87976,
+      "sha256": "98b73b3657c107cd4635ed710f8c744757ca32bac1820558828b153bcd6aa4a0"
+    },
+    {
+      "key": "actor_player_flight",
+      "file": "src/assets/actors/actor_player_flight.webp",
+      "mime": "image/webp",
+      "bytes": 101510,
+      "sha256": "5684313c5ab0d6b94a67ed364dca80a38555fab18b92d057ca788263c450a9a9"
     },
     {
       "key": "actor_shen",
       "file": "src/assets/actors/actor_shen.webp",
       "mime": "image/webp",
-      "bytes": 48382,
-      "sha256": "abf7cd43075cea71e2edad6e7ed78358c6933d20297a6317e64688c6501fa7d6"
+      "bytes": 81404,
+      "sha256": "4b271710847d5d67aea56ca28d639d0dc3e7ff5bdf785d9de0c486c45fc8af29"
     },
     {
       "key": "actor_yan",
       "file": "src/assets/actors/actor_yan.webp",
       "mime": "image/webp",
-      "bytes": 40388,
-      "sha256": "2f0750d2279b594941cf4dd2a78bc83e4ea92bab81f946e2263916707759f02e"
+      "bytes": 96460,
+      "sha256": "8758a27cfb991cc0274ecbcb4aa37b4c45a20f2b2a2a7f4952d8514dfac3bb1b"
     },
     {
       "key": "avatar_asura_demon",
       "file": "src/assets/actors/avatar_asura_demon.webp",
       "mime": "image/webp",
-      "bytes": 76620,
-      "sha256": "8ca9c2b7d18a62206f8619431b12d6b8d04a3f0107746d5fa243e6f470454f69"
+      "bytes": 221504,
+      "sha256": "b3dc9c8736c56c7d5ec2e637e748c8b886ec82624710f25b4e2c48fd16bb8bc2"
     },
     {
       "key": "avatar_taiqing_immortal",
       "file": "src/assets/actors/avatar_taiqing_immortal.webp",
       "mime": "image/webp",
-      "bytes": 67068,
-      "sha256": "5a3e7c93c437ec19a64178aa820c956d3da8717c3b6a559a6928917c2218c793"
+      "bytes": 134280,
+      "sha256": "cb62150366b4b6ded1ca017d031c1688e853d05af5deedbd8a3ceeb450a53e46"
     },
     {
       "key": "boss_zhulong_titan",
       "file": "src/assets/actors/boss_zhulong_titan.webp",
       "mime": "image/webp",
-      "bytes": 146620,
-      "sha256": "934a89fbba7bfcba012bec070fc3c87958e52f4e4db2a1e00b8adcd5b232c7e9"
+      "bytes": 352584,
+      "sha256": "4f2f7e2ab9e8adac1a3020fc74f431f1ca5239aaa5b4457689e6496d8bf493eb"
     },
     {
       "key": "char_lu",
       "file": "src/assets/actors/char_lu.webp",
       "mime": "image/webp",
-      "bytes": 47624,
-      "sha256": "8c5567b161f6d549bf69d2d783675f00340f4caee6421628c25705757eb1f183"
+      "bytes": 23152,
+      "sha256": "21a4b82c7ab9b2826977bfaf08302ff74ea501922fd5364c5f202c14b1479c39"
     },
     {
       "key": "char_pei",
       "file": "src/assets/actors/char_pei.webp",
       "mime": "image/webp",
-      "bytes": 49776,
-      "sha256": "5b5f1740e6e1380f00f796a2004e654b50cf36961d717352be04de55f77a2eeb"
+      "bytes": 21778,
+      "sha256": "c920b202d8ed987de79b1ddfd8e87271071141e319c96cb232556517f560bfc8"
     },
     {
       "key": "char_player",
       "file": "src/assets/actors/char_player.webp",
       "mime": "image/webp",
-      "bytes": 60070,
-      "sha256": "893c21003709871c126cc784293008e3bc087b6d08840f52e9dbc44ad41d8854"
+      "bytes": 17444,
+      "sha256": "a872489cfeea3d5217a0d1471f9fb06fb0514d6ce1ae15efb8e841c6d55bf76b"
     },
     {
       "key": "char_player_seated",
       "file": "src/assets/actors/char_player_seated.webp",
       "mime": "image/webp",
-      "bytes": 42142,
-      "sha256": "dc938c43bb7455f59442c1fd9361259101ccaf43fe6ed871eeb875fb3852c944"
+      "bytes": 86830,
+      "sha256": "e14d1b04cfc881a475ed41d2c33c929f5d39535712b14f136a86b87a95fb53c3"
     },
     {
       "key": "char_shen",
       "file": "src/assets/actors/char_shen.webp",
       "mime": "image/webp",
-      "bytes": 54526,
-      "sha256": "d68b55b5c674110033718329471984a61b6232cd955a3a0dfbf7af7ea66d9d4b"
+      "bytes": 19726,
+      "sha256": "606d1e9cafff8babf6aff1a438dd97048cb1c8e11d2493ce38501389048db7ed"
     },
     {
       "key": "char_yan",
       "file": "src/assets/actors/char_yan.webp",
       "mime": "image/webp",
-      "bytes": 73524,
-      "sha256": "fa2198839e4cff2e2b34856185458f353a43a3a8fa40c854bfaf125c6de4d8e2"
+      "bytes": 16396,
+      "sha256": "a7d3827e4f7177d2f2559824543c219b1dfc60b8009e3d2a083301e9a2c49549"
     },
     {
       "key": "clone_shangqing_violet",
       "file": "src/assets/actors/clone_shangqing_violet.webp",
       "mime": "image/webp",
-      "bytes": 55266,
-      "sha256": "97b5a663920fc6e82ce8998e210d7c9d7ad1c7cfd543f6f68f12bc893bf7ced7"
+      "bytes": 51500,
+      "sha256": "2b6ca7ff6cd01c5bcfe32d77931783f4a3b3be394b148b7bd91cf50ffefc4587"
     },
     {
       "key": "clone_yuqing_cyan",
       "file": "src/assets/actors/clone_yuqing_cyan.webp",
       "mime": "image/webp",
-      "bytes": 55696,
-      "sha256": "a89ea154b8bea2860c8f282ca4dfcbf7818f82d375228e7b379958399969dfdd"
+      "bytes": 52702,
+      "sha256": "628413832fb1497b1936263af6e6e067bd22bc8ee74a0375bb683e3b76407811"
     },
     {
       "key": "enemy_puppet",
       "file": "src/assets/actors/enemy_puppet.webp",
       "mime": "image/webp",
-      "bytes": 42180,
-      "sha256": "754f1e808e8c8be25b260eb80251a290aafc22a9d1d3548489bd9e9fb31ae458"
+      "bytes": 191888,
+      "sha256": "430bbc952cd43d3a47a1136988e98324c81860a8d5bc479c8edecb9cad8dba9c"
     },
     {
       "key": "enemy_roc_sky_general",
       "file": "src/assets/actors/enemy_roc_sky_general.webp",
       "mime": "image/webp",
-      "bytes": 50880,
-      "sha256": "10772b272c64a19e64f1b87712b698b89467bf535aa45294a6b15f23ee79cf16"
+      "bytes": 133160,
+      "sha256": "214ebb66165e2e6e5168be35d4a030eefd3f3f81828fc459f42709c3497f9ee2"
     },
     {
       "key": "enemy_sentinel",
       "file": "src/assets/actors/enemy_sentinel.webp",
       "mime": "image/webp",
-      "bytes": 35748,
-      "sha256": "163b4ddd409d869a7999063640982fe626a270b195d385c5a97e2c01ce13396b"
+      "bytes": 139502,
+      "sha256": "9bb915709714a4032918641fda0a4d0599dd5fbb073e4eddda32280c9548ac5e"
     },
     {
       "key": "enemy_serpent",
       "file": "src/assets/actors/enemy_serpent.webp",
       "mime": "image/webp",
-      "bytes": 48340,
-      "sha256": "1b90db9d87ccdd72d4593401bf22f0a8ffca96647c4ca5173aaff5c42e91afc9"
+      "bytes": 123988,
+      "sha256": "e2ca27d253ff0e3feb66e34ceabd702edb00a3d6901b2c88f136e07939046935"
     },
     {
       "key": "enemy_shadow",
       "file": "src/assets/actors/enemy_shadow.webp",
       "mime": "image/webp",
-      "bytes": 32374,
-      "sha256": "67c51fd9763d99126d092c4431f4260acacca03719077da069c06bb7a715b16e"
+      "bytes": 136340,
+      "sha256": "ffbe867cf68baa433cee6886315a5c074148cb9158fd5f0d1d897605f8a2d400"
     },
     {
       "key": "enemy_trial_gate",
       "file": "src/assets/actors/enemy_trial_gate.webp",
       "mime": "image/webp",
-      "bytes": 56040,
-      "sha256": "d1429bfbe8baa48a5f1c0644d4849671962e5acd33beabcdc8ddecbef3f93440"
+      "bytes": 108314,
+      "sha256": "fcd628cffb84ed957a7279f8d22fd708e5cac184665dd0d56b4f822637ced458"
     },
     {
       "key": "enemy_trial_heart",
       "file": "src/assets/actors/enemy_trial_heart.webp",
       "mime": "image/webp",
-      "bytes": 37102,
-      "sha256": "c7110edbfd30cf5035032aa70fc428a52d60c19265e62361d34fbdebd28ef311"
+      "bytes": 92894,
+      "sha256": "00e3ac1f4780f1c88263c8bcf8a9dc82292d257d6df31f01a6b277cfe6a715e5"
     },
     {
       "key": "enemy_trial_thunder",
       "file": "src/assets/actors/enemy_trial_thunder.webp",
       "mime": "image/webp",
-      "bytes": 49338,
-      "sha256": "7659396fffa94ad03c09eccdb84141182ba37b10d35156c58bf995e23a395289"
+      "bytes": 94364,
+      "sha256": "6e04c46ae84897a4c07e19f75f95e7513e3657ef021f623d5061888b28ddfe31"
     },
     {
       "key": "enemy_warden",
       "file": "src/assets/actors/enemy_warden.webp",
       "mime": "image/webp",
-      "bytes": 52398,
-      "sha256": "ac86dcf09b636afe3c2e1e8e7713eed8ec750490f6e0a2531899aaabfe1bf38f"
+      "bytes": 160568,
+      "sha256": "dba251ce3e697e1b4636e7bf11c1925db2beb95a47a8b4f9f1412dc56ad2232e"
     },
     {
       "key": "enemy_wolf",
       "file": "src/assets/actors/enemy_wolf.webp",
       "mime": "image/webp",
-      "bytes": 45770,
-      "sha256": "a80cc873c8cb56c32b9c3c31b98ed07922f694237e513a99bef780cec7da6f9d"
+      "bytes": 83628,
+      "sha256": "0d1cf74d75bc3ae796abf230bde9718d1dee2cbb0ac0ab1c0f4631f8abde1d96"
     },
     {
-      "key": "v3_actor_parts",
-      "file": "src/assets/actors/v3_actor_parts.webp",
+      "key": "moon_layers",
+      "file": "src/assets/actors/moon_layers.webp",
       "mime": "image/webp",
-      "bytes": 727400,
-      "sha256": "ff1314e16069fa2c75811ba274edf164da7363ea5d4fbda1c918600a37bdbc3e"
+      "bytes": 1180954,
+      "sha256": "afefa8259c39f43e5f2e54ada17fd57533d257a183c43e1409a275ab7f9b7638"
+    },
+    {
+      "key": "mount_white",
+      "file": "src/assets/actors/mount_white.webp",
+      "mime": "image/webp",
+      "bytes": 110294,
+      "sha256": "c2bb5d7ae3b85ea246ba88e56288664f5e00535900883998a87e06255f0d12aa"
+    },
+    {
+      "key": "portrait_lu",
+      "file": "src/assets/actors/portrait_lu.webp",
+      "mime": "image/webp",
+      "bytes": 309386,
+      "sha256": "a99d270a776e51a4c9b3fc5e8369f96b5df44bbdb28194b8070f1346b9a5b3c3"
+    },
+    {
+      "key": "portrait_pei",
+      "file": "src/assets/actors/portrait_pei.webp",
+      "mime": "image/webp",
+      "bytes": 221034,
+      "sha256": "79708dec4d838765c10cad43df121f782214299778930eb2beb8562656b87a16"
+    },
+    {
+      "key": "portrait_player",
+      "file": "src/assets/actors/portrait_player.webp",
+      "mime": "image/webp",
+      "bytes": 191836,
+      "sha256": "ac009ebaecd36ab320ca973b350b665f4e753c5ef5aa604289d308b73a58bfa2"
+    },
+    {
+      "key": "portrait_shen",
+      "file": "src/assets/actors/portrait_shen.webp",
+      "mime": "image/webp",
+      "bytes": 184836,
+      "sha256": "216d87b2d75ab223f16d8961964f1245a950c9d93b3a70ee8fe6bb1f182131b8"
+    },
+    {
+      "key": "portrait_shen_warm",
+      "file": "src/assets/actors/portrait_shen_warm.webp",
+      "mime": "image/webp",
+      "bytes": 131782,
+      "sha256": "d8e524077c52f578b8c00a5584c49f8bd9d036e0808a106175775ea2fc23afeb"
+    },
+    {
+      "key": "portrait_yan",
+      "file": "src/assets/actors/portrait_yan.webp",
+      "mime": "image/webp",
+      "bytes": 203928,
+      "sha256": "5a2ab8b631fa7f0d1fca1fc652bbdee419a29993b441bfb2381e16b5ecaa45ea"
     },
     {
       "key": "weapon_arsenal_trio",
@@ -296,6 +359,34 @@
       "sha256": "33e2df4938b2d8000edd1d119cb2d5b8d1beaa015ee1e461ae941861d15d51dc"
     },
     {
+      "key": "bloom_azure",
+      "file": "src/assets/interface/bloom_azure.webp",
+      "mime": "image/webp",
+      "bytes": 52286,
+      "sha256": "0350cd4660192855deaf10f52ad0e2ad39a525217218c66691d6a2075908926f"
+    },
+    {
+      "key": "bloom_blood",
+      "file": "src/assets/interface/bloom_blood.webp",
+      "mime": "image/webp",
+      "bytes": 51050,
+      "sha256": "4bf1c2b91529b9291254882bee6b75acbc4780573688cb2fe4864e74a9e3ad1a"
+    },
+    {
+      "key": "bloom_iris",
+      "file": "src/assets/interface/bloom_iris.webp",
+      "mime": "image/webp",
+      "bytes": 51116,
+      "sha256": "2939fbe0b50d620e997670cbed9aa2e2e0ad147b58ba1515a323f2719c35f70e"
+    },
+    {
+      "key": "bloom_ivory",
+      "file": "src/assets/interface/bloom_ivory.webp",
+      "mime": "image/webp",
+      "bytes": 53554,
+      "sha256": "de0af413060367c0a5f1a722ba98e65546f8dd0894644e72aefc725f7859461a"
+    },
+    {
       "key": "boss_phase2_totem",
       "file": "src/assets/interface/boss_phase2_totem.webp",
       "mime": "image/webp",
@@ -343,6 +434,13 @@
       "mime": "image/webp",
       "bytes": 17866,
       "sha256": "8fd1d0757869f1b07a0f81b6f1f958bc0d0d639b289123a0472997fbdd979b61"
+    },
+    {
+      "key": "gilt_astrolabe",
+      "file": "src/assets/interface/gilt_astrolabe.webp",
+      "mime": "image/webp",
+      "bytes": 424008,
+      "sha256": "6cad6a0e2e8d8f5fd823cab670a4d23ca05d1ce65a1f5a4c97d3351605ae7e30"
     },
     {
       "key": "heaven_gate",
@@ -506,11 +604,32 @@
       "sha256": "b84c9dc9bc8ed25f56e2ea082a2db5f35126d8b149f526b2e6316dfaf78b2902"
     },
     {
+      "key": "moon_brush",
+      "file": "src/assets/interface/moon_brush.webp",
+      "mime": "image/webp",
+      "bytes": 37600,
+      "sha256": "9d382348a81582f7cf100ac07a6c9fd385b656455c2ea3eca1ad22649b966e54"
+    },
+    {
+      "key": "moon_cover",
+      "file": "src/assets/interface/moon_cover.webp",
+      "mime": "image/webp",
+      "bytes": 681352,
+      "sha256": "ed97b8e59ef2084f63298d11e1e1aedf1c67497fc092d52f6f17cf4d4764a992"
+    },
+    {
+      "key": "moon_title",
+      "file": "src/assets/interface/moon_title.webp",
+      "mime": "image/webp",
+      "bytes": 167326,
+      "sha256": "a96574adbcc15a79d341b5355d79eb0ec8b31659d6c7f1d5a45cb95850ae65eb"
+    },
+    {
       "key": "mount_ink_qilin",
       "file": "src/assets/interface/mount_ink_qilin.webp",
       "mime": "image/webp",
-      "bytes": 18266,
-      "sha256": "17f5f25ee8ccdde8e6812e06d19ae93455912993a80dafc619ede9a4b3e34ae2"
+      "bytes": 101202,
+      "sha256": "c9ecb6eaa0f90e7752d9a6a94427d2a5e818aeb7dd2577efd35f68e8eee4bf20"
     },
     {
       "key": "pet_fox",
@@ -621,8 +740,8 @@
       "key": "scene_opening",
       "file": "src/assets/interface/scene_opening.webp",
       "mime": "image/webp",
-      "bytes": 646162,
-      "sha256": "08ba8f2e8ef48bc34648e186ae1453ec4a507fc7d98a87b22a61455e388ec933"
+      "bytes": 219476,
+      "sha256": "9bd594fe90e1f022afa00bfb16ca5a19adcbad9e446287f2ff1778ae2eea909d"
     },
     {
       "key": "scene_secret",
@@ -639,11 +758,74 @@
       "sha256": "935a9b96440e48fdb7241c2997d5163d92b36bbb0b2e53bac200b6458b0d1834"
     },
     {
+      "key": "silk_azure",
+      "file": "src/assets/interface/silk_azure.webp",
+      "mime": "image/webp",
+      "bytes": 40100,
+      "sha256": "f0151341bf62b4577de71b049472dd6a87c9079a982eee158c0cf200b9cc7c13"
+    },
+    {
+      "key": "silk_blood",
+      "file": "src/assets/interface/silk_blood.webp",
+      "mime": "image/webp",
+      "bytes": 39934,
+      "sha256": "eba43bb1f772682ab897ca80bf837ba9baf326015e688ac0fe72d49375a26eb6"
+    },
+    {
+      "key": "silk_ink",
+      "file": "src/assets/interface/silk_ink.webp",
+      "mime": "image/webp",
+      "bytes": 32932,
+      "sha256": "ef243edd2d87f259eb3523ef53c4225288af2eb41d81b2073ae64c008f3bcf66"
+    },
+    {
+      "key": "silk_iris",
+      "file": "src/assets/interface/silk_iris.webp",
+      "mime": "image/webp",
+      "bytes": 34758,
+      "sha256": "c9b6b73783d904ae999f70b1fc1c2be8019ce5fc6d5b20c5d68536176ade661e"
+    },
+    {
+      "key": "silk_ivory",
+      "file": "src/assets/interface/silk_ivory.webp",
+      "mime": "image/webp",
+      "bytes": 40872,
+      "sha256": "f68984cfe8a644076bfc4b2987a356b58e6e16a204b6f43dd26fd1d731c8b68b"
+    },
+    {
+      "key": "spirit_carp",
+      "file": "src/assets/interface/spirit_carp.webp",
+      "mime": "image/webp",
+      "bytes": 54080,
+      "sha256": "4013dcb0c5d95c1b070a805c27b28abd9933fb2f02e01b4398f8e0a6fe6d3c0d"
+    },
+    {
+      "key": "spirit_crane",
+      "file": "src/assets/interface/spirit_crane.webp",
+      "mime": "image/webp",
+      "bytes": 41252,
+      "sha256": "47d9f008b55ef076e500165281c98ade8b18275118cc64bfdc3e078346fab369"
+    },
+    {
+      "key": "spirit_dragon",
+      "file": "src/assets/interface/spirit_dragon.webp",
+      "mime": "image/webp",
+      "bytes": 45394,
+      "sha256": "43f8a9d4bf719cd58ffd266b282424c1709241b0edd6c850cc4548a3d1523f1b"
+    },
+    {
       "key": "spirit_seal_emblem",
       "file": "src/assets/interface/spirit_seal_emblem.webp",
       "mime": "image/webp",
       "bytes": 118024,
       "sha256": "e76f8304ea92e19f365d4c803cabee65d46ceadadcae6a12bddf51e80505764a"
+    },
+    {
+      "key": "splash_ink",
+      "file": "src/assets/interface/splash_ink.webp",
+      "mime": "image/webp",
+      "bytes": 90456,
+      "sha256": "d8173c1a8de5d0f0da2d0d4bc9d7f9e5e26aa0827ba8d97006243baeebd7885c"
     },
     {
       "key": "stance_dragons",
@@ -667,25 +849,39 @@
       "sha256": "34eff3bc4cb4750e8c04ed38f6581dd811936360e0411b97946a1b603dfebb0d"
     },
     {
+      "key": "still_home",
+      "file": "src/assets/interface/still_home.webp",
+      "mime": "image/webp",
+      "bytes": 332728,
+      "sha256": "c9b21c242f1b1085b66e070a263c77eee79ffef7fedb50678c968bc2c5647ecf"
+    },
+    {
+      "key": "still_mountain",
+      "file": "src/assets/interface/still_mountain.webp",
+      "mime": "image/webp",
+      "bytes": 312608,
+      "sha256": "29b0295706ecb65a29b4dc6e96c8d14ed247b834788e686cfa13eafdfd539e44"
+    },
+    {
+      "key": "still_shen",
+      "file": "src/assets/interface/still_shen.webp",
+      "mime": "image/webp",
+      "bytes": 196492,
+      "sha256": "d2fcde53c56d7537a8f5b1f567931d71db58f87b4622284bde4111f053d2fb89"
+    },
+    {
+      "key": "still_valley",
+      "file": "src/assets/interface/still_valley.webp",
+      "mime": "image/webp",
+      "bytes": 218886,
+      "sha256": "8783516d48cd33d04950264be5c25b9568a6d88144b9ee8bc265dc4d80725a2e"
+    },
+    {
       "key": "ui_meditation_ink",
       "file": "src/assets/interface/ui_meditation_ink.webp",
       "mime": "image/webp",
       "bytes": 127374,
       "sha256": "b7f81acc3b61ce42831977805b0590dab2a7d3a429b74292933ab7f907bec486"
-    },
-    {
-      "key": "v3_brush",
-      "file": "src/assets/interface/v3_brush.webp",
-      "mime": "image/webp",
-      "bytes": 155098,
-      "sha256": "9368039fdbfbbb632dd8e7a7a57f963990ae93be26d3e405f27c0fab1db96932"
-    },
-    {
-      "key": "v3_heaven",
-      "file": "src/assets/interface/v3_heaven.webp",
-      "mime": "image/webp",
-      "bytes": 1167922,
-      "sha256": "00cfcaa787adde8132d6b26696cdcfb0b64cd0948d665f4da4708f1abe1ce8f9"
     },
     {
       "key": "vfx_blade_clash_sparks",
@@ -740,64 +936,71 @@
       "key": "warship_lingxiao_ark",
       "file": "src/assets/interface/warship_lingxiao_ark.webp",
       "mime": "image/webp",
-      "bytes": 17248,
-      "sha256": "649cbf91e8b9df4245074faa9f908d2c4e61268324ddbb79b1e1309ad5fdde63"
+      "bytes": 194728,
+      "sha256": "e21c363e6e5530fd02b332831350979f6ed6db8d412d4b5c1a479b3c17a1fdc0"
     },
     {
       "key": "arena_cloud_sea_sky",
       "file": "src/assets/world/arena_cloud_sea_sky.webp",
       "mime": "image/webp",
-      "bytes": 298922,
-      "sha256": "405b4c4e82c4b166526d02ba39f7874791c7a78578bc21deffb648564ec9bc08"
+      "bytes": 263574,
+      "sha256": "35c834f63c1fd379891da152e03417adcb6a46d219e9affb30b7332b8224bfe2"
+    },
+    {
+      "key": "arena_practice",
+      "file": "src/assets/world/arena_practice.webp",
+      "mime": "image/webp",
+      "bytes": 199068,
+      "sha256": "4abe0117bb5ff7ced84f3cc8d388aa4993e0bcab7edfd432301d5f96e52728be"
     },
     {
       "key": "arena_sanctum_hub",
       "file": "src/assets/world/arena_sanctum_hub.webp",
       "mime": "image/webp",
-      "bytes": 428530,
-      "sha256": "320d468e3d1bbeacf5067889f9154e0cc4ff1aad50b090f4aa3f2744370acd20"
+      "bytes": 284712,
+      "sha256": "8e339e0afe4535a6b03dd6f5931aa6f48ec48b2b5d0b5d8f263f75f3eb1acc35"
     },
     {
       "key": "arena_secret",
       "file": "src/assets/world/arena_secret.webp",
       "mime": "image/webp",
-      "bytes": 345852,
-      "sha256": "626756ea9358c670c0b62f2f49f847868555830260fc69308e06676191263cd3"
+      "bytes": 255524,
+      "sha256": "dc0ce2616ee2acb7bd5b49603d055994d8df2fccde451dedbeb31e4d7f0e1388"
     },
     {
       "key": "arena_sect",
       "file": "src/assets/world/arena_sect.webp",
       "mime": "image/webp",
-      "bytes": 412790,
-      "sha256": "c45b20593b511747b09d5c2c90cd37cb54086caf0ce6dd02cb6edfabea7ccfca"
+      "bytes": 266062,
+      "sha256": "344854511b045a8900c9078141527f9beb2c20cbf1a7e0bf14cd4981125955a5"
     },
     {
       "key": "arena_terrace",
       "file": "src/assets/world/arena_terrace.webp",
       "mime": "image/webp",
-      "bytes": 352342,
-      "sha256": "7d55fecd4d2546c034c8c25b7294e2fae6f56465f6d97d6ab7c2db282cad0be1"
+      "bytes": 302638,
+      "sha256": "af8ca98bbe2870e46dcbfd8a1fe835b1f560f52d98b3e02092dbc8876140017c"
     },
     {
       "key": "arena_tower",
       "file": "src/assets/world/arena_tower.webp",
       "mime": "image/webp",
-      "bytes": 385024,
-      "sha256": "9f4ca6714da8b4587cd893b6ca83e2adb0298239be1f716215f0af28d76af6fe"
+      "bytes": 216084,
+      "sha256": "2fa477c02fa9d4812113040411a2b325740d26210f5a9d90ece1a2848a39471f"
     },
     {
       "key": "arena_wanjian_tomb",
       "file": "src/assets/world/arena_wanjian_tomb.webp",
       "mime": "image/webp",
-      "bytes": 355176,
-      "sha256": "b4c3784579099208d09d27b99ff2bc7d29e44f9132e33a62a400907b1bef92a1"
+      "bytes": 187600,
+      "sha256": "be097325bea5a5fa86dcdc096a85ec1f57b700aea7ae980a30ff62b8b79f0944"
     },
     {
       "key": "arena_wilderness",
       "file": "src/assets/world/arena_wilderness.webp",
       "mime": "image/webp",
-      "bytes": 429728,
-      "sha256": "5ae941a84385879ed6626478c6b2061f449b759b9a7417a5f889ec6d849f47fa"
+      "bytes": 293204,
+      "sha256": "f2c2ae4dd0a545dd3b5e93a862bd90ee65747b26bbcea9947dd72f15c8798e27"
     },
     {
       "key": "world_anvil_tiangong_forge",

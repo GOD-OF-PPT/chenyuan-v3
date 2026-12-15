@@ -221,7 +221,10 @@
     const curStance = SWORD_STANCES[arena.stanceIdx];
 
     const curHero = getActivePlayableSpec();
-    document.getElementById("hud-avatar").src = ART[curHero.avatar] || ART.char_player;
+    const face=document.getElementById("hud-avatar");
+    if(face.dataset.figure!==curHero.id) {
+      face.src=ART[curHero.avatar]||ART.char_player;face.dataset.figure=curHero.id;
+    }
     document.getElementById("hud-name").textContent = curHero.id === "player"
       ? (game.titleUnlocked ? `${game.name}·剑尊` : game.name)
       : `${curHero.name}·同心`;
@@ -362,7 +365,7 @@
     else if (arena.domain) subTag.textContent = `☯ 太虚剑域 ${arena.domain.life.toFixed(1)}s`;
     else if (arena.player.meditating) subTag.textContent = lf.xpEfficiencyMult < 1 ? `☯ 周天吐纳 (${xpPct}% · 效率${Math.round(lf.xpEfficiencyMult * 100)}% · 每3秒耗1月寿元)` : `☯ 周天吐纳 (${xpPct}% · 每3秒耗1月寿元)`;
     else if (arena.towerMode) subTag.textContent = hostiles > 0 ? `余妖 ×${hostiles}` : "点击/Enter 进下一层";
-    else if (arena.stageIdx === 0 && !game.openingChoice) subTag.textContent = hostiles > 0 ? `救沈清禾 (${hostiles})` : arena.props.some(x => x.kind === "pedestal") ? "点击/Enter 择玉莲仙缘" : "妖狼既退";
+    else if (arena.stageIdx === 0 && !game.openingChoice) subTag.textContent = hostiles > 0 ? `救沈清禾 (${hostiles})` : arena.props.some(x => x.kind === "pedestal") ? "听沈清禾的答谢" : "妖狼既退";
     else if (arena.props.some(x => x.kind === "ascend_gate")) subTag.textContent = game.realm === "spirit" ? "点击/Enter 叩九霄仙门" : "点击/Enter 登九霄化神台";
     else if (arena.props.some(x => x.kind === "portal")) subTag.textContent = "点击/Enter 启下卷传送阵";
     else if (selectableHud.length > 0) subTag.textContent = "本层已清 · 按 9 择路";
@@ -650,7 +653,7 @@
       if(primary && primary.textContent!==primaryName)primary.textContent=primaryName;
       const total=arena.enemies.reduce((n,e)=>n+(e.hp>0?(e.swordMarks||0):0),0);
       const special={reflect:"剑盾",plunge:"坠劈",astral:"轰落",vault:"跃马",clash:"拼刀"};
-      const label=charging ? (duelControl.charge>=1?"松开齐射":"聚剑") : finisher?"诛邪":canChain ? getBladeFollowupName() :
+      const label=charging ? (duelControl.spiritAimed?"松开唤灵":duelControl.charge>=1?"松开齐射":"聚剑") : finisher?"诛邪":canChain ? getBladeFollowupName() :
         special[mode] || (total>0?"爆印×"+total:"回锋");
       const state=charging?"charge":finisher?"execute":canChain?"morph":total>0?"detonate":"idle";
       const sig = [state,label,mode,total,game.weaponForm,arena.weaponPosture].join("|");
@@ -671,7 +674,7 @@
         const desc=finisher?"破势且已有三层剑印，按右键近身处决。":canChain?
           (isActionUnlockedByRealm(game,"weapon_form") ? getCurrentSixAspectSpec().desc : effect) :
           mode==="plunge"?"右键立刻坠地。":mode==="reflect"?"右键举盾反弹雷球。":
-          "轻点引爆全场剑印，无印时近身回锋。长按右键 0.25 秒瞄准，松开齐射。剑元足够时消耗 10 点增强。";
+          "轻点引爆全场剑印，无印时近身回锋。右键蓄力 0.25 秒齐射，最多耗 10 剑元。0.58 秒松开唤灵，灵契调息中仍为齐射。";
         recBtn.setAttribute("data-tip",escTip("右键 · "+label,desc));
       }
     }
@@ -1711,17 +1714,9 @@
                 <span class="tag-chip">第${stItem.chapter}卷 · 📍${escapeHtml(getStoryLocationLabel(stItem.location))}</span>
                 ${game.location === stItem.location ? `<span class="tag-chip done">同处此境</span>` : ""}
               </div>
-              <button type="button" class="btn-gold" style="padding:3px 10px;font-size:10.5px;white-space:nowrap;" data-play-story-bar="${escapeHtml(stItem.id)}">🎭 立绘演绎 ▸</button>
+              <button type="button" class="btn-gold" style="padding:3px 10px;font-size:10.5px;white-space:nowrap;" data-play-story-bar="${escapeHtml(stItem.id)}">赴约  ›</button>
             </div>
             <p style="font-size:11.5px;color:var(--text-sub);line-height:1.45;">${escapeHtml(stItem.body)}</p>
-            ${stItem.options.map(o => `
-              <button class="visual-tile" style="flex-direction:column;align-items:flex-start;gap:3px;" data-story-id="${escapeHtml(stItem.id)}" data-opt-id="${escapeHtml(o.id)}">
-                <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
-                  <span style="font-size:12px;font-weight:700;color:var(--text-main);">${escapeHtml(o.label)}</span>
-                  <span class="tag-chip done">抉择</span>
-                </div>
-                <span style="font-size:10.5px;color:var(--gold);">${escapeHtml(o.detail)}</span>
-              </button>`).join("")}
           </div>
         `).join("") : `
           <div class="jade-card" style="text-align:center;color:var(--text-sub);padding:16px;">
@@ -3771,7 +3766,7 @@
         ${lastKeybindConflictMsg ? `<div class="kb-conflict-banner">${escapeHtml(lastKeybindConflictMsg)}</div>` : ""}
         ${(() => {
           const tiers = [
-            { title: "一 · 核心动作（凡人起步 6 键）", sub: "按住左键连斩 · 右键切手或爆印 · 停手长按右键松开齐射 · 滚轮换目标", acts: ["slash", "recall", "dash", "pill", "meditate", "hub"] },
+            { title: "一 · 核心动作（凡人起步 6 键）", sub: "按住左键连斩 · 右键切手或爆印 · 停手蓄力齐射 · 0 唤灵，见金环再按 0 · 滚轮换目标", acts: ["slash", "recall", "dash", "pill", "meditate", "hub"] },
             { title: "二 · 进阶战技（炼气 / 筑基解封）", sub: "随境界逐步解封 · 剑阵/跃破/剑域/助阵/双姿态/魂印/奥义", acts: ["stance", "jump", "ult", "ally", "pet", "posture", "soul", "swordBlink", "finisher", "tagSwitch"] },
             { title: "三 · 高阶神通与系统快捷键（金丹+ / 绘卷）", sub: "J/U/7 金丹 · 4/O/8/L 元婴 · 5/6 化神 · M 舆图 · T 目标 · N 星图", acts: ["astral", "mount", "qimen", "photo", "telemetry"] }
           ];
@@ -3972,12 +3967,14 @@
     renderWelcomeSaveStatusBanner();
     renderHudSaveAlert();
     renderPropInteractHud();
-    wsEl.style.backgroundImage = `url(${ART.v3_heaven})`;
-    document.getElementById("title-lettering").src = ART.v3_brush;
+    wsEl.style.backgroundImage = `url(${ART.moon_cover})`;
+    wsEl.style.setProperty("--menu-ink",`url(${ART.moon_brush})`);
+    document.getElementById("title-lettering").src = ART.moon_title;
     document.getElementById("btn-start-new").classList.toggle("ink-primary", !saveRes.ok);
     document.getElementById("btn-start-new").classList.toggle("ink-restart", !!saveRes.ok);
     refreshCoverTools();
     document.getElementById("hud-avatar").src = ART.char_player;
+    document.getElementById("hud-avatar").dataset.figure="player";
     document.getElementById("stage-bg-img").src = ART.arena_wilderness;
     document.getElementById("stage-pet-img").src = ART.pet_fox;
     document.getElementById("enemy-battle-sprite").src = ART.enemy_wolf;
@@ -3996,7 +3993,7 @@
     if (medImg) medImg.src = ART.char_player_seated;
     document.getElementById("orb-img-ult").src = ART.relic_soul_lamp;
     const finImg0 = document.getElementById("orb-img-finisher"); if (finImg0) finImg0.src = ART.item_ascension_seal;
-    const supImg0 = document.getElementById("style-ult-portrait"); if (supImg0) supImg0.src = ART.char_player;
+    const supImg0 = document.getElementById("style-ult-portrait"); if (supImg0) supImg0.src = ART.portrait_player;
     syncPostureBadgeHud();
     syncSkillOrbKeyCaps();
     document.getElementById("orb-img-ally").src = ART.char_shen;

@@ -640,7 +640,7 @@
       const shenPos = clampToPlaza(w * 0.67, h * 0.54, w, h);
       arena.props.push({
         id: "shen_rescue", kind: "npc_ward", art: "actor_shen", name: "沈清禾",
-        x: shenPos.x, y: shenPos.y, r: 48, rescued: false, bubble: "妖狼围困 · 道友拔剑助我！"
+        x: shenPos.x, y: shenPos.y, r: 48, rescued: false, bubble: "小心，它们要扑过来了！"
       });
       spawnEnemyPack(["wolf", "wolf", "wolf"], w * 0.52, h * 0.55, 85, 1.0);
       // Give the first lunge a readable beat before the rest of the pack closes.

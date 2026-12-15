@@ -500,6 +500,42 @@
         hum.start(now);hum.stop(now+.18);
       }
     },
+    // Gliding partials over a short burst of filtered air or water.
+    jadeVoice(kind,fromX,toX,reply=false){
+      const vol=this.stems?.blade??1;
+      if(this.muted||vol<=.0005)return;
+      const ac=this.ensure();
+      if(!ac)return;
+      const at=ac.currentTime;
+      const bird=kind==="crane";
+      const notes=bird?[1319,1760,1976,1568]:[262,392,523,784,1047,1568];
+      if(reply)notes.reverse();
+      notes.forEach((hz,i)=>{
+        const t=at+i*(bird?.072:.053),u=i/(notes.length-1);
+        const x=fromX+(toX-fromX)*u;
+        const wave=ac.createOscillator(),g=ac.createGain();
+        wave.type="sine";
+        wave.frequency.setValueAtTime(hz*(bird?1.11:.58),t);
+        wave.frequency.exponentialRampToValueAtTime(hz,t+(bird?.092:.044));
+        wave.frequency.exponentialRampToValueAtTime(hz*(bird?.86:1.08),t+.26);
+        g.gain.setValueAtTime(.0001,t);
+        g.gain.linearRampToValueAtTime(vol*(bird?.029:.052)/(1+i*.18),t+.021);
+        g.gain.exponentialRampToValueAtTime(.0001,t+.29);
+        wave.connect(g);this.connectSfxOut(g,.28,x);
+        wave.start(t);wave.stop(t+.31);
+        if(!this.noiseBuf||i%2)return;
+        const noise=ac.createBufferSource(),band=ac.createBiquadFilter(),gain=ac.createGain();
+        noise.buffer=this.noiseBuf;band.type="bandpass";
+        band.Q.value=bird?.96:3.6;
+        band.frequency.setValueAtTime(bird?3180:390,t);
+        band.frequency.exponentialRampToValueAtTime(bird?320:1810,t+.34);
+        gain.gain.setValueAtTime(.0001,t);
+        gain.gain.linearRampToValueAtTime(vol*(bird?.146:.21),t+.069);
+        gain.gain.exponentialRampToValueAtTime(.0001,t+.38);
+        noise.connect(band).connect(gain);this.connectSfxOut(gain,.2,x);
+        noise.start(t);noise.stop(t+.39);
+      });
+    },
     swordContact(x,guarded,step) {
       const scale=this.stems?.blade??1;
       if (this.muted || scale<=.0005) return;
@@ -604,12 +640,13 @@
         src.start(now);
       }
     },
-    dialogueCue() {
+    dialogueCue(subject) {
       const qScale = this.stems ? this.stems.guqin : 1.0;
       if (qScale > 0.0005) this.ensure();
       this.recordCue("dialogue_cue", "ui", { stem: "guqin" });
       if (qScale <= 0.0005) return;
-      this.pluck(523.25, 0.18, 0.045, "sine");
+      const theme=({shen:659.25,lu:329.63,yan:293.66,pei:587.33,player:493.88})[subject]||392;
+      this.pluck(theme, 0.24, 0.047, "sine");
     },
     noticeCue(tier = 2) {
       const cScale = this.stems ? this.stems.chime : 1.0;

@@ -60,8 +60,11 @@ const RUNTIME_PREAMBLE_REL = "src/runtime/preamble.js";
  */
 export const RUNTIME_MODULE_ORDER = [
   "src/runtime/world-data.js",
+  "src/runtime/drama.js",
   "src/runtime/narrative-state.js",
+  "src/runtime/rain-spirits.js",
   "src/runtime/duel-control.js",
+  "src/runtime/moon-paint.js",
   "src/runtime/sword-effects.js",
   "src/runtime/flagship-systems.js",
   "src/runtime/endgame-modes.js",
@@ -73,6 +76,7 @@ export const RUNTIME_MODULE_ORDER = [
   "src/runtime/stage-expedition.js",
   "src/runtime/combat-skills.js",
   "src/runtime/combat-step.js",
+  "src/runtime/brush-rigs.js",
   "src/runtime/actor-motion.js",
   "src/runtime/world-art.js",
   "src/runtime/arts-effects.js",
@@ -193,7 +197,7 @@ function loadAndValidateArtIndex(repoRoot = REPO_ROOT) {
       throw new Error(`${ART_INDEX_REL} missing required protected RGBA key: ${reqKey}`);
     }
   }
-  for (const key of ["actor_player_battle","v3_actor_parts","arena_wilderness","arena_sanctum_hub","v3_heaven","v3_brush","scene_opening","world_gate"]) {
+  for (const key of ["actor_player_battle","moon_layers","arena_wilderness","arena_sanctum_hub","moon_cover","moon_title","moon_brush","actor_player_dash","actor_player_flight","arena_practice","portrait_shen_warm","portrait_player","portrait_shen","portrait_pei","portrait_lu","portrait_yan","still_shen","still_home","still_valley","spirit_carp","spirit_crane","spirit_dragon","scene_opening","world_gate"]) {
     if (!index.assets.some(entry => entry.key === key)) throw Error("Required art missing: " + key);
   }
   const protectedSet = new Set(index.protectedRgbaKeys);
@@ -367,7 +371,7 @@ export function assemblePlayableHtml(options = {}) {
     ? options.repoRoot
     : REPO_ROOT;
   const template = readUtf8Strict(TEMPLATE_REL, repoRoot);
-  const css = [STYLE_REL, "src/styles/ink.css", "src/styles/campaign.css"].map(p => stripTrailingNewline(readUtf8Strict(p, repoRoot))).join("\n");
+  const css = [STYLE_REL, "src/styles/ink.css", "src/styles/campaign.css", "src/styles/moon.css"].map(p => stripTrailingNewline(readUtf8Strict(p, repoRoot))).join("\n");
   const body = stripTrailingNewline(readUtf8Strict(BODY_REL, repoRoot));
 
   if (/<\/style/i.test(css)) {
