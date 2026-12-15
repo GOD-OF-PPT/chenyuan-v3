@@ -37,11 +37,13 @@
       rainSpirits.tick(tick);
       stepArena(tick);
       stepCombatCalmScheduler(tick);
+      if (typeof stepPendingRoomSettle === "function") stepPendingRoomSettle(tick);
       carry -= tick;
     }
     renderArenaCanvas(dt);
     bladeShow.sync();
     rainSpirits.sync();
+    if (typeof syncSceneVisualClasses === "function") syncSceneVisualClasses();
     if (drawerOpen && currentTab === "cultivate") renderWardrobePreviewCanvas();
     if (craftMinigame.open) renderCraftMinigameCanvas(dt);
     requestAnimationFrame(mainLoop);

@@ -99,6 +99,24 @@ for (const key of v5CombatVfxKeys) {
     license: "Project artwork, no separate public licence",
   };
 }
+const v6SanctumBattleKeys = [
+  "world_sanctum_spirit_eye", "world_sanctum_craft_wing", "world_sanctum_council_hall",
+  "world_sanctum_friends_veranda", "world_sanctum_dojo_rack", "world_sanctum_mountain_gate",
+  "world_sanctum_fg_eaves", "world_defense_core_altar", "world_defense_sword_tower",
+  "world_prop_sword_remnant", "world_prop_search_cache", "world_prop_blood_altar",
+  "world_prop_immortal_spring", "world_prop_field_merchant",
+  "world_furnace", "furnace", "world_furnace_taixu_alchemy", "furnace_taixu_alchemy",
+  "world_anvil_tiangong_forge", "anvil_tiangong_forge", "world_bounty_jade_board", "bounty_jade_board",
+  "world_library", "world_bazaar",
+  "ui_forge_hammer_head", "ui_workbench_taixu_furnace", "ui_workbench_tiangong_anvil",
+  "ui_workbench_jade_cutting", "ui_workbench_gourd_shelf", "ui_workbench_council_map",
+];
+for (const key of v6SanctumBattleKeys) {
+  PROVENANCE_OVERRIDES[key] = {
+    origin: "V6 · painterly guofeng sanctum architecture, dungeon landmarks & artisan workbench pack · scripts/v6-art-pack.py",
+    license: "Project artwork, no separate public licence",
+  };
+}
 
 const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "item_rough_jade",

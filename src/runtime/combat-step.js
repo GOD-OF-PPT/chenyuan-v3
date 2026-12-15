@@ -358,10 +358,9 @@
       const bSig = BOSS_SIGNATURE_MOVES[e.id] || BOSS_SIGNATURE_MOVES.wolf;
       arena.bossDomain = { id: e.id, name: bSig.domainName, skyTint: bSig.skyTint, weather: bSig.weather };
       spawnBossPhase2WardPylons(e);
-      showBossCutIn("boss_phase2_totem", `${e.name} · 二阶段【${bSig.domainName}】`, `先摧毁护法阵柱破减伤 · 金招${bSig.goldName}可剑反 · 红招${bSig.perilousName}空格闪避！`);
       arena.shockRings.push({ x: e.x, y: e.y + 14, r: 28, maxR: 340, spd: 210, hitPlayer: false, color: "#ff6b6b" });
       arena.slashes.push({ x: e.x, y: e.y, r: e.r + 110, ang: 0, t: 0, color: "#ff5252", heavy: true });
-      addFloat(`🔥 ${e.name} · 二阶【${bSig.domainName}】展开！`, e.x, e.y - e.r - 40, "#ff9f7f", 22, true);
+      addFloat(`${e.name} · 二阶【${bSig.domainName}】 · 先破护法阵眼`, e.x, e.y - e.r - 40, "#ff9f7f", 20, true);
       for (let k = 0; k < 8; k++) {
         const oa = (k * Math.PI * 2) / 8;
         arena.projectiles.push({
@@ -674,43 +673,21 @@
         const shenProp = arena.props.find(p => p.id === "shen_rescue" && !p.rescued);
         if (shenProp) {
           shenProp.rescued = true;
-          shenProp.bubble = "";
+          shenProp.kind = "shen_rescue_talk";
+          shenProp.name = "沈清禾 · 庙中负伤药师";
+          shenProp.badge = "点击或按 Enter 与沈清禾说话";
+          shenProp.bubble = "多谢道友解围……";
           arena.waveTransitioning = true;
           Sound.fanfare();
-          const rescueEpoch = arena.stageEpoch;
-          const completeRescue = (summary, gift) => {
-            if (!game || arena.stageEpoch !== rescueEpoch || arena.sanctumMode) return;
-            arena.waveTransitioning = false;
-            arena.pendingClearSummary = null;
-            const resolvedGift = (gift === "help" || gift === "trade") ? gift : "help";
-            const summaryParts = [];
-            if (summary && summary.rank) summaryParts.push(`评级 ${summary.rank}（${summary.rankTitle} ×${summary.combo}）`);
-            if (summary && Array.isArray(summary.bounties) && summary.bounties.length > 0) {
-              const firstB = summary.bounties[0];
-              const extra = summary.bounties.length > 1 ? ` 等${summary.bounties.length}项` : "";
-              summaryParts.push(`悬赏功成：${firstB.title}${extra}`);
-            }
-            const portalMsg = "✨ 破庙初缘已定！可择阵门【踏入青岚荒野】追击雾隐狼王，或【先返听雨洞府】整备炼丹！";
-            if (!game.openingChoice) {
-              activatePedestalChoice(resolvedGift, {
-                toastMsg: summaryParts.length ? `✦ 战果汇总：${summaryParts.join(" ｜ ")} ｜ ${portalMsg}` : portalMsg
-              });
-            } else {
-              emitPostDialogueClearSummary(summary);
-            }
-            updateHud();
-            if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
-          };
-          beginClearSettle({
-            durSec: 0.8,
-            bannerText: "✦ 妖狼既退 · 剑意归鞘",
-            onDone: (summary) => {
-              if (!game || arena.stageEpoch !== rescueEpoch || arena.sanctumMode) {
-                arena.waveTransitioning = false;
-                return;
-              }
+          queueRoomClearSettle({
+            delay: 0.35,
+            onDone: () => {
+              arena.waveTransitioning = false;
               vacuumArenaDrops(arena.player, getCombatStats(game));
-              playCutscene("prologue_rescue", gift => completeRescue(summary, gift));
+              if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
+              if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
+              saveGame();
+              updateHud();
             }
           });
         } else if (arena.dungeonMap) {
@@ -718,25 +695,37 @@
           const curNode = dm.nodes[dm.currentNodeId];
           if (curNode && curNode.next && curNode.next.length > 0) {
             arena.waveTransitioning = true;
-            const curEpoch = arena.stageEpoch;
-            setTimeout(() => {
-              if (!game || arena.stageEpoch !== curEpoch) return;
-              arena.waveTransitioning = false;
-              spawnMapExitGateAndBoon();
-            }, 460);
+            queueRoomClearSettle({
+              delay: 0.28,
+              onDone: () => {
+                arena.waveTransitioning = false;
+                vacuumArenaDrops(arena.player, getCombatStats(game));
+                if (typeof revealDeferredRoomProps === "function") revealDeferredRoomProps();
+                spawnMapExitGateAndBoon();
+                if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
+                saveGame();
+                updateHud();
+              }
+            });
           } else {
-            // Layer 4 Chapter Boss Cleared -> 0.8s Settle -> clear_stage* Cutscene -> Volume Recap & Portals
+            // Layer 4 Chapter Boss Cleared -> wait for stray hazards, then 0.8s Settle -> clear_stage* Cutscene -> Volume Recap & Portals
             if (curNode && !dm.clearedIds.includes(curNode.id)) dm.clearedIds.push(curNode.id);
             arena.waveTransitioning = true;
             arena.waveIdx = 5;
             const curEpoch = arena.stageEpoch;
-            beginClearSettle({
-              durSec: 0.8,
-              bannerText: "✦ 妖王伏诛 · 残片既碎",
+            queueRoomClearSettle({
+              delay: 0.22,
               onDone: () => {
-                if (!game || arena.stageEpoch !== curEpoch) return;
-                if (arena.enemies.filter(x => !x.isTreasure).length === 0) spawnCurrentWave();
-                else arena.waveTransitioning = false;
+                vacuumArenaDrops(arena.player, getCombatStats(game));
+                beginClearSettle({
+                  durSec: 0.8,
+                  bannerText: "✦ 妖王伏诛 · 残片既碎",
+                  onDone: () => {
+                    if (!game || arena.stageEpoch !== curEpoch) return;
+                    if (arena.enemies.filter(x => !x.isTreasure).length === 0) spawnCurrentWave();
+                    else arena.waveTransitioning = false;
+                  }
+                });
               }
             });
           }
@@ -768,23 +757,66 @@
     updateHud();
   }
 
+  function queueRoomClearSettle(opts = {}) {
+    if (!arena) return;
+    arena.pendingRoomSettle = {
+      token: arena.roomToken,
+      epoch: arena.stageEpoch,
+      timer: Math.max(0.15, num(opts.delay, 0.28)),
+      maxWait: 2.2,
+      onDone: typeof opts.onDone === "function" ? opts.onDone : null
+    };
+  }
+
+  function stepPendingRoomSettle(dt) {
+    const ps = arena && arena.pendingRoomSettle;
+    if (!ps || !game) return;
+    if ((typeof isRoomTokenCurrent === "function" && !isRoomTokenCurrent(ps.token)) || arena.stageEpoch !== ps.epoch) {
+      arena.pendingRoomSettle = null;
+      return;
+    }
+    if (arena.defeatPending || arena.paused) return;
+    ps.timer = Math.max(0, ps.timer - dt);
+    ps.maxWait = Math.max(0, (ps.maxWait || 2.0) - dt);
+    const hazardsActive = typeof hasHostileHazards === "function" && hasHostileHazards();
+    const liveHostiles = Array.isArray(arena.enemies) && arena.enemies.some(e => e && e.hp > 0 && !e.isDummy && !e.isTreasure);
+    if (liveHostiles) {
+      arena.pendingRoomSettle = null;
+      arena.waveTransitioning = false;
+      return;
+    }
+    if (ps.timer > 0 || (hazardsActive && ps.maxWait > 0)) return;
+    arena.pendingRoomSettle = null;
+    arena.roomClearSettledToken = ps.token;
+    if (ps.onDone) ps.onDone();
+  }
+
   function collectArenaDrop(d, p, st) {
     if (!d || !game) return;
     if (isPracticeModeActive() && d.kind !== "essence") return;
     const mult = (hasLaw(game, "destiny_eye") || currentOmen(game).id === "harvest") ? 2 : 1;
+    const isHot = typeof getSceneState === "function" && getSceneState().combatHot;
     if (d.kind === "gear" && d.gear) {
-      Sound.fanfare();
+      if (isHot) Sound.pluck(783.99, 0.10, 0.04, "triangle");
+      else Sound.fanfare();
       acquireGearItem(d.gear);
     } else if (d.kind === "qi") {
       gainRealmXp(d.val);
-      if (hasLaw(game, "void_haste")) game.stones += 3;
+      if (typeof recordRoomLootGain === "function") recordRoomLootGain("xp", d.val);
+      if (hasLaw(game, "void_haste")) {
+        game.stones += 3;
+        if (typeof recordRoomLootGain === "function") recordRoomLootGain("stone", 3);
+      }
       Sound.qiOrb(Math.floor(Math.random() * 5));
     } else if (d.kind === "stone") {
-      game.stones += d.val * (hasLaw(game, "destiny_eye") ? 2 : 1);
+      const stoneGain = d.val * (hasLaw(game, "destiny_eye") ? 2 : 1);
+      game.stones += stoneGain;
+      if (typeof recordRoomLootGain === "function") recordRoomLootGain("stone", stoneGain);
       Sound.pluck(587.33, 0.12, 0.04, "sine");
     } else if (["herb", "dew", "core", "jade", "lotus", "soul", "dao"].includes(d.kind)) {
       const gainAmt = (d.kind === "herb" || d.kind === "dew") ? d.val * mult : d.val;
       game.inventory[d.kind] = (game.inventory[d.kind] || 0) + gainAmt;
+      if (typeof recordRoomLootGain === "function") recordRoomLootGain("mat", { id: d.kind, qty: gainAmt });
       const matSpec = ITEMS[d.kind];
       const matColors = { herb: "#4ad2b8", dew: "#80ecff", core: "#ffe28a", jade: "#70ffe6", lotus: "#ffb3e6", soul: "#c792ff", dao: "#ffd86b" };
       Sound.pluck(d.kind === "dao" || d.kind === "soul" ? 783.99 : 659.25, 0.12, 0.045, "triangle");
@@ -1098,6 +1130,14 @@
           const r = REALMS[game.realm];
           const xpStep = Math.max(1, Math.round((r.xpCap || 60) * 0.0042 * xpEyeMult));
           gainRealmXp(xpStep);
+          const goalMode = game.meditateGoalMode || "next_breakthrough";
+          if (goalMode === "next_breakthrough" && r && r.xpCap > 0 && game.xp >= r.xpCap) {
+            flushAndEndMeditation();
+            showToast(`周天吐纳圆满：已达【${r.name}】突破线，可随时前往聚气灵眼渡劫！`);
+          } else if (goalMode === "target_xp" && game.meditateTargetXp > 0 && game.xp >= game.meditateTargetXp) {
+            flushAndEndMeditation();
+            showToast(`周天吐纳已达成指定修为目标（${Math.floor(game.xp)}）。`);
+          }
         }
         if ((p.zenStacks || 0) < 3) {
           p.zenStacks = (p.zenStacks || 0) + 1;
@@ -1106,7 +1146,15 @@
         }
         updateHud();
       }
-      while (p.meditateAgeTick >= 3.0) {
+      while (p.meditating && p.meditateAgeTick >= 3.0) {
+        if (arena.meditateSafeStop !== false && typeof previewLifespanImpact === "function") {
+          const lfPrev = previewLifespanImpact(game, 1);
+          if (lfPrev && (lfPrev.crossesAny || lfPrev.willExhaust)) {
+            flushAndEndMeditation();
+            showToast("寿元安全阈值提醒：已自动暂停吐纳，避免跨越寿元警戒线（可炼制延寿丹或突破延寿）。");
+            break;
+          }
+        }
         p.meditateAgeTick -= 3.0;
         const ageRes = advanceLifespanMonths(1, "meditation");
         if (ageRes && ageRes.aged > 0) p.meditateAgedDirty = true;
@@ -1257,7 +1305,8 @@
 
     if (curStance === "giant" && !chargingVolley && (!stunnedBoss || arena.giantSword.state === "slam") && !dojoIdle) {
       const gs = arena.giantSword;
-      const tgt = arena.enemies.find(e => e.isBoss) || arena.enemies[0] || arena.props.find(pr => pr.kind === "rough_jade" && pr.hp > 0);
+      const allowObj = typeof canAutoTargetWorldObjects !== "function" || canAutoTargetWorldObjects();
+      const tgt = arena.enemies.find(e => e.isBoss) || arena.enemies[0] || (allowObj ? arena.props.find(pr => pr.kind === "rough_jade" && pr.hp > 0) : null);
       if (gs.slamAlpha > 0) gs.slamAlpha = Math.max(0, gs.slamAlpha - dt * 2.4);
 
       if (gs.state === "hover") {
@@ -1405,7 +1454,7 @@
               const d = Math.hypot(e.x - p.x, e.y - p.y);
               if (d < bestDist) { bestDist = d; best = e; }
             }
-            if (!best) {
+            if (!best && (typeof canAutoTargetWorldObjects !== "function" || canAutoTargetWorldObjects())) {
               for (const pr of arena.props) {
                 if (pr.kind === "rough_jade" && pr.hp > 0 && Math.hypot(pr.x - p.x, pr.y - p.y) < 250) { best = pr; break; }
               }
@@ -2354,23 +2403,17 @@
       }
     }
 
-    // Interactive Props: Proximity highlights target & displays explicit confirm prompt (never auto-spends or auto-transitions!)
-    const INTERACTIVE_PROP_KINDS = new Set([
-      "immortal_spring", "ravine_zipline", "sect_defense_trigger", "pedestal",
-      "branch_portal", "sanctum_portal", "merchant_npc", "companion_npc",
-      "blood_altar", "spire_wager_altar", "bounty_board", "encounter_stele", "elem_stele",
-      "cauldron", "taixu_craft_alchemy", "taixu_craft_forge", "portal",
-      "tower_next", "ascend_gate", "boon_stele", "map_node_gate", "sanctum_upgrade"
-    ]);
+    // Interactive Props: Unified through scene-director `canInteractPropNow` so combat stays distraction-free
     let closestInteract = null;
     let closestInteractDist = Infinity;
     for (let i = 0; i < arena.props.length; i++) {
       const pr = arena.props[i];
       pr.nearby = false;
       pr.progress = 0;
-      if (!INTERACTIVE_PROP_KINDS.has(pr.kind)) continue;
+      if (pr.used) continue;
+      if (typeof canInteractPropNow === "function" ? !canInteractPropNow(pr, "confirm") : false) continue;
       const distP = Math.hypot(p.x - pr.x, p.y - pr.y);
-      if (distP < pr.r + 36 && distP < closestInteractDist) {
+      if (distP < (pr.r || 36) + 40 && distP < closestInteractDist) {
         closestInteractDist = distP;
         closestInteract = pr;
       }
@@ -2545,14 +2588,63 @@
   }
 
   function interactWithProp(pr) {
-    if (!game || !pr) return false;
+    if (!game || !pr || pr.used) return false;
     if (pr.guardUntil && performance.now() < pr.guardUntil) return false;
+    if (typeof canInteractPropNow === "function" && !canInteractPropNow(pr, "confirm")) return false;
     const idx = arena.props.indexOf(pr);
     if (idx < 0) return false;
     const st = getCombatStats(game);
     const p = arena.player;
 
-    if (pr.kind === "pedestal") {
+    if (pr.kind === "sanctum_spirit_eye" || pr.kind === "sanctum_craft_wing" || pr.kind === "sanctum_council_hall" ||
+        pr.kind === "sanctum_friends_veranda" || pr.kind === "sanctum_dojo_terrace" || pr.kind === "sanctum_mountain_gate") {
+      if (!guardNotInTribulation("洞府设施")) return false;
+      const zoneKey = pr.workbench || pr.kind.replace(/^sanctum_/, "");
+      if (typeof openSanctumWorkbench === "function") openSanctumWorkbench(zoneKey);
+      else openSanctumUpgradeModal();
+    } else if (pr.kind === "shen_rescue_talk") {
+      if (typeof openPrologueRescueDialogue === "function") openPrologueRescueDialogue();
+      else playCutscene("prologue_rescue", gift => { if (gift === "help" || gift === "trade") activatePedestalChoice(gift); });
+    } else if (pr.kind === "field_merchant_stall") {
+      if (!guardNotInTribulation("秘境行商")) return false;
+      if (typeof openFieldMerchantRoomModal === "function") openFieldMerchantRoomModal(pr);
+      else toggleDrawer("bag");
+    } else if (pr.kind === "field_traveler_altar") {
+      if (!guardNotInTribulation("行者问心")) return false;
+      pr.used = true;
+      pr.badge = "问心已定";
+      const kp = typeof getKarmaDilemmaProgress === "function" ? getKarmaDilemmaProgress(game) : null;
+      if (kp && kp.eligibleCount > 0 && typeof openKarmaDilemmaModal === "function") openKarmaDilemmaModal();
+      else openEncounterModal();
+    } else if (pr.kind === "shrine_relic_table") {
+      if (!guardNotInTribulation("奇遇石案")) return false;
+      pr.used = true;
+      pr.badge = "奇遇已阅";
+      Sound.fanfare();
+      openEncounterModal();
+    } else if (pr.kind === "search_cache") {
+      if (!guardNotInTribulation("战后藏匣")) return false;
+      pr.used = true;
+      arena.props.splice(idx, 1);
+      const stGain = 28 + (arena.stageIdx || 0) * 14;
+      const actSpec = CAMPAIGN_ACTS[arena.stageIdx] || CAMPAIGN_ACTS[0];
+      const matPool = (actSpec.matDrops || ["herb"]).filter(k => ITEMS[k]);
+      const matId = matPool.length ? matPool[Math.floor(Math.random() * matPool.length)] : "herb";
+      if (!isPracticeModeActive()) {
+        game.stones += stGain;
+        game.inventory[matId] = (game.inventory[matId] || 0) + 1;
+        if (typeof recordRoomLootGain === "function") {
+          recordRoomLootGain("stone", stGain);
+          recordRoomLootGain("mat", { id: matId, qty: 1 });
+        }
+        saveGame();
+      }
+      Sound.fanfare();
+      addRipple(pr.x, pr.y + 14, 96, "#ffe28a");
+      addFloat(`藏匣启封 +${stGain}灵石 · ${(ITEMS[matId] && ITEMS[matId].name) || matId}×1`, pr.x, pr.y - 36, "#ffe89e", 15, true);
+      if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
+      updateHud();
+    } else if (pr.kind === "pedestal") {
       if (!guardNotInTribulation("古莲抉择")) return false;
       activatePedestalChoice(pr);
     } else if (pr.kind === "branch_portal") {
@@ -2595,6 +2687,10 @@
       saveGame();
       updateHud();
     } else if (pr.kind === "blood_altar") {
+      if (typeof openBloodAltarConfirmModal === "function") {
+        openBloodAltarConfirmModal(pr);
+        return true;
+      }
       const costHp = Math.max(1, Math.round(game.hp * 0.25));
       if (game.hp - costHp < 10) {
         showToast("气血过低，强行血祭将危及道心，请先疗伤后再择血祭！");
@@ -2644,7 +2740,8 @@
       Sound.fanfare();
       addRipple(pr.x, pr.y + 16, 150, "#70ffe6");
       addFloat(springMsg, pr.x, pr.y - 48, "#80ffea", 19, true);
-      arena.props.splice(idx, 1);
+      pr.used = true;
+      pr.badge = "灵泉已饮尽 · 泉眼余温尚存";
       if (!inPractice) saveGame();
       updateHud();
     } else if (pr.kind === "ravine_zipline") {

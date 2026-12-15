@@ -728,40 +728,94 @@
     return true;
   }
 
-  function startSectDefenseSiege() {
+  const DEFENSE_TOWER_MODES = [
+    { id: "guard_core",     label: "护核优先", desc: "优先拦截距灵脉中枢最近的妖敌" },
+    { id: "intercept_near", label: "拦近优先", desc: "优先打击距本塔最近的突进妖敌" },
+    { id: "focus_boss",     label: "压制强敌", desc: "优先锁定高血量精英与百鬼统帅" }
+  ];
+
+  function renderDefenseInterwaveBar() {
+    const bar = document.getElementById("defense-interwave-bar");
+    const sd = arena && arena.sectDefense;
+    if (!bar) return;
+    if (!sd || !sd.active || (sd.interwaveTimer || 0) <= 0) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+    bar.hidden = false;
+    bar.innerHTML = `
+      <span class="tag-chip done">第 ${sd.wave - 1} 波告捷 · 第 ${sd.wave}/${sd.maxWaves} 波 ${sd.interwaveTimer.toFixed(1)}s 后抵近</span>
+      ${sd.towers.map((tw, idx) => `
+        <span style="font-size:11px;color:#dbeee8;">${escapeHtml(tw.name)}：</span>
+        ${DEFENSE_TOWER_MODES.map(m => `<button type="button" class="wb-tab-btn ${tw.mode === m.id ? "active" : ""}" style="padding:3px 7px;font-size:10.5px;" data-def-tower-idx="${idx}" data-def-tower-mode="${m.id}">${m.label}</button>`).join("")}
+      `).join("")}
+    `;
+  }
+
+  function startSectDefenseSiege(towerPlan = null) {
     if (!game) return;
     if (!guardNotInTribulation("护山大阵守卫战")) return;
     if (!guardEcosystemAccess("sect_defense")) return;
     restoreCustomSeedTempCurio();
     flushAndEndMeditation();
     if (practiceFormalSnapshot) endPracticeModeIsolation();
+    if (typeof restoreDojoTrialLoadout === "function") restoreDojoTrialLoadout({ silent: true });
     resetStageTransitionState();
     closeModal();
     closeDrawer();
     const cv = document.getElementById("fx-canvas");
     const w = (cv && cv.width) || 1440, h = (cv && cv.height) || 900;
-    enterSanctumHub();
+
+    // V6 Whitelist Defense State: enter sanctumMode in explicit "defense" state with ZERO rest buildings/NPCs!
+    arena.stageEpoch += 1;
+    arena.sanctumMode = true;
+    arena.sanctumScene = "defense";
+    arena.towerMode = false;
+    arena.dungeonMap = null;
+    arena.bossRush = null;
+    arena.celestialSpire = null;
+    arena.cloudFlight = null;
+    arena.customSeedRun = null;
+    arena.waveTransitioning = false;
+    arena.defeatRevivesUsed = 0;
+    arena.defeatPending = null;
+    if (typeof bumpRoomToken === "function") bumpRoomToken("sect_defense");
     resetEncounterTelemetry();
-    // Convert Sanctum into High-Stakes 3-Wave Night-Parade Defense Siege!
+    purgeTransientCombatEntities({ clearPlayerBuffs: false });
+    transitionStageScene("arena_sanctum_hub", "sect_defense");
     arena.enemies = [];
-    arena.props = arena.props.filter(pr => !pr.isDojoProp && !pr.isDummy && pr.kind !== "ward_pylon" && pr.kind !== "frost_crystal");
+    arena.props = [];
+    arena.drops = [];
     arena.waterPools = [];
     arena.fireZones = [];
     resetSanctumDojoCombatGauges();
     hideDojoControlBar();
 
+    const p = arena.player;
+    const pStart = clampToPlaza(w * 0.50, h * 0.64, w, h);
+    p.x = pStart.x; p.y = pStart.y; p.z = 0; p.vz = 0; p.facing = 1;
+    const stInit = getCombatStats(game);
+    game.hp = stInit.maxHp; game.mp = stInit.maxMp;
+    refillImmortalGourd();
+    syncFlyingSwords();
+
     const sb = getSanctumBonuses(game);
     const corePos = clampToPlaza(w * 0.50, h * 0.52, w, h);
-    const tLeft = clampToPlaza(w * 0.38, h * 0.48, w, h);
-    const tRight = clampToPlaza(w * 0.62, h * 0.48, w, h);
-    const tNorth = clampToPlaza(w * 0.50, h * 0.36, w, h);
+    const tLeft = clampToPlaza(w * 0.36, h * 0.49, w, h);
+    const tRight = clampToPlaza(w * 0.64, h * 0.49, w, h);
+    const tNorth = clampToPlaza(w * 0.50, h * 0.35, w, h);
     const maxCoreHp = 1200 + sb.coreHpBonus;
+    const planArr = Array.isArray(towerPlan) && towerPlan.length
+      ? towerPlan
+      : (Array.isArray(game.sanctumDefenseTowerPlan) ? game.sanctumDefenseTowerPlan : ["guard_core", "intercept_near", "focus_boss"]);
+    const validMode = (m) => (m === "guard_core" || m === "intercept_near" || m === "focus_boss") ? m : "guard_core";
     const towers = [
-      { x: tLeft.x,  y: tLeft.y,  cd: 0.35, name: "西护山剑塔" },
-      { x: tRight.x, y: tRight.y, cd: 0.65, name: "东护山剑塔" }
+      { x: tLeft.x,  y: tLeft.y,  cd: 0.35, name: "西护山剑塔", mode: validMode(planArr[0]), shotsFired: 0 },
+      { x: tRight.x, y: tRight.y, cd: 0.65, name: "东护山剑塔", mode: validMode(planArr[1]), shotsFired: 0 }
     ];
     if (sb.hasThirdTower) {
-      towers.push({ x: tNorth.x, y: tNorth.y, cd: 0.50, name: "北护山剑塔" });
+      towers.push({ x: tNorth.x, y: tNorth.y, cd: 0.50, name: "北护山剑塔", mode: validMode(planArr[2]), shotsFired: 0 });
     }
     arena.sectDefense = {
       active: true,
@@ -769,13 +823,18 @@
       maxWaves: 3,
       coreHp: maxCoreHp,
       maxCoreHp,
+      minCoreHp: maxCoreHp,
       coreX: corePos.x,
       coreY: corePos.y,
+      coreLastHitAng: null,
+      coreHitFlash: 0,
+      dirDamage: { west: 0, east: 0, north: 0 },
+      interwaveTimer: 0,
       towers
     };
     arena.props.push({
-      id: "sect_core_pylon", kind: "sect_core", art: "prop_guardian_sword_pylon",
-      name: `听雨灵脉大阵中枢 · Lv.${getSanctumLevel(game, "guard_array")}`, badge: "守护灵脉免遭三波百鬼夜行攻破！",
+      id: "sect_core_pylon", kind: "sect_core", art: "world_defense_core_altar",
+      name: `听雨灵脉大阵中枢 · Lv.${getSanctumLevel(game, "guard_array")}`, badge: "守护灵脉免遭三波妖潮攻破",
       x: corePos.x, y: corePos.y, r: 46, progress: 0
     });
     // Summon companions automatically for free to defend the sect together!
@@ -786,8 +845,10 @@
     game.mp = prevMp;
     arena.player.allyCd = 0;
     spawnSectDefenseWave(1);
-    showBossCutIn("prop_guardian_sword_pylon", "护山大阵 · 百鬼夜行守卫战", `协同 ${towers.length} 座【护山剑阵灵塔】与道侣抵御三波立体妖潮，赢取鸿蒙星魄、灵石与核心灵材！`);
+    renderDefenseInterwaveBar();
+    showBossCutIn("world_defense_core_altar", "护山大阵 · 百鬼夜行守卫战", `协同 ${towers.length} 座护山剑塔与道侣迎击三波妖潮 · 波次间隙可即时切换剑塔索敌策略`);
     updateBossBannerAndRecallOrb();
+    if (typeof syncSceneVisualClasses === "function") syncSceneVisualClasses();
     updateHud();
   }
 
@@ -816,7 +877,14 @@
           <span class="tag-chip ${sdGrade === "S" ? "mythic" : isWin ? "done" : ""}">守阵评定：${escapeHtml(sdGrade)} 级${game.sectDefenseBestGrade ? `（最佳 ${escapeHtml(game.sectDefenseBestGrade)} 级）` : ""}</span>
           <span class="tag-chip ${isWin ? "mythic" : ""}">抵御波次：${summary.wavesCleared}/${summary.maxWaves}</span>
           <span class="tag-chip done">灵脉余量：${Math.max(0, Math.round(summary.coreHp))}/${Math.round(summary.maxCoreHp)} (${corePct}%)</span>
+          ${summary.minCoreHp != null ? `<span class="tag-chip">最低血量：${Math.max(0, Math.round(summary.minCoreHp))}</span>` : ""}
         </div>
+        ${summary.dirDamage ? `
+          <div style="font-size:11px;color:#b8d7d0;display:flex;gap:12px;flex-wrap:wrap;">
+            <span>灵脉各向承压：西侧 ${Math.round(summary.dirDamage.west || 0)} · 东侧 ${Math.round(summary.dirDamage.east || 0)} · 北侧 ${Math.round(summary.dirDamage.north || 0)}</span>
+            ${Array.isArray(summary.towerSummary) && summary.towerSummary.length ? `<span>剑塔齐射：${summary.towerSummary.map(t => `${escapeHtml(t.name)} ${t.shots}发`).join(" / ")}</span>` : ""}
+          </div>
+        ` : ""}
         <div style="font-size:12px;color:#dff7f2;line-height:1.55;">
           ${isWin
             ? `已获赐 <b>鸿蒙星魄 +${summary.starPtsGained}</b>、<b>灵石 +${summary.stonesGained}</b>、<b>妖核 ×${coreGained}</b>、<b>地脉灵玉 ×${jadeGained}</b>${summary.atkGranted > 0 ? `、<b>永久剑攻 +${summary.atkGranted}</b>` : "（本境永久剑攻已达上限）"}，并点亮【诸天道果共鸣 · 护山大阵】柱！`
@@ -849,31 +917,68 @@
     addFloat(`🛡 护山守卫战 · 第 ${waveNum}/3 波百鬼夜行来袭！`, sd.coreX, sd.coreY - 72, "#70ffe6", 20, true);
   }
 
+  function pickDefenseTowerTarget(tw, sd) {
+    const live = arena.enemies.filter(e => e && e.hp > 0 && !e.isDummy && !e.isTreasure);
+    if (!live.length) return null;
+    if (tw.mode === "focus_boss") {
+      const sorted = live.slice().sort((a, b) => ((b.isBoss ? 1 : 0) - (a.isBoss ? 1 : 0)) || ((b.maxHp || 0) - (a.maxHp || 0)));
+      return sorted[0];
+    }
+    if (tw.mode === "intercept_near") {
+      return live.slice().sort((a, b) => Math.hypot(a.x - tw.x, a.y - tw.y) - Math.hypot(b.x - tw.x, b.y - tw.y))[0];
+    }
+    // Default "guard_core": closest to Spirit Vein Core
+    return live.slice().sort((a, b) => Math.hypot(a.x - sd.coreX, a.y - sd.coreY) - Math.hypot(b.x - sd.coreX, b.y - sd.coreY))[0];
+  }
+
   function stepSectDefenseSiege(dt) {
     const sd = arena.sectDefense;
     if (!sd || !sd.active || !game) return;
     const st = getCombatStats(game);
     const sb = getSanctumBonuses(game);
+    if ((sd.coreHitFlash || 0) > 0) sd.coreHitFlash = Math.max(0, sd.coreHitFlash - dt);
 
-    // Autonomous Guardian Sword-Array Towers (`护山剑阵灵塔`) fire cyan-gold sword beams!
+    // Non-pausing inter-wave breather: player can walk & live-switch tower priorities!
+    if ((sd.interwaveTimer || 0) > 0) {
+      sd.interwaveTimer = Math.max(0, sd.interwaveTimer - dt);
+      renderDefenseInterwaveBar();
+      if (sd.interwaveTimer <= 0) {
+        arena.waveTransitioning = false;
+        renderDefenseInterwaveBar();
+        spawnSectDefenseWave(sd.wave);
+      }
+      return;
+    }
+
+    // Autonomous Guardian Sword-Array Towers (`护山剑阵灵塔`) honor per-tower priority mode!
     for (const tw of sd.towers) {
       tw.cd -= dt;
       if (tw.cd <= 0 && arena.enemies.length > 0) {
-        const tgt = arena.enemies.find(e => e.hp > 0);
+        const tgt = pickDefenseTowerTarget(tw, sd);
         if (tgt) {
           tw.cd = sb.towerCd;
+          tw.shotsFired = (tw.shotsFired || 0) + 1;
           const ang = Math.atan2(tgt.y - tw.y, tgt.x - tw.x);
-          arena.lightnings.push({ x1: tw.x, y1: tw.y - 44, x2: tgt.x, y2: tgt.y - 10, t: 0, color: "#70ffe6" });
+          arena.lightnings.push({ x1: tw.x, y1: tw.y - 44, x2: tgt.x, y2: tgt.y - 10, t: 0, color: tw.mode === "focus_boss" ? "#ffe28a" : "#70ffe6" });
           Sound.pluck(659.25, 0.08, 0.025, "triangle", tw.x);
           damageEnemy(tgt, Math.round(st.atk * sb.towerDmgMult), false, 12, ang, 3.0, false);
         }
       }
     }
 
-    // Monsters near the Spirit Vein Core chip Core HP
+    // Monsters near the Spirit Vein Core chip Core HP and record directional pressure
     for (const e of arena.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - sd.coreX, e.y - sd.coreY) < e.r + 54) {
-        sd.coreHp = Math.max(0, sd.coreHp - dt * (e.isBoss ? 34 : 14));
+        const chip = dt * (e.isBoss ? 34 : 14);
+        sd.coreHp = Math.max(0, sd.coreHp - chip);
+        sd.minCoreHp = Math.min(sd.minCoreHp != null ? sd.minCoreHp : sd.maxCoreHp, sd.coreHp);
+        sd.coreLastHitAng = Math.atan2(e.y - sd.coreY, e.x - sd.coreX);
+        sd.coreHitFlash = 0.45;
+        if (sd.dirDamage) {
+          if (e.y < sd.coreY - 30) sd.dirDamage.north += chip;
+          else if (e.x < sd.coreX) sd.dirDamage.west += chip;
+          else sd.dirDamage.east += chip;
+        }
       }
     }
     if (sd.coreHp <= 0) {
@@ -884,6 +989,9 @@
         maxWaves: sd.maxWaves,
         coreHp: 0,
         maxCoreHp: sd.maxCoreHp,
+        minCoreHp: 0,
+        dirDamage: Object.assign({}, sd.dirDamage),
+        towerSummary: (sd.towers || []).map(t => ({ name: t.name, shots: t.shotsFired || 0 })),
         stonesGained: 0,
         coreGained: 0,
         jadeGained: 0,
@@ -892,7 +1000,9 @@
       };
       sd.active = false;
       arena.sectDefense = null;
-      showToast("⚠ 护山灵脉受损！已自动重整洞府结界，可随时再战！");
+      arena.defenseLastReport = failSummary;
+      renderDefenseInterwaveBar();
+      showToast("护山灵脉受损，洞府结界已重整，可调整剑塔策略后再战。");
       enterSanctumHub();
       openSectDefenseResultModal(failSummary);
       return;
@@ -902,21 +1012,21 @@
       if (sd.wave < sd.maxWaves) {
         sd.wave += 1;
         arena.waveTransitioning = true;
+        sd.interwaveTimer = 3.2;
         Sound.fanfare();
-        const sdEpoch = arena.stageEpoch;
-        setTimeout(() => {
-          if (!game || arena.stageEpoch !== sdEpoch || !arena.sectDefense || !arena.sectDefense.active) return;
-          arena.waveTransitioning = false;
-          spawnSectDefenseWave(sd.wave);
-        }, 520);
+        renderDefenseInterwaveBar();
       } else {
         const winCoreHp = sd.coreHp;
         const winMaxCoreHp = sd.maxCoreHp;
+        const winMinCoreHp = sd.minCoreHp != null ? sd.minCoreHp : winCoreHp;
+        const winDirDamage = Object.assign({}, sd.dirDamage);
+        const winTowerSummary = (sd.towers || []).map(t => ({ name: t.name, shots: t.shotsFired || 0 }));
         const winMaxWaves = sd.maxWaves;
         const sdGrade = computeModeGrade("sect_defense", { victory: true, coreHp: winCoreHp, maxCoreHp: winMaxCoreHp });
         const jadeGained = sdGrade === "S" ? 2 : 1;
         sd.active = false;
         arena.sectDefense = null;
+        renderDefenseInterwaveBar();
         game.bonusStarPts = (game.bonusStarPts || 0) + 2;
         const sdAtkRes = grantPermanentStatBonus(game, { atk: 16, source: "general" });
         game.sectDefenseCleared = true;
@@ -928,22 +1038,27 @@
         Sound.fanfare();
         Sound.drum(0.30);
         showToast(sdAtkRes.grantedAtk > 0
-          ? `🏆 护山大阵大捷（${sdGrade} 级）！获赐【鸿蒙星魄×2】、320 灵石、妖核×2、地脉灵玉×${jadeGained} 与剑攻永久+${sdAtkRes.grantedAtk}${sdAtkRes.atkCapped ? `（已达本境上限 ${game.atkFlatBonus}/${sdAtkRes.caps.atkFlatBonus}）` : ""}！`
-          : `🏆 护山大阵大捷（${sdGrade} 级）！获赐【鸿蒙星魄×2】、320 灵石、妖核×2 与地脉灵玉×${jadeGained}（本境永久剑攻已达上限 ${game.atkFlatBonus}/${sdAtkRes.caps.atkFlatBonus}）！`);
-        enterSanctumHub();
-        openSectDefenseResultModal({
+          ? `护山大阵大捷（${sdGrade} 级）！获鸿蒙星魄×2、320 灵石、妖核×2、地脉灵玉×${jadeGained}、剑攻+${sdAtkRes.grantedAtk}`
+          : `护山大阵大捷（${sdGrade} 级）！获鸿蒙星魄×2、320 灵石、妖核×2、地脉灵玉×${jadeGained}`);
+        const winReport = {
           victory: true,
           grade: sdGrade,
           wavesCleared: winMaxWaves,
           maxWaves: winMaxWaves,
           coreHp: winCoreHp,
           maxCoreHp: winMaxCoreHp,
+          minCoreHp: winMinCoreHp,
+          dirDamage: winDirDamage,
+          towerSummary: winTowerSummary,
           stonesGained: 320,
           coreGained: 2,
           jadeGained,
           starPtsGained: 2,
           atkGranted: sdAtkRes.grantedAtk
-        });
+        };
+        arena.defenseLastReport = winReport;
+        enterSanctumHub();
+        openSectDefenseResultModal(winReport);
       }
     }
   }

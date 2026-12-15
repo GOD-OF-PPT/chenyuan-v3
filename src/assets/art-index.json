@@ -285,8 +285,8 @@
       "key": "anvil_tiangong_forge",
       "file": "src/assets/interface/anvil_tiangong_forge.webp",
       "mime": "image/webp",
-      "bytes": 13442,
-      "sha256": "42b8cfab0b64774b866765ec90573e1717a0f0e91f6babe4a204f5920f2920f7"
+      "bytes": 10402,
+      "sha256": "0644293c826b88facf42f9ab2de78056c62e8b8397c9704880d1884b27862c10"
     },
     {
       "key": "banner_alchemy",
@@ -397,8 +397,8 @@
       "key": "bounty_jade_board",
       "file": "src/assets/interface/bounty_jade_board.webp",
       "mime": "image/webp",
-      "bytes": 9836,
-      "sha256": "a5659f4cbf90b2a5c2e2f3445f6f86e798cf7fb460e27911a9bbdbd246ef7fad"
+      "bytes": 11968,
+      "sha256": "ee102c271df12e2fe80149af65b4f7b2194b2011c27fb29d5dd3f8553303c34b"
     },
     {
       "key": "ending_guardian",
@@ -425,15 +425,15 @@
       "key": "furnace",
       "file": "src/assets/interface/furnace.webp",
       "mime": "image/webp",
-      "bytes": 17952,
-      "sha256": "7556fb1174260fa384f933b3cbfdfc18bed317843cec0eab6e109299c5f6fbb8"
+      "bytes": 10642,
+      "sha256": "2e5c3498a93c13bbab479a55c43d32bbf94a98e29d2b489b000417f8aedc7b43"
     },
     {
       "key": "furnace_taixu_alchemy",
       "file": "src/assets/interface/furnace_taixu_alchemy.webp",
       "mime": "image/webp",
-      "bytes": 17866,
-      "sha256": "8fd1d0757869f1b07a0f81b6f1f958bc0d0d639b289123a0472997fbdd979b61"
+      "bytes": 13342,
+      "sha256": "056f59faaff84c280d791dbfc33098b7b7da69bbd3106ad1ce0fe04fd0f18e63"
     },
     {
       "key": "gilt_astrolabe",
@@ -884,11 +884,53 @@
       "sha256": "8783516d48cd33d04950264be5c25b9568a6d88144b9ee8bc265dc4d80725a2e"
     },
     {
+      "key": "ui_forge_hammer_head",
+      "file": "src/assets/interface/ui_forge_hammer_head.webp",
+      "mime": "image/webp",
+      "bytes": 7704,
+      "sha256": "702b18f1aeb1acc5cd1d4f5bafbc71ad39a48bcb4ffe8e521fb1e54258a86a9c"
+    },
+    {
       "key": "ui_meditation_ink",
       "file": "src/assets/interface/ui_meditation_ink.webp",
       "mime": "image/webp",
       "bytes": 127374,
       "sha256": "b7f81acc3b61ce42831977805b0590dab2a7d3a429b74292933ab7f907bec486"
+    },
+    {
+      "key": "ui_workbench_council_map",
+      "file": "src/assets/interface/ui_workbench_council_map.webp",
+      "mime": "image/webp",
+      "bytes": 49084,
+      "sha256": "11a10b8e4ca4353e1a59001bbed3efde43664c7ed5c3240c09c7541c7363d2ec"
+    },
+    {
+      "key": "ui_workbench_gourd_shelf",
+      "file": "src/assets/interface/ui_workbench_gourd_shelf.webp",
+      "mime": "image/webp",
+      "bytes": 33666,
+      "sha256": "a7ac5f31721de7b110f37ad102edfac7b7e74760e545d7029c19064542bdfae4"
+    },
+    {
+      "key": "ui_workbench_jade_cutting",
+      "file": "src/assets/interface/ui_workbench_jade_cutting.webp",
+      "mime": "image/webp",
+      "bytes": 35192,
+      "sha256": "cd455cccab547bd50213450ac82f01a1c8237708982146c72c1e9ab4e5d99f6d"
+    },
+    {
+      "key": "ui_workbench_taixu_furnace",
+      "file": "src/assets/interface/ui_workbench_taixu_furnace.webp",
+      "mime": "image/webp",
+      "bytes": 21460,
+      "sha256": "c2d6c2ead3cb16af2dd127eb6acc5d1ff862f2a64922f27f4776a8ce41155b04"
+    },
+    {
+      "key": "ui_workbench_tiangong_anvil",
+      "file": "src/assets/interface/ui_workbench_tiangong_anvil.webp",
+      "mime": "image/webp",
+      "bytes": 23144,
+      "sha256": "b97f14254f49d9737e8d77ddcbcd8877e105c961757051ebe9790ef9236a3b0e"
     },
     {
       "key": "vfx_blade_clash_sparks",
@@ -1069,36 +1111,50 @@
       "key": "world_anvil_tiangong_forge",
       "file": "src/assets/world/world_anvil_tiangong_forge.webp",
       "mime": "image/webp",
-      "bytes": 23550,
-      "sha256": "4ed8f5e64fe61b1631afee413bd1472a9d68f4c03e156d660fd4570554720f2b"
+      "bytes": 12872,
+      "sha256": "22d1ab832d9d0c3fa32ff0705f60b6a9bc55fbe78516c9a6efdd8d9be454986e"
     },
     {
       "key": "world_bazaar",
       "file": "src/assets/world/world_bazaar.webp",
       "mime": "image/webp",
-      "bytes": 33842,
-      "sha256": "2e843fab124d241d1400e9a075808d76168f51fde6c37866b863e4bef4924692"
+      "bytes": 21412,
+      "sha256": "a6a98516351ba08f6c7cbf3d9e5a3125165324ed31ba613f3dd3267726027e35"
     },
     {
       "key": "world_bounty_jade_board",
       "file": "src/assets/world/world_bounty_jade_board.webp",
       "mime": "image/webp",
-      "bytes": 33072,
-      "sha256": "320b55c203e2226f3ed9998aa0e8bffe230b6fdb3262bab23ffbb09239878a83"
+      "bytes": 16762,
+      "sha256": "f6987462cba2c53fe3d7b5ded41ad1e2c9567283a66147bbb0be61203c30f84d"
+    },
+    {
+      "key": "world_defense_core_altar",
+      "file": "src/assets/world/world_defense_core_altar.webp",
+      "mime": "image/webp",
+      "bytes": 21870,
+      "sha256": "edcad52d2894ced90dd456ac5dd6ded4cc30ebba3dc0da2f976677baac106bd5"
+    },
+    {
+      "key": "world_defense_sword_tower",
+      "file": "src/assets/world/world_defense_sword_tower.webp",
+      "mime": "image/webp",
+      "bytes": 8836,
+      "sha256": "3bf36bf0d571d7ff859a4ccd46e6f376fd1bea96e34a36008e73473fd9a484cc"
     },
     {
       "key": "world_furnace",
       "file": "src/assets/world/world_furnace.webp",
       "mime": "image/webp",
-      "bytes": 23236,
-      "sha256": "9591a16eae04731685efaa65f6bb4de5b8bc5a145512854a4c0858879a56f6a9"
+      "bytes": 13506,
+      "sha256": "e29f33db2e7c9672270a2011a44f05120d7c8df3e9cb5756ebaff8d5e623db79"
     },
     {
       "key": "world_furnace_taixu_alchemy",
       "file": "src/assets/world/world_furnace_taixu_alchemy.webp",
       "mime": "image/webp",
-      "bytes": 23136,
-      "sha256": "93aa0aa921baa5ed3c2c742d8ec44ef3cf5c15a900d34cd74f6fe2e75366fad9"
+      "bytes": 17002,
+      "sha256": "df1ed5e325fee7d1f0dcc23e3a6d31785911603560dddfa0565f78d887cd3d64"
     },
     {
       "key": "world_gate",
@@ -1111,8 +1167,8 @@
       "key": "world_library",
       "file": "src/assets/world/world_library.webp",
       "mime": "image/webp",
-      "bytes": 34382,
-      "sha256": "158d6e443ae4efbc3b902c671fa92aac208967010f3c7f09af04d8a120b0ba27"
+      "bytes": 25600,
+      "sha256": "972961d92232b20060810951938ca8f5e1f645a36ba4117d35dd9403473bbe0f"
     },
     {
       "key": "world_lotus_pedestal_shrine",
@@ -1143,6 +1199,20 @@
       "sha256": "9267116de1fb2fe616b212af5626faf928c568aa16baa82b663b8c7f65ff2aba"
     },
     {
+      "key": "world_prop_blood_altar",
+      "file": "src/assets/world/world_prop_blood_altar.webp",
+      "mime": "image/webp",
+      "bytes": 13394,
+      "sha256": "0a60f0ff971ad2d126bb2eefdb21150f60e0061da1db3973f5ce4e0bb4b9ab40"
+    },
+    {
+      "key": "world_prop_field_merchant",
+      "file": "src/assets/world/world_prop_field_merchant.webp",
+      "mime": "image/webp",
+      "bytes": 22364,
+      "sha256": "7bdbb377e983c30387d1cae2f919b7bd005d943f63230de73e6f080b9c87455b"
+    },
+    {
       "key": "world_prop_frost_crystal",
       "file": "src/assets/world/world_prop_frost_crystal.webp",
       "mime": "image/webp",
@@ -1157,11 +1227,32 @@
       "sha256": "9e922a89122fb6e04477d7393dddbd5a7be7e22b38f6ade74d89653c04106d3c"
     },
     {
+      "key": "world_prop_immortal_spring",
+      "file": "src/assets/world/world_prop_immortal_spring.webp",
+      "mime": "image/webp",
+      "bytes": 16922,
+      "sha256": "9b507046d3ac97f1370e727d3888383042cb2e53cab6aa5917d7aafcfff7c126"
+    },
+    {
       "key": "world_prop_puppet_dummy",
       "file": "src/assets/world/world_prop_puppet_dummy.webp",
       "mime": "image/webp",
       "bytes": 15070,
       "sha256": "d658a15b053b3c340c63485aa8af766d9b6ad5ea96997b4948cc80d290abbed1"
+    },
+    {
+      "key": "world_prop_search_cache",
+      "file": "src/assets/world/world_prop_search_cache.webp",
+      "mime": "image/webp",
+      "bytes": 10044,
+      "sha256": "87c4b907f08a8da1dcdf88ed9d862830baae47d28e6a52951e016b26b00804df"
+    },
+    {
+      "key": "world_prop_sword_remnant",
+      "file": "src/assets/world/world_prop_sword_remnant.webp",
+      "mime": "image/webp",
+      "bytes": 14266,
+      "sha256": "be4368c6e04703cbc47d6a87f508d03f53b82642be49ab008c54836e72a42c24"
     },
     {
       "key": "world_prop_ward_pylon",
@@ -1176,6 +1267,55 @@
       "mime": "image/webp",
       "bytes": 10202,
       "sha256": "14664e817696d126aca7b27a1bcc195396fa34313599f4e2d5179774473440d0"
+    },
+    {
+      "key": "world_sanctum_council_hall",
+      "file": "src/assets/world/world_sanctum_council_hall.webp",
+      "mime": "image/webp",
+      "bytes": 26568,
+      "sha256": "583c02168d94ff4d40af3f508e91265beb2933d9ccb1406c3e2b051175943efc"
+    },
+    {
+      "key": "world_sanctum_craft_wing",
+      "file": "src/assets/world/world_sanctum_craft_wing.webp",
+      "mime": "image/webp",
+      "bytes": 23824,
+      "sha256": "125900d2ee2bfc5da6d1c5550773887f2c72aa6f2d49fc7dbd073aa50d04a191"
+    },
+    {
+      "key": "world_sanctum_dojo_rack",
+      "file": "src/assets/world/world_sanctum_dojo_rack.webp",
+      "mime": "image/webp",
+      "bytes": 19720,
+      "sha256": "5fb81db1b52701dcd9207ed41d34424338cd573ca256c31e52f45b25ae7cfe1d"
+    },
+    {
+      "key": "world_sanctum_fg_eaves",
+      "file": "src/assets/world/world_sanctum_fg_eaves.webp",
+      "mime": "image/webp",
+      "bytes": 35834,
+      "sha256": "edd5193c201d11d2063c97219a676ad672fa6828ab418640e8d4b40745e74e2d"
+    },
+    {
+      "key": "world_sanctum_friends_veranda",
+      "file": "src/assets/world/world_sanctum_friends_veranda.webp",
+      "mime": "image/webp",
+      "bytes": 16526,
+      "sha256": "b4347eea34361270a1ac2591610ec77280b435c506f2d887b9cb989483a9b533"
+    },
+    {
+      "key": "world_sanctum_mountain_gate",
+      "file": "src/assets/world/world_sanctum_mountain_gate.webp",
+      "mime": "image/webp",
+      "bytes": 26492,
+      "sha256": "cafd5d23a840910001d7749adb38444248065ddb547775458c9570d9d8295a34"
+    },
+    {
+      "key": "world_sanctum_spirit_eye",
+      "file": "src/assets/world/world_sanctum_spirit_eye.webp",
+      "mime": "image/webp",
+      "bytes": 29768,
+      "sha256": "5abb879bc2291d88ac41f6c14326599ef85306c10fe862349541f1785d7338d5"
     },
     {
       "key": "world_vfx_blade_clash_sparks",

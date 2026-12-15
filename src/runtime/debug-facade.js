@@ -543,5 +543,10 @@
     detonateShanheScrollBreak,
     triggerWarshipOrbitalStrike,
     openComboSequencerModal,
-    importFullCloudSaveCode
+    importFullCloudSaveCode,
+    getSceneState,
+    openSanctumWorkbench,
+    openUnifiedLootTriageModal,
+    enterSanctumDojoScene,
+    exitSanctumDojoScene
   };

@@ -614,6 +614,8 @@
       ? combatIntent.describeCounterOpportunities()
       : { signals: [], primary: null, hasImminent: false, hasThreat: false };
     const signals = opp.signals;
+    arena.lastPerilSignalActive = Boolean(opp.hasImminent || (signals && signals.some(s => s.ready)));
+    if (typeof syncHudEdgeYield === "function") syncHudEdgeYield(w, h);
     const dWeight = typeof combatIntent !== "undefined"
       ? combatIntent.stepDangerBlend(safeDt, opp.hasImminent)
       : (signals.length ? 1 : 0);
@@ -817,14 +819,40 @@
 
     if (arena.sanctumMode && game) {
       const eyeLv = getSanctumLevel(game, "spirit_eye");
-      const ctr = getPlazaCenter(w, h);
-      const eyeR = 52 + (eyeLv - 1) * 16;
+      const guardLv = getSanctumLevel(game, "guard_array");
+      const eyeProp = arena.props.find(pr => pr.kind === "sanctum_spirit_eye");
+      const ctr = eyeProp ? { x: eyeProp.x, y: eyeProp.y } : getPlazaCenter(w, h);
+      const eyeR = 46 + (eyeLv - 1) * 14;
       const eyeCol = eyeLv >= 5 ? "#ffe28a" : eyeLv >= 3 ? "#70ffe6" : "#4ad2b8";
-      drawBaguaCircle(ctr.x, ctr.y + 12, eyeR, eyeCol, nowSec * (0.28 + eyeLv * 0.08), 0.28 + eyeLv * 0.11, eyeLv >= 2);
-      if (eyeLv >= 3) {
-        drawBaguaCircle(ctr.x, ctr.y + 12, eyeR * 0.62, "#ffe28a", -nowSec * 0.55, 0.34 + (eyeLv - 2) * 0.10, false);
+      // Progressive jade water channels radiating from Spirit Eye (Lv.2+ branches, Lv.4+ radiant lotus flow)
+      if (!isSanctumDefenseState()) {
+        drawBaguaCircle(ctr.x, ctr.y + 12, eyeR, eyeCol, nowSec * (0.24 + eyeLv * 0.06), 0.24 + eyeLv * 0.09, eyeLv >= 2);
+        if (eyeLv >= 2) {
+          ctx.save();
+          ctx.globalAlpha = 0.22 + (eyeLv - 1) * 0.07;
+          ctx.strokeStyle = eyeCol;
+          ctx.lineWidth = eyeLv >= 4 ? 2.4 : 1.6;
+          const branches = Math.min(6, eyeLv + 1);
+          for (let bi = 0; bi < branches; bi++) {
+            const ba = (bi * Math.PI * 2) / branches + nowSec * 0.05;
+            ctx.beginPath();
+            ctx.moveTo(ctr.x + Math.cos(ba) * 26, ctr.y + 12 + Math.sin(ba) * 15);
+            ctx.lineTo(ctr.x + Math.cos(ba) * (eyeR + 28), ctr.y + 12 + Math.sin(ba) * (eyeR + 28) * 0.56);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        if (eyeLv >= 3) {
+          drawBaguaCircle(ctr.x, ctr.y + 12, eyeR * 0.58, "#ffe28a", -nowSec * 0.45, 0.30 + (eyeLv - 2) * 0.08, false);
+        }
+        drawPointLight(ctr.x, ctr.y + 6, eyeR * 1.35, eyeLv >= 4 ? "rgba(255, 226, 138, 0.18)" : "rgba(112, 255, 230, 0.14)");
+        // Lv.3+ Guard Array subtle north tower stone dais visible in rest courtyard
+        if (guardLv >= 3 && isSanctumRest()) {
+          const nBase = clampToPlaza(w * 0.50, h * 0.34, w, h);
+          drawGroundedShadow(nBase.x, nBase.y + 18, 28, 13, 0.55);
+          drawSprite("world_defense_sword_tower", nBase.x, nBase.y - 16, 76, false, false, 0.72);
+        }
       }
-      drawPointLight(ctr.x, ctr.y + 6, eyeR * 1.4, eyeLv >= 4 ? "rgba(255, 226, 138, 0.18)" : "rgba(112, 255, 230, 0.14)");
     }
 
     for (const pr of arena.props) {
@@ -863,32 +891,37 @@
       }
     }
 
-    // 6. Magnetic Drops + Sky-Piercing Equipment Loot Beams!
+    // 6. Grounded Drops (V6.0 F1: NO sky-piercing beams or floating text during active combat!)
+    const dropsInCombat = typeof getBattleScenePhase === "function" && ["clash", "counter_urgent", "entering"].includes(getBattleScenePhase());
     for (const d of arena.drops) {
       if (d.kind === "gear" && d.gear) {
         const rCol = RARITIES[d.gear.rarity].color;
-        drawPointLight(d.x, d.y + 4, 42, rCol);
-        // Tall Vertical Loot Beam!
+        if (dropsInCombat) {
+          // Low-luminance grounded rarity trace only — zero pillar or text obstructing combat readability
+          drawPointLight(d.x, d.y + 4, 24, rCol);
+          ctx.save();
+          ctx.globalAlpha = 0.85;
+          ctx.strokeStyle = rCol;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.ellipse(d.x, d.y + 6, 13, 7, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          drawSprite(d.gear.art, d.x, d.y - 2, 24, false, false, 0.82);
+          ctx.restore();
+          continue;
+        }
+        drawPointLight(d.x, d.y + 4, 34, rCol);
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        const bg = ctx.createLinearGradient(d.x, d.y, d.x, d.y - (75 + d.gear.rarity * 22));
+        const bg = ctx.createLinearGradient(d.x, d.y, d.x, d.y - (32 + d.gear.rarity * 8));
         bg.addColorStop(0, rCol);
         bg.addColorStop(1, "rgba(0,0,0,0)");
         ctx.strokeStyle = bg;
-        ctx.lineWidth = 4 + d.gear.rarity * 1.4;
-        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x, d.y - (75 + d.gear.rarity * 22)); ctx.stroke();
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 2.6 + d.gear.rarity * 0.6;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x, d.y - (32 + d.gear.rarity * 8)); ctx.stroke();
         ctx.restore();
-
-        drawSprite(d.gear.art, d.x, d.y - 6 + Math.sin(nowSec * 4) * 3, 36);
-        ctx.save();
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "rgba(4,10,13,0.92)";
-        ctx.strokeText(d.gear.name, d.x, d.y - 28);
-        ctx.fillStyle = rCol;
-        ctx.fillText(d.gear.name, d.x, d.y - 28);
-        ctx.restore();
+        drawSprite(d.gear.art, d.x, d.y - 5 + Math.sin(nowSec * 3.5) * 2, 30);
         continue;
       }
 
@@ -1088,11 +1121,26 @@
     }
     if (arena.sectDefense && arena.sectDefense.active) {
       const sd = arena.sectDefense;
-      drawBaguaCircle(sd.coreX, sd.coreY + 26, 98, "#70ffe6", nowSec * 1.4, 0.75, true);
+      const coreRatio = sd.maxCoreHp > 0 ? sd.coreHp / sd.maxCoreHp : 1;
+      const coreCol = coreRatio < 0.35 ? "#ff6471" : coreRatio < 0.65 ? "#ffd865" : "#70ffe6";
+      drawBaguaCircle(sd.coreX, sd.coreY + 26, 94, coreCol, nowSec * 1.2, 0.72, true);
+      if ((sd.coreHitSideTimer || 0) > 0 && sd.coreHitDirAng != null) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, sd.coreHitSideTimer * 1.4);
+        ctx.strokeStyle = "#ff6471";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.ellipse(sd.coreX, sd.coreY + 20, 108, 60, 0, sd.coreHitDirAng - 0.55, sd.coreHitDirAng + 0.55);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const modeLbl = { guard_core: "护核", intercept_near: "拦近", focus_boss: "压首领" };
       for (const tw of sd.towers) {
-        drawBaguaCircle(tw.x, tw.y + 22, 46, "#ffe28a", -nowSec * 2.2, 0.72, false);
-        drawSprite("prop_guardian_sword_pylon", tw.x, tw.y - 18 + Math.sin(nowSec * 3.5) * 4, 112, false, false, 0.98);
-        drawNameplatePill(tw.name, "自动诛妖剑雷", tw.x, tw.y - 84, "#80ffea", false);
+        const twArt = IMG_CACHE.world_defense_sword_tower ? "world_defense_sword_tower" : "prop_guardian_sword_pylon";
+        drawGroundedShadow(tw.x, tw.y + 24, 34, 15, 0.85);
+        drawBaguaCircle(tw.x, tw.y + 22, 42, tw.mode === "focus_boss" ? "#ffd865" : "#99e5db", -nowSec * 1.8, 0.55, false);
+        drawSprite(twArt, tw.x, tw.y - 22 + Math.sin(nowSec * 3.0) * 3, 118, false, false, 0.98);
+        drawNameplatePill(tw.name, modeLbl[tw.mode] || "护核", tw.x, tw.y - 88, "#99e5db", false);
       }
     }
     if (arena.hoverChakrams && arena.hoverChakrams.length) {
@@ -1192,45 +1240,90 @@
       if (ac.kind === "prop") {
         const pr = ac.obj;
         const pDist = game ? Math.hypot(arena.player.x - pr.x, arena.player.y - pr.y) : 999;
-        const showSub = arena.nearbyProp !== pr && (Math.hypot(pointer.x - pr.x, pointer.y - pr.y + 12) <= pr.r + 8 ||
-          pr.kind === "branch_portal" || pr.kind === "pedestal" || pr.kind === "map_node_gate" || pr.kind === "boon_stele");
+        const isSanctumZone = Boolean(pr.kind && pr.kind.startsWith("sanctum_"));
+        const isHovered = Math.hypot(pointer.x - pr.x, (pointer.y - pr.y + (isSanctumZone ? 16 : 12)) * 0.78) <= (pr.r || 36) + 20;
+        const showSub = arena.nearbyProp !== pr && (isHovered ||
+          pr.kind === "branch_portal" || pr.kind === "pedestal" || pr.kind === "map_node_gate" || pr.kind === "boon_stele" ||
+          (isSanctumZone && typeof sanctumGuideOpen !== "undefined" && sanctumGuideOpen));
         const accentCol = (pr.kind === "blood_altar" || pr.branch === "elite_loot") ? "#ff8780"
-          : (pr.kind === "branch_portal" || pr.kind === "sanctum_portal" || pr.kind === "map_node_gate") ? "#70ffe6" : "#ffe89e";
+          : (pr.kind === "branch_portal" || pr.kind === "sanctum_portal" || pr.kind === "map_node_gate") ? "#70ffe6"
+          : isSanctumZone ? "#e2c393" : "#ffe89e";
 
         ctx.save();
-        drawGroundedShadow(pr.x, pr.y + 24, pr.r * 0.96, pr.r * 0.44, 0.92);
+        drawGroundedShadow(pr.x, pr.y + 24, pr.r * (isSanctumZone ? 1.15 : 0.96), pr.r * 0.44, isSanctumZone ? 0.72 : 0.92);
 
-        if (pr.kind === "branch_portal" || pr.kind === "portal" || pr.kind === "tower_next" || pr.kind === "sanctum_portal" || pr.kind === "map_node_gate") {
+        if (isSanctumZone) {
+          const zSize = pr.kind === "sanctum_mountain_gate" ? 156 : pr.kind === "sanctum_spirit_eye" ? 136 : pr.kind === "sanctum_craft_wing" || pr.kind === "sanctum_council_hall" ? 150 : 128;
+          const focusNow = pr.nearby || isHovered;
+          if (focusNow) {
+            drawPointLight(pr.x, pr.y - 10, zSize * 0.85, "rgba(255, 224, 148, 0.24)");
+          }
+          if (pr.kind === "sanctum_craft_wing") {
+            const cLv = game ? getSanctumLevel(game, "cauldron") : 1;
+            drawPointLight(pr.x - 10, pr.y + 2, 54 + cLv * 9, "rgba(255, 142, 64, 0.24)");
+            worldArt.forgeMotes(pr.x - 8, pr.y + 6, "taixu_craft_alchemy", nowSec, rm);
+          }
+          const artKey = (pr.art && IMG_CACHE[pr.art]) ? pr.art : "world_library";
+          drawSprite(artKey, pr.x, pr.y + 24 - zSize * 0.40, zSize, false, false, 1.0);
+          if (focusNow || (typeof sanctumGuideOpen !== "undefined" && sanctumGuideOpen)) {
+            drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - zSize * 0.52, focusNow ? "#99e5db" : "#e2c393", showSub && !pr.nearby);
+          }
+        } else if (pr.kind === "sect_core") {
+          const coreArt = IMG_CACHE.world_defense_core_altar ? "world_defense_core_altar" : "prop_guardian_sword_pylon";
+          drawSprite(coreArt, pr.x, pr.y - 18, 134);
+          drawNameplatePill(pr.name, "", pr.x, pr.y - 92, "#99e5db", false);
+        } else if (pr.kind === "branch_portal" || pr.kind === "portal" || pr.kind === "tower_next" || pr.kind === "sanctum_portal" || pr.kind === "map_node_gate") {
           const pArt = pr.portalArt || (pr.kind === "tower_next" ? "portal_crimson_sword" : "portal_golden_lantern");
           drawSprite(pArt, pr.x, pr.y - 26, 134);
           if (pr.kind === "pedestal" && !pr.nearby) {
-            // Keep the two altar captions on their own side of the steps, clear of Shen.
             const gift = pr.choice === "help";
             const detail = gift ? "药师袍 · 召清禾助阵" : "青霜剑 · 飞剑加一";
             drawNameplatePill(pr.name, detail, pr.x, pr.y + 78, accentCol, true);
           } else {
-            drawNameplatePill(pr.name, pr.badge, pr.x, pr.y - 96, accentCol, showSub);
+            drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 96, accentCol, showSub);
           }
         } else if (pr.kind === "ascend_gate") {
           drawSprite("world_gate", pr.x, pr.y - 44, 135);
-          drawNameplatePill(pr.name, pr.badge || "点击/Enter 渡劫飞升", pr.x, pr.y - 112, "#ffe89e", true);
+          drawNameplatePill(pr.name, pr.nearby ? "" : (pr.badge || "点击/Enter 渡劫飞升"), pr.x, pr.y - 112, "#ffe89e", !pr.nearby);
+        } else if (pr.kind === "field_merchant_stall") {
+          const mArt = IMG_CACHE.world_prop_field_merchant ? "world_prop_field_merchant" : "world_bazaar";
+          drawSprite(mArt, pr.x, pr.y - 18, 126);
+          drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 78, "#ffd28c", showSub);
+        } else if (pr.kind === "immortal_spring") {
+          const sArt = IMG_CACHE.world_prop_immortal_spring ? "world_prop_immortal_spring" : "prop_bagua_secret_gate";
+          drawSprite(sArt, pr.x, pr.y - 6, 126, false, false, pr.used ? 0.58 : 1.0);
+          drawNameplatePill(pr.used ? "太初灵泉（已汲）" : pr.name, pr.nearby || pr.used ? "" : pr.badge, pr.x, pr.y - 68, pr.used ? "#9ab5b0" : "#99e5db", showSub && !pr.used);
+        } else if (pr.kind === "blood_altar") {
+          const bArt = IMG_CACHE.world_prop_blood_altar ? "world_prop_blood_altar" : "icon_blade";
+          drawSprite(bArt, pr.x, pr.y - 16, 118);
+          drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 74, "#ff8780", showSub);
+        } else if (pr.kind === "search_cache" || pr.kind === "field_traveler_altar" || pr.kind === "shrine_relic_table") {
+          const cArt = IMG_CACHE.world_prop_search_cache ? "world_prop_search_cache" : "lotus_pedestal_shrine";
+          drawSprite(cArt, pr.x, pr.y - 10, 102);
+          drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 62, "#e2c393", showSub);
         } else if (pr.kind === "merchant_npc" || pr.kind === "sanctum_upgrade") {
           const isMarket = pr.kind === "merchant_npc";
-          drawSprite(isMarket ? "world_bazaar" : "world_library", pr.x, pr.y - 14, 93);
-          drawNameplatePill(pr.name, pr.badge, pr.x, pr.y - 63, isMarket ? "#ffd28c" : "#9cf8e4", showSub);
+          drawSprite(isMarket ? "world_bazaar" : "world_library", pr.x, pr.y - 14, 104);
+          drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 66, isMarket ? "#ffd28c" : "#9cf8e4", showSub);
         } else if (pr.onLotus) {
           drawSprite("lotus_pedestal_shrine", pr.x, pr.y + 24, 82, false, false, 1.0, 1.0, 1.0, 0, true);
           const isFullActor = pr.art && pr.art.startsWith("actor_");
           const hover = rm ? 0 : (isFullActor ? Math.sin(nowSec * 2.4 + pr.x * 0.01) * 2.5 : Math.sin(nowSec * 3.2) * 4.5);
           drawSprite(pr.art, pr.x, pr.y - (isFullActor ? 26 : 14) + hover, isFullActor ? 108 : 54);
-          drawNameplatePill(pr.bubble || pr.name, pr.badge, pr.x, pr.y - (isFullActor ? 84 : 58), accentCol, showSub || !!pr.bubble);
+          drawNameplatePill(pr.bubble || pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - (isFullActor ? 84 : 58), accentCol, showSub || !!pr.bubble);
         } else if (pr.art && pr.art.startsWith("actor_")) {
           const ward = actorMotion.wardPose(pr, nowSec);
-          const left = game && (pr.kind === "npc_ward" || pDist < 260) ? arena.player.x < pr.x : pr.x > w/2;
-          actorMotion.companion(pr.art, pr.x, pr.y + 24, left, arena.sanctumMode?121:139, nowSec, 0, 0, 0, false, false, ward);
-          drawNameplatePill(pr.bubble || pr.name, pr.badge, pr.x, pr.y - 108 + 26*ward, accentCol, showSub || !!pr.bubble);
+          const left = game && (pr.kind === "npc_ward" || pr.kind === "shen_rescue_talk" || pDist < 260) ? arena.player.x < pr.x : pr.x > w / 2;
+          if (pr.kind === "shen_rescue_talk") {
+            drawPointLight(pr.x, pr.y - 24, 92, "rgba(255, 224, 148, 0.34)");
+          }
+          actorMotion.companion(pr.art, pr.x, pr.y + 24, left, arena.sanctumMode ? 121 : 139, nowSec, 0, 0, 0, false, false, ward);
+          const showNpcPlate = pr.kind === "shen_rescue_talk" || (!dropsInCombat && (isHovered || pr.nearby || (arena.sanctumMode && typeof sanctumGuideOpen !== "undefined" && sanctumGuideOpen)));
+          if (showNpcPlate) {
+            drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 108 + 26 * ward, pr.kind === "shen_rescue_talk" ? "#ffe28a" : accentCol, showSub || pr.kind === "shen_rescue_talk");
+          }
         } else if (pr.destructible) {
-          const pSize = pr.kind === "ward_pylon" ? 122 : pr.kind === "frost_crystal" ? 104 : 84;
+          const pSize = pr.kind === "ward_pylon" ? 122 : pr.kind === "frost_crystal" ? 104 : pr.kind === "sword_remnant" ? 116 : 88;
           if (pr.kind === "ward_pylon") {
             const linkedBoss = arena.enemies.find(e => e.isBoss || e.isDummy);
             if (linkedBoss) {
@@ -1244,29 +1337,34 @@
               ctx.restore();
             }
           }
-          drawSprite(pr.kind === "rough_jade" ? "world_rough_jade" : pr.art, pr.x, pr.y - (pr.kind === "ward_pylon" ? 28 : 14), pSize, false, (pr.hitFlash || 0) > 0);
-          // Destructible Prop HP Bar
-          const pbw = 54, pbx = pr.x - pbw / 2, pby = pr.y - (pr.kind === "ward_pylon" ? 90 : 68);
+          const dArt = pr.kind === "rough_jade"
+            ? "world_rough_jade"
+            : (pr.kind === "sword_remnant" && IMG_CACHE.world_prop_sword_remnant) ? "world_prop_sword_remnant"
+            : pr.art;
+          drawSprite(dArt, pr.x, pr.y - (pr.kind === "ward_pylon" ? 28 : 16), pSize, false, (pr.hitFlash || 0) > 0);
+          const pbw = 54, pbx = pr.x - pbw / 2, pby = pr.y - (pr.kind === "ward_pylon" ? 90 : 72);
           if (!photoMode.active && (showSub || pr.hp < pr.maxHp || pr.kind === "ward_pylon")) {
             ctx.fillStyle = "rgba(4, 10, 14, 0.88)";
             ctx.fillRect(pbx - 1, pby - 1, pbw + 2, 6);
             ctx.fillStyle = pr.kind === "frost_crystal" ? "#80ecff" : pr.kind === "ward_pylon" ? "#ffd166" : "#ff9f43";
             ctx.fillRect(pbx, pby, pbw * Math.max(0, pr.hp / pr.maxHp), 4);
           }
-          if (showSub || pr.kind === "ward_pylon" || arena.enemies.length === 0 || a11ySettings.combatNoticeLevel === "full") {
-            drawNameplatePill(pr.name, pr.badge, pr.x, pby - 4, pr.kind === "ward_pylon" ? "#ffd166" : "#80ecff", showSub);
+          if (isHovered || pr.kind === "ward_pylon" || (!dropsInCombat && arena.enemies.length === 0)) {
+            drawNameplatePill(pr.name, isHovered ? pr.badge : "", pr.x, pby - 4, pr.kind === "ward_pylon" ? "#ffd166" : "#80ecff", isHovered);
           }
         } else {
-          const facilitySize = pr.kind === "bounty_board" ? 99 : pr.kind === "cauldron" ? 86 :
-            pr.kind.startsWith("taixu_craft_") ? 80 : pr.kind === "sect_defense_trigger" ? 76 : 66;
-          if (pr.art) drawSprite(pr.kind === "rough_jade" ? "world_rough_jade" : pr.art, pr.x, pr.y + 24 - facilitySize*.39, facilitySize);
+          const facilitySize = pr.kind === "bounty_board" ? 104 : pr.kind === "cauldron" ? 92 :
+            pr.kind.startsWith("taixu_craft_") ? 92 : pr.kind === "sect_defense_trigger" ? 86 : pr.kind === "ravine_zipline" ? 84 : 72;
+          if (pr.art) drawSprite(pr.kind === "rough_jade" ? "world_rough_jade" : pr.art, pr.x, pr.y + 24 - facilitySize * 0.39, facilitySize);
           if (pr.kind === "cauldron" || pr.kind.startsWith("taixu_craft_")) {
             worldArt.forgeMotes(pr.x, pr.y, pr.kind, nowSec, rm);
           }
           const subTxt = (pr.kind === "cauldron" && game)
-            ? ((game.inventory.herb || 0) >= 2 ? "灵草充足 · 点击或按 Enter 凝丹" : (pr.badge || `灵草 ${game.inventory.herb || 0}/2`))
+            ? ((game.inventory.herb || 0) >= 2 ? "灵草充足 · Enter 凝丹" : `灵草 ${game.inventory.herb || 0}/2`)
             : pr.badge;
-          drawNameplatePill(pr.bubble || pr.name, subTxt, pr.x, pr.y - facilitySize*.76 + 15, accentCol, showSub);
+          if (!dropsInCombat || isHovered || pr.nearby) {
+            drawNameplatePill(pr.name, pr.nearby ? "" : subTxt, pr.x, pr.y - facilitySize * 0.76 + 15, accentCol, showSub);
+          }
         }
         ctx.restore();
       } else if (ac.kind === "ally") {
@@ -1624,11 +1722,10 @@
             navTarget = liveHostile;
             navCol = "#ffbe76";
           } else if (arena.sanctumMode) {
-            const hasBounty = hasAnyClaimableGoalReward(game);
-            navTarget = arena.props.find(pr => hasBounty ? pr.kind === "bounty_board" : pr.kind === "portal");
-            navCol = hasBounty ? "#ffe28a" : "#70ffe6";
+            navTarget = isSanctumRest() ? arena.props.find(pr => pr.kind === "sanctum_mountain_gate") : null;
+            navCol = "#70ffe6";
           } else {
-            navTarget = arena.props.find(pr => ["pedestal", "branch_portal", "encounter_stele", "ascend_gate", "portal", "tower_next", "npc_ward"].includes(pr.kind));
+            navTarget = arena.props.find(pr => ["pedestal", "shen_rescue_talk", "branch_portal", "map_node_gate", "ascend_gate", "portal", "tower_next"].includes(pr.kind));
             navCol = "#70ffe6";
           }
           if (navTarget && Math.hypot(navTarget.x - p.x, navTarget.y - p.y) > 78) {
@@ -1999,6 +2096,15 @@
     }
     if (depthCache) {
       worldArt.nearPass(depthCache, nowSec, rm, degLvl, visualLayersRuntime.fgOffsetX, visualLayersRuntime.fgOffsetY, dWeight);
+    }
+    // V6.0 Sanctum Foreground Pillar & Blossom Occlusion Layer (real front/back depth when walking courtyard)
+    if (arena.sanctumMode && IMG_CACHE.world_sanctum_fg_eaves && IMG_CACHE.world_sanctum_fg_eaves.complete) {
+      ctx.save();
+      ctx.globalAlpha = isSanctumDefenseState() ? 0.42 : 0.88;
+      const ox = rm ? 0 : (visualLayersRuntime.fgOffsetX || 0) * 0.65;
+      const oy = rm ? 0 : (visualLayersRuntime.fgOffsetY || 0) * 0.65;
+      ctx.drawImage(IMG_CACHE.world_sanctum_fg_eaves, ox - 12, oy - 8, w + 24, h + 16);
+      ctx.restore();
     }
     if (game) {
       const stV = getCombatStats(game);

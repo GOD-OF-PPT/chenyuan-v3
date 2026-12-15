@@ -450,9 +450,12 @@
     if (key && throttleMs > 0 && toastLastShownByKey[key] && (now - toastLastShownByKey[key]) < throttleMs) {
       return false;
     }
+    if (!critical && typeof hasActivePerilSignal === "function" && hasActivePerilSignal()) {
+      return false;
+    }
     if (!critical && typeof isCombatCalm === "function" && game && !isCombatCalm()) {
       if (tier >= 3 && level !== "full") return false;
-      if (tier >= 2 && level !== "full") {
+      if (tier >= 2) {
         pushCombatInbox(msg, o.category || "info", o.count || 1);
         return false;
       }
@@ -477,15 +480,17 @@
   let cutinTimer = null;
   function showBossCutIn(artKey, bossName, mechText, opts = {}) {
     const o = (opts && typeof opts === "object") ? opts : {};
-    const level = (a11ySettings && a11ySettings.combatNoticeLevel) || "lite";
-    if (o.isPlayerUlt) {
-      if (level === "minimal") return false;
-      if (level === "lite" && o.cutInKey && game) {
-        if (!game.seenCutIns || typeof game.seenCutIns !== "object") game.seenCutIns = {};
-        if (game.seenCutIns[o.cutInKey]) return false;
-        game.seenCutIns[o.cutInKey] = true;
-      }
+    if (typeof hasActivePerilSignal === "function" && hasActivePerilSignal()) {
+      return false;
     }
+    if (o.isPlayerUlt) {
+      if (typeof duelControl !== "undefined" && typeof duelControl.speak === "function") {
+        duelControl.speak(bossName);
+      }
+      return false;
+    }
+    const level = (a11ySettings && a11ySettings.combatNoticeLevel) || "lite";
+    if (level === "minimal" && !o.force) return false;
     const el = document.getElementById("boss-cutin-banner");
     if (!el) return false;
     document.getElementById("boss-cutin-img").src = ART[artKey] || ART.enemy_serpent;
@@ -493,7 +498,7 @@
     document.getElementById("boss-cutin-mech").textContent = mechText;
     el.classList.add("show");
     if (cutinTimer) clearTimeout(cutinTimer);
-    cutinTimer = setTimeout(() => { el.classList.remove("show"); }, 2500);
+    cutinTimer = setTimeout(() => { el.classList.remove("show"); }, 1850);
     return true;
   }
 
@@ -697,16 +702,22 @@
     if (!btn || !cntEl) return;
     const ws = document.getElementById("welcome-screen");
     const onWelcome = Boolean(ws && ws.style.display !== "none");
-    const total = (game && !onWelcome && Array.isArray(game.pendingRewards)) ? game.pendingRewards.length : 0;
+    const prTotal = (game && !onWelcome && Array.isArray(game.pendingRewards)) ? game.pendingRewards.length : 0;
+    const cmpTotal = (game && !onWelcome && typeof pendingCompareQueue !== "undefined" && Array.isArray(pendingCompareQueue))
+      ? pendingCompareQueue.filter(it => game.gearBag && game.gearBag.includes(it)).length
+      : 0;
+    const total = prTotal + cmpTotal;
     if (total > 0) {
       btn.style.display = "inline-flex";
       cntEl.textContent = String(total);
-      btn.setAttribute("aria-label", `待处置奖励 ${total} 项`);
+      btn.setAttribute("aria-label", `待处置战获与奖励 ${total} 项`);
     } else {
       btn.style.display = "none";
       cntEl.textContent = "0";
       btn.setAttribute("aria-label", "待处置奖励");
     }
+    if (typeof renderSanctumHudShell === "function") renderSanctumHudShell();
+    if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
   }
 
   function enqueuePendingReward({ kind, payload = {}, noticeClass = "N1", eventId = null, persist = true, deferUi = false } = {}) {
@@ -1426,7 +1437,44 @@
     return false;
   }
 
-  function flushCombatCalmQueue({ forceManual = false } = {}) {
+  function openSpecificPendingRewardRecord(eventId) {
+    if (!game || !Array.isArray(game.pendingRewards) || !eventId) return false;
+    const nextRec = game.pendingRewards.find(r => r && r.eventId === eventId);
+    if (!nextRec) return false;
+    revertActivePendingRewardToPending();
+    nextRec.status = "active";
+    activePendingRewardId = nextRec.eventId;
+    syncPendingRewardsBadge();
+    if (nextRec.kind === "gear_overflow") {
+      openGearBagFullModal(nextRec.payload.item, nextRec.eventId);
+      return true;
+    }
+    if (nextRec.kind === "soul_unlock") {
+      activeSoulUnlockId = nextRec.payload.soulId;
+      openSoulSealUnlockChoiceModal(nextRec.payload.soulId, nextRec.eventId);
+      return true;
+    }
+    if (nextRec.kind === "destiny_fruit") {
+      openDestinyFruitModal(!!nextRec.payload.isHeaven, false, nextRec.eventId);
+      return true;
+    }
+    if (nextRec.kind === "iconic_draft") {
+      openIconicUpgradeDraft(nextRec.payload.titleText || "大道顿悟 · 获赐神通", false, {
+        source: nextRec.payload.source || "default",
+        eventId: nextRec.eventId
+      });
+      return true;
+    }
+    if (nextRec.kind === "lifespan_exhausted") {
+      openLifespanExhaustedModal(false, nextRec.eventId);
+      return true;
+    }
+    nextRec.status = "pending";
+    activePendingRewardId = null;
+    return false;
+  }
+
+  function flushCombatCalmQueue({ forceManual = false, eventId = null } = {}) {
     if (!game) return false;
     const ws = document.getElementById("welcome-screen");
     if (ws && ws.style.display !== "none") return false;
@@ -1437,9 +1485,30 @@
     if (!forceManual && (drawerOpen || storageWriteError || saveReadOnlyMode)) return false;
     if (!forceManual && (!isCombatCalm() || (arena.calmT || 0) < COMBAT_CALM_GRACE_SEC)) return false;
 
+    // V6.0 F1: Calm state updates summary strip & corner badge ONLY — NEVER auto-pops gear compare, bag, unlock cards, or chained reward modals!
     if (!forceManual) {
-      flushCombatInboxSummary();
-      renderGearCompareCard();
+      combatInbox.length = 0;
+      combatInboxUnread = 0;
+      syncPendingRewardsBadge();
+      if (typeof syncSceneVisualClasses === "function") syncSceneVisualClasses();
+      // Preserve lifespan exhaustion protection when newly reached
+      const lifeRec = Array.isArray(game.pendingRewards)
+        ? game.pendingRewards.find(r => r && r.kind === "lifespan_exhausted" && r.status !== "active")
+        : null;
+      if (lifeRec && !lifespanExhaustedPromptDismissed && !sandboxMode && !isPracticeModeActive() && getLifespanInfo(game).status === "exhausted") {
+        arena.calmFlushed = true;
+        return openSpecificPendingRewardRecord(lifeRec.eventId);
+      }
+      arena.calmFlushed = true;
+      return false;
+    }
+
+    if (eventId) {
+      return openSpecificPendingRewardRecord(eventId);
+    }
+    if (typeof openUnifiedLootTriageModal === "function") {
+      openUnifiedLootTriageModal("pending");
+      return true;
     }
     if (activePendingRewardId || activeGearOverflowItem || activeSoulUnlockId || activeLifespanModalOpen) {
       return false;
@@ -1448,15 +1517,11 @@
       arena.calmFlushed = true;
       return true;
     }
-    if (!forceManual) {
-      flushNewUnlockCard();
-      arena.calmFlushed = true;
-    }
     return false;
   }
 
   function flushDeferredChoiceModals(opts = {}) {
-    return flushCombatCalmQueue({ forceManual: !!(opts && opts.force) });
+    return flushCombatCalmQueue({ forceManual: !!(opts && opts.force), eventId: opts && opts.eventId });
   }
 
   function openPendingRewardsManually() {
@@ -1472,9 +1537,15 @@
     const bd = document.getElementById("modal-backdrop");
     if (bd && bd.classList.contains("open")) return false;
     if (drawerOpen) closeDrawer();
-    if (!Array.isArray(game.pendingRewards) || game.pendingRewards.length === 0) {
+    const hasPending = Array.isArray(game.pendingRewards) && game.pendingRewards.length > 0;
+    const hasCompare = Array.isArray(pendingCompareQueue) && pendingCompareQueue.some(it => game.gearBag && game.gearBag.includes(it));
+    if (!hasPending && !hasCompare) {
       syncPendingRewardsBadge();
       return false;
+    }
+    if (typeof openUnifiedLootTriageModal === "function") {
+      openUnifiedLootTriageModal(hasPending ? "pending" : "loot");
+      return true;
     }
     return flushCombatCalmQueue({ forceManual: true });
   }
@@ -1601,7 +1672,7 @@
     renderGearCompareCard();
   }
 
-  function renderGearCompareCard() {
+  function renderGearCompareCard(opts = {}) {
     const el = document.getElementById("gear-compare-card");
     if (!el) return;
     const hideCompareCard = (clearHtml) => {
@@ -1617,6 +1688,12 @@
         }
       }
     };
+    // V6.0 F1: Passive calls NEVER pop the floating compare card; player inspects gear via #battle-clear-strip or Sanctum Bag!
+    if (!(opts && opts.manual)) {
+      pruneCompareQueue();
+      hideCompareCard(false);
+      return;
+    }
     const onWelcome = document.getElementById("welcome-screen") && document.getElementById("welcome-screen").style.display !== "none";
     if (!game || onWelcome) {
       pendingCompareQueue.length = 0;
@@ -1782,38 +1859,32 @@
     if (!game || !item) return { destination: null };
     if (game.goalStats) game.goalStats.craftOrLoot = (game.goalStats.craftOrLoot || 0) + 1;
     const cur = game.equippedGear[item.slot];
+    const inCombatNow = !isCombatCalm();
     let destination = "bag";
     if (!cur) {
       destination = "equipped";
       game.equippedGear[item.slot] = item;
       syncFlyingSwords();
-      addFloat(`✦ ${item.name}↑`, arena.player.x, arena.player.y - 54, RARITIES[item.rarity].color, 14, true, { banner: false, kind: "gear" });
-      if (!opts.silentToast) {
-        showToast(`★ 穿戴仙装【${item.name}】（${formatGearStats(item)}）`, { tier: 2, category: "gear" });
+      if (typeof recordRoomLootGain === "function") recordRoomLootGain("gear_equipped", item);
+      if (!inCombatNow && !opts.silentToast) {
+        showToast(`已穿戴【${item.name}】（${formatGearStats(item)}）`, { tier: 2, category: "gear", key: "gear_equip_" + (item.uid || item.name), throttleMs: 1200 });
       }
     } else if (game.gearBag.length < GEAR_BAG_LIMIT) {
-      // Never silently overwrite an occupied or enhanced slot! Queue safely & show non-blocking compare card when calm.
+      // Never silently overwrite an occupied or enhanced slot! Queue safely without passive popup.
       destination = "bag";
       game.gearBag.unshift(item);
       enqueueCompareGear(item);
-      if (!opts.deferSave) renderGearCompareCard();
-      addFloat(`✦ ${item.name}`, arena.player.x, arena.player.y - 48, RARITIES[item.rarity].color, 14, false, { banner: false, kind: "gear" });
-      if (!opts.silentToast) {
-        showToast(`✦ 拾获【${item.name}】已收入行囊（静默后可对比换装）`, { tier: 2, category: "gear" });
-      }
+      if (typeof recordRoomLootGain === "function") recordRoomLootGain("gear_bag", item);
     } else {
-      // F07/F10/G9-1: Full bag (24/24) — NEVER auto-smelt! Persist in game.pendingRewards and defer modal until calm.
+      // Full bag (24/24) — NEVER auto-smelt! Persist in game.pendingRewards without interrupting combat.
       destination = "overflow";
-      enqueuePendingReward({ kind: "gear_overflow", payload: { item }, persist: false, deferUi: Boolean(opts.deferSave) });
-      if (!opts.silentToast) {
-        showToast(`行囊已满 (${GEAR_BAG_LIMIT}/${GEAR_BAG_LIMIT})，【${item.name}】已记入待处置！`, { tier: 2, category: "gear" });
-      }
+      enqueuePendingReward({ kind: "gear_overflow", payload: { item }, persist: false, deferUi: true });
+      if (typeof recordRoomLootGain === "function") recordRoomLootGain("gear_overflow", item);
     }
     if (!opts.deferSave) {
       saveGame();
       updateHud();
       syncPendingRewardsBadge();
-      requestCalmReevaluation();
     }
     return { destination };
   }

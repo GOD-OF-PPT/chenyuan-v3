@@ -150,9 +150,7 @@
       return false;
     }
     const calm = isCombatCalm();
-    if (document && document.body) {
-      document.body.classList.toggle("combat-hot", !calm);
-    }
+    if (typeof syncSceneVisualClasses === "function") syncSceneVisualClasses();
     if (!calm) {
       arena.calmT = 0;
       arena.calmFlushed = false;
@@ -178,9 +176,6 @@
     }
     stepPickupAggregator(dt, false);
     const calm = isCombatCalm();
-    if (document && document.body) {
-      document.body.classList.toggle("combat-hot", !calm);
-    }
     if (!calm) {
       arena.calmT = 0;
       arena.calmFlushed = false;
@@ -305,10 +300,160 @@
     updateHud();
   }
 
-  // Enter Peaceful Immortal Sanctuary Hub (`[H] 听雨洞府主城`)!
+  function getFeaturedSanctumVisitor(g) {
+    if (!g) return "shen";
+    const order = ["shen", "pei", "lu", "yan"];
+    // 1. Companion with an immediately playable unread story
+    for (const id of order) {
+      const hasStory = STORIES.some(s => s.npc === id && !g.choices[s.id] && rankOf(g.realm) >= rankOf(s.min) && (!s.requires || !!g.choices[s.requires]));
+      if (hasStory) return id;
+    }
+    // 2. Companion with unclaimed realm tea/spar activity
+    for (const id of order) {
+      const ck = `${id}_${g.realm}`;
+      const sparDone = Boolean(g.sanctumChatStage && g.sanctumChatStage["spar_" + ck]);
+      if (!sparDone && (getCompanionBondTier(g, id) >= 1 || id === "shen")) return id;
+    }
+    // 3. Highest bond tier companion
+    let best = "shen", bestScore = -1;
+    for (const id of order) {
+      const sc = getCompanionBondTier(g, id);
+      if (sc > bestScore) { bestScore = sc; best = id; }
+    }
+    return best;
+  }
+
+  function performSanctumArrivalRefill(silent = false) {
+    if (!game) return;
+    const st = getCombatStats(game);
+    game.hp = st.maxHp;
+    game.mp = st.maxMp;
+    refillImmortalGourd();
+    if (hasDestinyFruit(game, "lotus_body")) {
+      arena.player.shieldHp = Math.max(arena.player.shieldHp || 0, Math.round(st.maxHp * 0.35));
+    }
+    if (!silent && !swordRoom.active) {
+      Sound.qiOrb(3);
+    }
+  }
+
+  function buildSanctumRestProps(w, h) {
+    const lvMap = ensureSanctumLevels(game);
+    const departureStage = Math.min(STAGES.length - 1, Math.max(0, rankOf(game.realm)));
+    const departureName = (STAGES[departureStage] && STAGES[departureStage].name) || "青岚";
+    const visitorId = getFeaturedSanctumVisitor(game);
+    const visitorMeta = NPC_META[visitorId] || NPC_META.shen;
+    const visitorTier = getCompanionBondTier(game, visitorId);
+    const props = [];
+
+    const eyePos     = clampToPlaza(w * 0.48, h * 0.50, w, h);
+    const craftPos   = clampToPlaza(w * 0.24, h * 0.49, w, h);
+    const councilPos = clampToPlaza(w * 0.72, h * 0.40, w, h);
+    const verandaPos = clampToPlaza(w * 0.35, h * 0.73, w, h);
+    const dojoPos    = clampToPlaza(w * 0.73, h * 0.64, w, h);
+    const gatePos    = clampToPlaza(w * 0.50, h * 0.24, w, h);
+
+    props.push({
+      id: "sanctum_spirit_eye", kind: "sanctum_spirit_eye", art: "world_sanctum_spirit_eye",
+      name: `聚气灵眼 · Lv.${lvMap.spirit_eye}`,
+      badge: "吐纳破境 · 寿元 · 洞府五殿营造",
+      x: eyePos.x, y: eyePos.y, r: 48, sanctumKey: "spirit_eye"
+    });
+    props.push({
+      id: "sanctum_craft_wing", kind: "sanctum_craft_wing", art: "world_sanctum_craft_wing",
+      name: `百工院 · 丹Lv.${lvMap.cauldron} 剑Lv.${lvMap.sword_forge}`,
+      badge: "紫微丹鼎 · 太虚控温 · 天工锻剑 · 仙葫 · 切玉",
+      x: craftPos.x, y: craftPos.y, r: 52, sanctumKey: "cauldron"
+    });
+    props.push({
+      id: "sanctum_council_hall", kind: "sanctum_council_hall", art: "world_sanctum_council_hall",
+      name: `议事堂 · 藏经Lv.${lvMap.scripture_hall}`,
+      badge: "藏经构筑 · 宗门悬赏 · 商旅 · 九州远征 · 护山布阵",
+      x: councilPos.x, y: councilPos.y, r: 52, sanctumKey: "scripture_hall"
+    });
+    props.push({
+      id: "sanctum_friends_veranda", kind: "sanctum_friends_veranda", art: "world_sanctum_friends_veranda",
+      name: `故人廊 · ${visitorMeta.name}在座`,
+      badge: "邀约四位故人 · 茶叙 · 赠礼 · 专属切磋",
+      npcId: visitorId,
+      x: verandaPos.x, y: verandaPos.y, r: 48
+    });
+    // Single featured companion standing gracefully beside the veranda (NO 4 overlapping nameplates/bubbles)
+    const npcPos = clampToPlaza(verandaPos.x + 74, verandaPos.y + 8, w, h);
+    props.push({
+      id: "hub_featured_visitor", kind: "companion_npc", npcId: visitorId, art: "actor_" + visitorId,
+      name: `${visitorMeta.name} · ${COMPANION_KEEPSAKES[visitorId].tierTitles[visitorTier]}`,
+      badge: "点击或按 Enter 叙话 · 邀约其余故人",
+      x: npcPos.x, y: npcPos.y, r: 36, progress: 0
+    });
+    props.push({
+      id: "sanctum_dojo_terrace", kind: "sanctum_dojo_terrace", art: "world_sanctum_dojo_rack",
+      name: "东侧 · 试剑坪",
+      badge: "选课演武 · 危招反制 · 故人切磋 · 临时试装",
+      x: dojoPos.x, y: dojoPos.y, r: 48
+    });
+    props.push({
+      id: "sanctum_mountain_gate", kind: "sanctum_mountain_gate", art: "world_sanctum_mountain_gate",
+      name: `重新出征 · ${departureName}`,
+      badge: "点击直赴本卷，或按 M 展九州舆图",
+      nextIdx: departureStage, toTower: false,
+      x: gatePos.x, y: gatePos.y, r: 54
+    });
+    return props;
+  }
+
+  function setupSanctumRestScene(opts = {}) {
+    if (!game) return;
+    const canvas = document.getElementById("fx-canvas");
+    const w = (canvas && canvas.width) || window.innerWidth || 1440;
+    const h = (canvas && canvas.height) || window.innerHeight || 900;
+    arena.sanctumMode = true;
+    arena.sanctumScene = "rest";
+    arena.dojoEngageTimer = 0;
+    arena.enemies = [];
+    arena.projectiles = [];
+    arena.drops = [];
+    arena.zones = [];
+    arena.waterPools = [];
+    arena.fireZones = [];
+    arena.frostPools = [];
+    arena.groundSweeps = [];
+    arena.shockRings = [];
+    arena.bossBeams = [];
+    arena.props = buildSanctumRestProps(w, h);
+    arena.nearbyProp = null;
+    hideDojoControlBar();
+    const dojoHud = document.getElementById("dojo-training-hud");
+    if (dojoHud) dojoHud.classList.remove("active");
+    const dojoBar = document.getElementById("sanctum-dojo-bar");
+    if (dojoBar) dojoBar.hidden = true;
+    const defBar = document.getElementById("defense-interwave-bar");
+    if (defBar) defBar.hidden = true;
+    if (opts.restorePos) {
+      const pPos = clampToPlaza(opts.restorePos.x, opts.restorePos.y, w, h);
+      arena.player.x = pPos.x;
+      arena.player.y = pPos.y;
+    } else {
+      const startPos = clampToPlaza(w * 0.48, h * 0.62, w, h);
+      arena.player.x = startPos.x;
+      arena.player.y = startPos.y;
+    }
+    initScarfRibbon();
+    syncFlyingSwords();
+    bumpRoomToken("sanctum_rest");
+    renderPropInteractHud();
+    if (typeof syncSceneVisualClasses === "function") syncSceneVisualClasses();
+    updateHud();
+  }
+
+  // Enter Peaceful Immortal Sanctuary Hub (`[H] 听雨洞府` — defaults to quiet `rest` state!)
   function enterSanctumHub(opts = {}) {
     if (!game) return;
+    const wasAlreadyRest = Boolean(arena.sanctumMode && arena.sanctumScene === "rest" && !arena.sectDefense?.active);
     const wasPractice = isPracticeModeActive();
+    if (arena.dojoFormalGearSnapshot && typeof restoreDojoTrialLoadout === "function") {
+      restoreDojoTrialLoadout({ silent: true });
+    }
     if (!wasPractice) {
       flushAndEndMeditation();
     } else if (arena.player) {
@@ -318,15 +463,14 @@
     }
     celestialState.lastDawnShieldAt = 0;
     const skipSave = !!(opts && opts.skipSave) || wasPractice;
-    const canvas = document.getElementById("fx-canvas");
-    const w = canvas.width || window.innerWidth;
-    const h = canvas.height || window.innerHeight;
+    const preserveSupply = Boolean(opts && opts.preserveSupply) || wasAlreadyRest;
 
     resetStageTransitionState();
     releasePauseToken(defeatPauseToken); defeatPauseToken = null;
     arena.stageEpoch += 1;
     arena.waveTransitioning = false;
     arena.sanctumMode = true;
+    arena.sanctumScene = "rest";
     arena.dojoEngageTimer = 0;
     arena.towerMode = false;
     arena.bossRush = null;
@@ -343,7 +487,6 @@
     purgeTransientCombatEntities({ clearPlayerBuffs: true, clearOverdriveCds: true });
     if (!skipSave && game.openingChoice && (game.tutorialStep || 0) === 2) {
       advanceOnboardingStep(2);
-      showToast("🏠 听雨洞府三大核心地标：紫微丹鼎（炼丹）、天工剑炉（锻剑）与九州出征阵门！");
     }
     arena.calmT = COMBAT_CALM_GRACE_SEC;
     arena.calmFlushed = false;
@@ -372,7 +515,6 @@
     arena.deathAnims = [];
     arena.tribulation = null;
     pointer.moveTarget = null;
-
     arena.qimenArray = null;
     arena.qimenCd = 0;
     arena.domain = null;
@@ -395,124 +537,19 @@
     initAmbientEcosystem();
     if (!game.marketStock || !game.marketStock.length) refreshMarketStock();
 
-    const st = getCombatStats(game);
-    game.hp = st.maxHp;
-    game.mp = st.maxMp;
-    refillImmortalGourd();
+    if (!preserveSupply) {
+      performSanctumArrivalRefill(Boolean(opts && opts.silentArrival));
+    }
     arena.groundSweeps = [];
     arena.meteorBursts = [];
     arena.blinkStreaks = [];
     arena.player.z = 0; arena.player.vz = 0; arena.player.plunging = false;
     arena.player.animState = "idle"; arena.player.animT = 0; arena.player.hitFlash = 0;
-    if (hasDestinyFruit(game, "lotus_body")) {
-      arena.player.shieldHp = Math.max(arena.player.shieldHp || 0, Math.round(st.maxHp * 0.35));
-    }
 
-    const startPos = clampToPlaza(w * 0.47, h * 0.54, w, h);
-    arena.player.x = startPos.x;
-    arena.player.y = startPos.y;
-    initScarfRibbon();
-    syncFlyingSwords();
+    setupSanctumRestScene({ restorePos: opts && opts.restorePos });
 
-    // Well-spaced symmetrical isometric courtyard layout (all 4 companions + 5-tier Sanctum landmarks!)
-    const lvMap = ensureSanctumLevels(game);
-    const hubKs = getKarmaState(game);
-    const merchPos     = clampToPlaza(w * 0.50, h * 0.25, w, h);
-    const luPos        = clampToPlaza(w * 0.40, h * 0.31, w, h);
-    const scripturePos = clampToPlaza(w * 0.60, h * 0.31, w, h);
-    const caulPos      = clampToPlaza(w * 0.31, h * 0.40, w, h);
-    const boardPos     = clampToPlaza(w * 0.69, h * 0.40, w, h);
-    const alchPos      = clampToPlaza(w * 0.22, h * 0.53, w, h);
-    const gatePos      = clampToPlaza(w * 0.78, h * 0.52, w, h);
-    const shenPos      = clampToPlaza(w * 0.28, h * 0.67, w, h);
-    const yanPos       = clampToPlaza(w * 0.39, h * 0.76, w, h);
-    const defPos       = clampToPlaza(w * 0.50, h * 0.78, w, h);
-    const peiPos       = clampToPlaza(w * 0.61, h * 0.76, w, h);
-    const forgePos     = clampToPlaza(w * 0.71, h * 0.66, w, h);
-    const jadePos      = clampToPlaza(w * 0.38, h * 0.51, w, h);
-
-    arena.props.push({
-      id: "sanctum_taixu_furnace", kind: "taixu_craft_alchemy", destructible: false, art: "furnace_taixu_alchemy",
-      name: "八卦太虚丹炉", badge: "点击控火炼九色丹雷 · 铸金甲丹童", x: alchPos.x, y: alchPos.y, r: 40
-    });
-    arena.props.push({
-      id: "sanctum_tiangong_forge", kind: "taixu_craft_forge", destructible: false, art: "anvil_tiangong_forge",
-      name: `天工星火剑炉 · Lv.${lvMap.sword_forge}`, badge: `常驻攻+${(lvMap.sword_forge - 1) * 8} · 点击落锤锻神兵`, x: forgePos.x, y: forgePos.y, r: 40, sanctumKey: "sword_forge"
-    });
-    arena.props.push({
-      id: "cauldron_main", kind: "cauldron", art: "furnace", name: `紫微丹鼎 · Lv.${lvMap.cauldron}`, badge: "点击或按 Enter 控火炼丹",
-      x: caulPos.x, y: caulPos.y, r: 40, progress: 0, sanctumKey: "cauldron"
-    });
-    arena.props.push({
-      id: "hub_merchant", kind: "merchant_npc", art: "relic_cloud_mirror", onLotus: true,
-      name: hubKs.mode === "demonic" ? "赤渊黑市 · 百宝坊" : hubKs.mode === "righteous" ? "太清仙珍 · 百宝坊" : "云岚百宝坊市",
-      badge: "点击或按 Enter 选购仙装与正魔特供",
-      x: merchPos.x, y: merchPos.y, r: 40, progress: 0
-    });
-    arena.props.push({
-      id: "hub_scripture_hall", kind: "sanctum_upgrade", art: "scroll_shanhe_sheji", onLotus: true,
-      name: `藏经阁 · Lv.${lvMap.scripture_hall}`, badge: "点击/Enter 升级洞府五大灵脉建筑",
-      x: scripturePos.x, y: scripturePos.y, r: 40, progress: 0, sanctumKey: "scripture_hall"
-    });
-    arena.props.push({
-      id: "hub_bounty_board", kind: "bounty_board", art: "bounty_jade_board", name: "青云天命悬赏榜", badge: "点击或按 T 领悬赏秘宝",
-      x: boardPos.x, y: boardPos.y, r: 42, progress: 0
-    });
-    arena.props.push({
-      id: "hub_jade_" + Date.now(), kind: "rough_jade", art: "item_rough_jade", name: "试剑鸿蒙石", badge: "飞剑自动切玉爆仙装",
-      x: jadePos.x, y: jadePos.y, r: 30, hp: 3, maxHp: 3
-    });
-    arena.props.push({
-      id: "hub_shen", kind: "companion_npc", npcId: "shen", art: "actor_shen",
-      name: `沈清禾 · ${COMPANION_KEEPSAKES.shen.tierTitles[getCompanionBondTier(game, "shen")]}`,
-      badge: hubKs.mode === "demonic" ? "纵染劫煞亦留暖汤 · 点击/Enter 雅集叙话" : "清虚守正药香护脉 · 点击/Enter 雅集叙话",
-      x: shenPos.x, y: shenPos.y, r: 38, progress: 0
-    });
-    arena.props.push({
-      id: "hub_lu", kind: "companion_npc", npcId: "lu", art: "actor_lu",
-      name: `陆玄松 · ${COMPANION_KEEPSAKES.lu.tierTitles[getCompanionBondTier(game, "lu")]}`,
-      badge: hubKs.mode === "righteous" ? "太清真传欣慰备至 · 点击/Enter 传功叙话" : hubKs.mode === "demonic" ? "镇山古钟为你稳心 · 点击/Enter 叙话" : "青云传功执事 · 点击/Enter 叙话切磋",
-      x: luPos.x, y: luPos.y, r: 38, progress: 0
-    });
-    arena.props.push({
-      id: "hub_pei", kind: "companion_npc", npcId: "pei", art: "actor_pei",
-      name: `裴照 · ${COMPANION_KEEPSAKES.pei.tierTitles[getCompanionBondTier(game, "pei")]}`,
-      badge: hubKs.mode === "demonic" ? "好烈血煞试剑十招 · 点击/Enter 切磋" : "青云剑首邀君论剑 · 点击/Enter 切磋叙话",
-      x: peiPos.x, y: peiPos.y, r: 38, progress: 0
-    });
-    arena.props.push({
-      id: "hub_yan", kind: "companion_npc", npcId: "yan", art: "actor_yan",
-      name: `砚尘 · ${COMPANION_KEEPSAKES.yan.tierTitles[getCompanionBondTier(game, "yan")]}`,
-      badge: hubKs.mode === "demonic" ? "执劫火而不迷本真 · 点击/Enter 照心叙话" : "古境守碑观世人 · 点击/Enter 茶叙照心",
-      x: yanPos.x, y: yanPos.y, r: 38, progress: 0
-    });
-    arena.sectDefense = null;
-    arena.cloudFlight = null;
-    arena.celestialSpire = null;
-    arena.customSeedRun = null;
-    arena.props.push({
-      id: "hub_sect_defense", kind: "sect_defense_trigger", art: "prop_guardian_sword_pylon",
-      name: `护山大阵 · Lv.${lvMap.guard_array}`, badge: `常驻减伤+${(lvMap.guard_array - 1) * 4} · 点击开启守卫战`,
-      x: defPos.x, y: defPos.y, r: 38, progress: 0, sanctumKey: "guard_array"
-    });
-    const departureStage = Math.min(STAGES.length - 1, Math.max(0, rankOf(game.realm)));
-    arena.props.push({
-      id: "hub_depart", kind: "portal", portalArt: "portal_golden_lantern", name: `出征 · ${STAGES[departureStage].name}`, badge: "点击前往本卷，按 M 另选秘境",
-      nextIdx: departureStage, toTower: false, x: gatePos.x, y: gatePos.y, r: 50, progress: 0
-    });
-
-    spawnDojoDummy(arena.dojoMode || "static");
-    const dojoBar = document.getElementById("dojo-control-bar");
-    if (dojoBar) {
-      dojoBar.classList.add("active");
-      dojoBar.classList.remove("expanded");
-    }
-    const dojoCaret = document.getElementById("lbl-dojo-caret");
-    if (dojoCaret) dojoCaret.textContent = "▾";
     const recapCard = document.getElementById("stage-recap-card");
     if (recapCard) recapCard.classList.remove("open");
-    Sound.qiOrb(3);
-    if (!swordRoom.active) showToast("仙葫已补满 · 点击阵门出征，或与故人叙话");
     if (!skipSave) saveGame();
     focusBattlefield();
     updateHud();
@@ -539,6 +576,7 @@
     arena.stageEpoch += 1;
     arena.waveTransitioning = false;
     arena.sanctumMode = false;
+    arena.sanctumScene = null;
     if (wasSanctum) resetSanctumDojoCombatGauges();
     else purgeTransientCombatEntities({ clearPlayerBuffs: true });
     arena.bossRush = null;
@@ -640,14 +678,14 @@
     syncFlyingSwords();
 
     if (arena.stageIdx === 0 && !towerMode && !game.openingChoice) {
-      // Prologue Rescue Scene: Clean rainy temple courtyard with Shen Qinghe & 3 wolves!
-      const shenPos = clampToPlaza(w * 0.67, h * 0.54, w, h);
+      // Prologue Rescue Scene: Clean rainy temple courtyard with Shen Qinghe & 3 wolves (zero permanent bubble!)
+      bumpRoomToken("prologue_rescue");
+      const shenPos = clampToPlaza(w * 0.70, h * 0.52, w, h);
       arena.props.push({
         id: "shen_rescue", kind: "npc_ward", art: "actor_shen", name: "沈清禾",
-        x: shenPos.x, y: shenPos.y, r: 48, rescued: false, bubble: "小心，它们要扑过来了！"
+        x: shenPos.x, y: shenPos.y, r: 46, rescued: false, bubble: ""
       });
-      spawnEnemyPack(["wolf", "wolf", "wolf"], w * 0.52, h * 0.55, 85, 1.0);
-      // Give the first lunge a readable beat before the rest of the pack closes.
+      spawnEnemyPack(["wolf", "wolf", "wolf"], w * 0.54, h * 0.55, 78, 1.0);
       arena.enemies.forEach((wolf, i) => {
         wolf.rescueWolf = true;
         wolf.timer = 1.25 + i * 1.05;
@@ -656,22 +694,15 @@
       });
       focusBattlefield();
     } else {
-      // F12 A6: Play first-time stage-entry cutscene BEFORE spawning wave, guarded by stageEpoch + one-shot flag!
+      // V6.0 F3: Choice-free chapter entry lore does NOT block spawning! Record passedCutscenes separately so unread lore remains replayable in Star-Map / Chronicle.
+      bumpRoomToken("stage_init");
       const enterKey = !towerMode ? ({ 1: "enter_sect", 2: "enter_secret", 3: "enter_sword_mound", 4: game.realm === "nascent" ? "enter_vanguard" : "enter_terrace" }[arena.stageIdx] || null) : null;
-      const spawnEpoch = arena.stageEpoch;
-      let waveStarted = false;
-      const startWaveOnce = () => {
-        if (waveStarted || !game || arena.stageEpoch !== spawnEpoch || arena.sanctumMode) return;
-        waveStarted = true;
-        spawnCurrentWave(opts);
-        focusBattlefield();
-        requestCalmReevaluation();
-      };
-      if (enterKey && !(game.seenCutscenes && game.seenCutscenes[enterKey])) {
-        playCutscene(enterKey, startWaveOnce);
-      } else {
-        startWaveOnce();
+      if (enterKey && game) {
+        if (!game.passedCutscenes || typeof game.passedCutscenes !== "object") game.passedCutscenes = {};
+        game.passedCutscenes[enterKey] = true;
       }
+      spawnCurrentWave(opts);
+      focusBattlefield();
     }
     updateHud();
     requestCalmReevaluation();
@@ -835,33 +866,40 @@
     const w = canvas.width || 1440, h = canvas.height || 900;
 
     if (roomSpec && roomSpec.grantsBoon && !dm.boonClaimedNodeIds.includes(cur.id) && !arena.props.some(p => p.kind === "boon_stele")) {
-      const bPos = clampToPlaza(w * 0.56, h * 0.52, w, h);
+      const bPos = clampToPlaza(w * 0.58, h * 0.54, w, h);
       arena.props.push({
         id: "boon_stele_" + cur.id, kind: "boon_stele", nodeId: cur.id, art: "relic_jade_seal", onLotus: true,
-        name: "✦ 秘境道韵玉简", badge: "点击或按 Enter 悟道三选一（局内强力构筑）",
-        x: bPos.x, y: bPos.y, r: 42, progress: 0
+        name: "秘境道韵玉简", badge: "择一局内道韵",
+        x: bPos.x, y: bPos.y, r: 40, progress: 0
       });
     }
     if (cur.next && cur.next.length > 0 && !arena.props.some(p => p.kind === "map_node_gate")) {
-      const gPos = clampToPlaza(w * 0.72, h * 0.53, w, h);
+      const gPos = clampToPlaza(w * 0.74, h * 0.52, w, h);
       const nextNames = cur.next.map(nid => DUNGEON_ROOM_TYPES[dm.nodes[nid].type].name).join(" / ");
       arena.props.push({
         id: "map_node_gate_" + cur.id, kind: "map_node_gate", portalArt: "portal_golden_lantern",
-        name: `🧭 秘境星图阵门（第 ${cur.layer + 2}/5 层）`,
-        badge: `点击/Enter 或按 9 择路：${nextNames}`,
-        x: gPos.x, y: gPos.y, r: 48, progress: 0
+        name: `前往第 ${cur.layer + 2}/5 层`,
+        badge: `按 9 择路：${nextNames}`,
+        x: gPos.x, y: gPos.y, r: 46, progress: 0
       });
-      showToast(`第 ${cur.layer + 1}/5 层已清 · ${roomSpec.grantsBoon ? "可先取道韵，" : ""}按 9 择路`);
     }
+    if (typeof revealDeferredRoomProps === "function") revealDeferredRoomProps();
+    if (typeof validateRoomPropSpacing === "function") validateRoomPropSpacing(arena.props, w, h);
+    if (arena.roomLootLedger) arena.roomLootLedger.shown = true;
+    if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
     updateHud();
   }
 
-  function openDungeonMapModal() {
+  let selectedDungeonPreviewNodeId = null;
+  let dungeonTransitionLocked = false;
+
+  function openDungeonMapModal(previewNodeId = null) {
     if (!guardNotInTribulation("秘境星图")) return;
     if (!game || !arena.dungeonMap || arena.sanctumMode || arena.towerMode) {
       showToast("进入任意一卷秘境后可按 9 查看 5 层秘境分支星图！");
       return;
     }
+    dungeonTransitionLocked = false;
     const dm = arena.dungeonMap;
     const stg = STAGES[dm.stageIdx] || STAGES[0];
     const selectable = getSelectableNextNodeIds();
@@ -869,32 +907,53 @@
     const clim = getActiveDungeonClimate();
     const layerNames = ["一 · 试剑", "二 · 奇遇", "三 · 灵脉", "四 · 破阵", "五 · 镇守"];
     const isVanguard = dm.stageIdx === 4 && game.realm === "nascent";
+    const curCleared = dm.clearedIds.includes(curNode.id);
+    const hasUnclaimedBoon = Boolean(DUNGEON_ROOM_TYPES[curNode.type]?.grantsBoon && !dm.boonClaimedNodeIds.includes(curNode.id));
 
     const sigils = {
-      outpost: "icon_blade", elite_loot: "relic_frost_sword", merchant_event: "world_bazaar",
-      spirit_spring: "item_lotus", elemental_vault: "world_prop_frost_crystal",
-      vanguard_clash: "world_prop_ward_pylon", mystery_shrine: "world_portal_crimson_sword",
+      outpost: "icon_blade", elite_loot: "world_prop_sword_remnant", merchant_event: "world_prop_field_merchant",
+      spirit_spring: "world_prop_immortal_spring", elemental_vault: "world_prop_frost_crystal",
+      vanguard_clash: "world_prop_ward_pylon", mystery_shrine: "world_prop_blood_altar",
       boss: ENEMIES[stg.boss].art
     };
     const prizes = {
-      outpost: "灵石与妖材", elite_loot: "高品仙装 · 道韵", merchant_event: "交易 · 丹鼎 · 机缘",
-      spirit_spring: "回满状态 · 道韵", elemental_vault: "双倍灵材 · 道韵",
-      vanguard_clash: "高修为 · 道韵", mystery_shrine: "献血得剑 · 原石",
-      boss: isVanguard ? "解封化神天劫" : "九州星辉"
+      outpost: "灵石 · 妖材", elite_loot: "必出仙装 · 道韵", merchant_event: "商旅 · 野炼 · 奇遇",
+      spirit_spring: "满态恢复 · 道韵", elemental_vault: "双倍灵材 · 道韵",
+      vanguard_clash: "高额修为 · 道韵", mystery_shrine: "血坛飞剑 · 原石",
+      boss: isVanguard ? "化神门槛" : "九州星辉"
     };
-    const status = selectable.length ? "本层已清，循青线择路" : dm.clearedIds.includes(curNode.id) ? "本卷已清" : "退敌后可择路";
-    const curCleared = dm.clearedIds.includes(curNode.id);
+    const risks = {
+      outpost: "常规妖群", elite_loot: "精英围攻 · 借碑破围", merchant_event: "安全小驿",
+      spirit_spring: "安全休整", elemental_vault: "元素机关 · 追捕宝灵",
+      vanguard_clash: "盾卫妖师影袭协同", mystery_shrine: "献血 25% 抉择",
+      boss: isVanguard ? "天门落雷" : "镇守首领二阶段"
+    };
+    if (previewNodeId && dm.nodes[previewNodeId]) selectedDungeonPreviewNodeId = previewNodeId;
+    else if (!selectedDungeonPreviewNodeId || !dm.nodes[selectedDungeonPreviewNodeId]) {
+      selectedDungeonPreviewNodeId = selectable[0] || curNode.id;
+    }
+    const selNd = dm.nodes[selectedDungeonPreviewNodeId] || curNode;
+    const selRoom = DUNGEON_ROOM_TYPES[selNd.type];
+    const selClim = DUNGEON_CLIMATES[selNd.climate];
+    const selCanGo = selectable.includes(selNd.id);
+    const loreKey = selNd.type === "boss"
+      ? (isVanguard ? "boss_pre_vanguard" : `boss_pre_stage${dm.stageIdx}`)
+      : ({ 1: "enter_sect", 2: "enter_secret", 3: "enter_sword_mound", 4: isVanguard ? "enter_vanguard" : "enter_terrace" }[dm.stageIdx] || null);
+    const hasLore = Boolean(loreKey && typeof CHAPTER_CUTSCENES !== "undefined" && CHAPTER_CUTSCENES[loreKey]);
+    const loreSeen = Boolean(loreKey && game.seenCutscenes && game.seenCutscenes[loreKey]);
+    const status = selectable.length ? "本层已清 · 择一可达节点" : curCleared ? "本卷已清" : "退敌后可择路";
+
     openModal(`
       <section class="journey atlas">
         <img class="journey-land" alt="" src="${ART[stg.arenaArt]}">
         <header>
           <div>
             <small>秘境星图　·　${isVanguard ? "第五卷" : CAMPAIGN_ACTS[dm.stageIdx].actLabel}</small>
-            <h2>${stg.name}</h2>
+            <h2>${escapeHtml(stg.name)}</h2>
           </div>
           <div class="atlas-here">
             <b>${status}</b>
-            <span>${clim ? clim.name + "　" + clim.badge : ""}</span>
+            <span>${clim ? escapeHtml(clim.name + " · " + clim.badge) : ""}</span>
           </div>
           <button type="button" class="btn-ghost" data-modal-close="1">返回秘境</button>
         </header>
@@ -912,39 +971,41 @@
                   const isCur = dm.currentNodeId === nid;
                   const cleared = dm.clearedIds.includes(nid);
                   const canPick = selectable.includes(nid);
-                  const cls = isCur ? "current" : canPick ? "selectable" : cleared ? "cleared" : "locked";
-                  const state = isCur ? "所在" : canPick ? "前往" : cleared ? "已过" : "";
+                  const isSel = selNd.id === nid;
+                  const cls = `${isCur ? "current" : canPick ? "selectable" : cleared ? "cleared" : "locked"}${isSel ? " is-previewing" : ""}`;
+                  const state = isCur ? "所在" : canPick ? "可达" : cleared ? "已过" : "";
                   const name = nd.type === "boss" ? (isVanguard ? "道影先遣" : stg.bossName) : rSpec.name;
-                  let lockReason = "";
-                  if (!isCur && !canPick && !cleared) {
-                    if (nd.layer <= curNode.layer) lockReason = "未选分支（无法折返）";
-                    else if (!curCleared) lockReason = "先清当前层方可择路";
-                    else if (nd.layer === curNode.layer + 1) lockReason = "未与当前节点相连";
-                    else lockReason = `推进至第 ${nd.layer + 1} 层解锁`;
-                  }
-                  const tipMeta = isCur
-                    ? `当前所在 · ${prizes[nd.type]} ｜ ${cSpec.desc}`
-                    : cleared
-                      ? `已通行（离开后无法折返） · ${prizes[nd.type]} ｜ ${cSpec.desc}`
-                      : lockReason
-                        ? `${lockReason} · 奖励：${prizes[nd.type]} ｜ ${cSpec.desc}`
-                        : `点击前往 · ${prizes[nd.type]} ｜ ${cSpec.desc}`;
                   return `
-                    <button type="button" class="dmap-node-card ${cls}" data-dmap-node-id="${nid}" ${canPick ? `data-dungeon-node="${nid}"` : 'aria-disabled="true"'}
-                      data-tip="${escTip(name + " · " + cSpec.name, tipMeta)}">
-                      <span class="route-token"><img alt="" src="${ART[sigils[nd.type]]}">
+                    <button type="button" class="dmap-node-card ${cls}" data-dmap-node-id="${nid}" data-dmap-preview="${nid}">
+                      <span class="route-token"><img alt="" src="${ART[sigils[nd.type]] || ART.icon_blade}">
                         ${state ? `<i>${state}</i>` : ""}
                       </span>
-                      <strong>${name}</strong>
-                      <span>${cSpec.name}</span>
-                      <small>${prizes[nd.type]}</small>
-                      ${lockReason ? `<small class="dmap-lock-reason">${lockReason}</small>` : ""}
+                      <strong>${escapeHtml(name)}</strong>
+                      <span>${escapeHtml(prizes[nd.type])}</span>
+                      <small>${escapeHtml(cSpec.name)} · ${escapeHtml(risks[nd.type])}</small>
                     </button>`;
                 }).join("")}
               </div>
             `).join("")}
           </div>
         </div>
+        </div>
+        <div class="wb-ledger" style="margin-top:6px;">
+          <div class="wb-ledger-flow" style="flex-direction:column;align-items:flex-start;gap:3px;">
+            <div>
+              <strong style="color:#ffe28a;font-family:var(--font-serif);font-size:14px;">${escapeHtml(selNd.type === "boss" ? (isVanguard ? "天门道影 · 先遣" : stg.bossName) : selRoom.name)}</strong>
+              <span style="margin-left:8px;color:#99e5db;">天候：${escapeHtml(selClim.name)}（${escapeHtml(selClim.badge)}）</span>
+            </div>
+            <div style="font-size:11.5px;color:rgba(255,245,214,0.78);">
+              主要收益：${escapeHtml(prizes[selNd.type])}　·　主要风险：${escapeHtml(risks[selNd.type])}${hasUnclaimedBoon && selCanGo ? "　·　<b style='color:#ffd865;'>提示：离开本层将放弃当前未取道韵</b>" : ""}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            ${hasLore ? `<button type="button" class="btn-ghost" data-listen-lore="${escapeHtml(loreKey)}" data-lore-enter-node="${selCanGo ? escapeHtml(selNd.id) : ""}">${loreSeen ? "重温听闻" : "听闻轶事"}</button>` : ""}
+            ${selCanGo
+              ? `<button type="button" class="btn-gold" data-dungeon-node="${escapeHtml(selNd.id)}">${selNd.type === "boss" ? "直接迎战 ▸" : "前往此节点 ▸"}</button>`
+              : `<span style="font-size:11.5px;color:var(--text-sub);">${selNd.id === curNode.id ? "当前所在" : dm.clearedIds.includes(selNd.id) ? "已通行（无法折返）" : curCleared ? "未与当前节点相连" : "退敌后方可前往"}</span>`}
+          </div>
         </div>
         <footer>
           <span>本趟道韵　${arena.runBoons.length ? arena.runBoons.map(id => RUN_BOONS.find(b => b.id === id)?.name).join(" · ") : "尚未领悟"}</span>
@@ -1007,6 +1068,7 @@
   }
 
   function enterDungeonNode(nodeId) {
+    if (dungeonTransitionLocked) return false;
     if (!guardNotInTribulation("切换秘境节点")) return false;
     const dm = arena.dungeonMap;
     if (!dm || !dm.nodes[nodeId]) return false;
@@ -1015,15 +1077,22 @@
       showToast("请先清扫当前节点妖潮，再选择相连的前行节点！");
       return false;
     }
+    dungeonTransitionLocked = true;
     const nd = dm.nodes[nodeId];
     const canvas = document.getElementById("fx-canvas");
     const w = canvas.width || 1440, h = canvas.height || 900;
     closeModal();
+    // Vacuum any uncollected drops before leaving cleared room, then explicitly clear drops & bump room token!
+    if (arena.drops.length > 0 && arena.player && game) {
+      vacuumArenaDrops(arena.player, getCombatStats(game));
+    }
+    arena.drops = [];
     dm.currentNodeId = nodeId;
     dm.activeClimate = nd.climate;
     arena.waveIdx = nd.layer;
     arena.roomBranch = nd.type;
     arena.props = [];
+    arena.deferredRoomProps = [];
     arena.projectiles = [];
     arena.waterPools = [];
     arena.fireZones = [];
@@ -1034,6 +1103,8 @@
     arena.bossBeams = [];
     arena.softLockTarget = null;
     arena.nearbyProp = null;
+    selectedDungeonPreviewNodeId = null;
+    bumpRoomToken("enter_node_" + nodeId);
     clearCombatOverlaysAndResetCombo({ clearToasts: false, resetCombo: true, clearSettle: true });
     arena.rainIntensity = 1.0;
     renderPropInteractHud();
@@ -1042,10 +1113,8 @@
     arena.player.y = startPos.y;
     addRipple(startPos.x, startPos.y + 24, 78, "#70ffe6");
     Sound.fanfare();
-    const rSpec = DUNGEON_ROOM_TYPES[nd.type];
-    const cSpec = DUNGEON_CLIMATES[nd.climate];
-    showToast(`${rSpec.icon} 步入第 ${nd.layer + 1}/5 层【${rSpec.name}】· 天候：${cSpec.icon}${cSpec.name}（${cSpec.badge}）`);
     spawnCurrentWave();
+    dungeonTransitionLocked = false;
     return true;
   }
 
@@ -1089,11 +1158,14 @@
     return "踏入眼前【九霄仙门】引动终极飞升天劫，择定三大证道结局！";
   }
 
-  function openVolumeEndRecapModal(stageIdx, payload, onDismiss) {
+  let volumeRecapActiveTab = "summary";
+
+  function openVolumeEndRecapModal(stageIdx, payload, onDismiss, tab = "summary") {
     if (!game) {
       if (onDismiss) onDismiss();
       return;
     }
+    volumeRecapActiveTab = tab === "epilogue" ? "epilogue" : "summary";
     const act = CAMPAIGN_ACTS[stageIdx] || CAMPAIGN_ACTS[0];
     const isVol5NascentTrial = stageIdx === 4 && game.realm === "nascent";
     const meta = isVol5NascentTrial
@@ -1119,10 +1191,19 @@
     const ksRecap = getKarmaState(game);
     const bondedRecapIds = getBondedCompanionIds(game);
     const bondedRecapNames = bondedRecapIds.map(id => NPC_META[id].name);
+    const clearSceneKey = isVol5NascentTrial ? "clear_vanguard" : `clear_stage${stageIdx}`;
+    const epilogueLines = (typeof resolveCutsceneLines === "function") ? resolveCutsceneLines(clearSceneKey) : [];
+    const nextIdx = Math.min(STAGES.length - 1, stageIdx + 1);
+    const nextStg = stageIdx < STAGES.length - 1 ? STAGES[nextIdx] : null;
+    const nextUnlocked = Boolean(nextStg && rankOf(game.realm) >= rankOf(nextStg.min || "mortal"));
     const onDismissFn = typeof onDismiss === "function" ? onDismiss : null;
     const recapArgs = { stageIdx, payload, onDismiss: onDismissFn, stageEpoch: arena.stageEpoch };
     pendingVolumeRecapOnDismiss = onDismissFn;
     lastVolumeRecapArgs = recapArgs;
+    if (volumeRecapActiveTab === "epilogue" && game.seenCutscenes) {
+      game.seenCutscenes[clearSceneKey] = true;
+      saveGame();
+    }
     const opened = openModal(`
       <section class="journey recap">
         <header>
@@ -1135,25 +1216,48 @@
           </div>
           <div class="recap-mark" aria-label="本次评级 ${earnedGrade} 级">${earnedGrade}</div>
         </header>
-        <div class="recap-score">
-          <span>${newRecord ? "新纪录" : "最高 " + bestGrade + " 级"}　<b>${starIcons}</b></span>
-          <span>识破　<b>${arena.encounterTelemetry?.parryCount || 0}</b></span>
-          <span>凝时　<b>${arena.encounterTelemetry?.dodgeCount || 0}</b></span>
-          <span>最高连击　<b>${arena.maxStageCombo || 0}</b></span>
+        <div class="recap-tabs">
+          <button type="button" class="wb-tab-btn ${volumeRecapActiveTab === "summary" ? "active" : ""}" data-recap-tab="summary">本卷战果</button>
+          ${epilogueLines.length ? `<button type="button" class="wb-tab-btn ${volumeRecapActiveTab === "epilogue" ? "active" : ""}" data-recap-tab="epilogue">故人余话（${epilogueLines.length} 句）</button>` : ""}
         </div>
-        <div class="recap-requirements">
-          <span class="achieved">斩破首领</span>
-          <span class="${gotTech ? "achieved" : ""}">技巧或十二连击</span>
-          <span class="${gotHp ? "achieved" : ""}">剩余气血 ≥ 35%</span>
-        </div>
-        <p>${escapeHtml(meta.chronicle)}</p>
-        <div id="volume-recap-companion-echo">
-          <strong>${escapeHtml(ksRecap.label.replace(/\s*\+0$/, ""))}</strong>
-          ${bondedRecapNames.length ? "同心故人　" + escapeHtml(bondedRecapNames.join("、")) : "独行问道"}
-        </div>
+        ${volumeRecapActiveTab === "summary" ? `
+          <div class="recap-score">
+            <span>${newRecord ? "新纪录" : "最高 " + bestGrade + " 级"}　<b>${starIcons}</b></span>
+            <span>识破　<b>${arena.encounterTelemetry?.parryCount || 0}</b></span>
+            <span>凝时　<b>${arena.encounterTelemetry?.dodgeCount || 0}</b></span>
+            <span>最高连击　<b>${arena.maxStageCombo || 0}</b></span>
+          </div>
+          <div class="recap-requirements">
+            <span class="achieved">斩破首领</span>
+            <span class="${gotTech ? "achieved" : ""}">技巧或十二连击</span>
+            <span class="${gotHp ? "achieved" : ""}">剩余气血 ≥ 35%</span>
+          </div>
+          <p>${escapeHtml(meta.chronicle)}</p>
+          <div id="volume-recap-companion-echo">
+            <strong>${escapeHtml(ksRecap.label.replace(/\s*\+0$/, ""))}</strong>
+            ${bondedRecapNames.length ? "同心故人　" + escapeHtml(bondedRecapNames.join("、")) : "独行问道"}
+          </div>
+        ` : `
+          <div class="recap-epilogue-box">
+            ${epilogueLines.map(ln => `
+              <div class="recap-epilogue-line">
+                <img src="${ART[ln.art] || ART.char_player}" alt="">
+                <div>
+                  <strong style="color:#e2c393;">${escapeHtml(ln.speaker === "顾长青" ? game.name : ln.speaker)}</strong>
+                  <span style="font-size:10.5px;color:#99e5db;margin-left:6px;">${escapeHtml(ln.role || "")}</span>
+                  <div style="color:#fff5d6;margin-top:2px;">${escapeHtml(ln.text)}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        `}
         <footer>
           <span>${escapeHtml(nextObjective)}</span>
-          <button type="button" id="btn-volume-recap-confirm" class="btn-gold" data-action="confirm-volume-recap">合卷前行</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-ghost" data-action="recap-go-sanctum">返回听雨洞府</button>
+            ${nextStg && nextUnlocked ? `<button type="button" class="btn-jade" data-recap-next-stage="${nextIdx}">前往${escapeHtml(nextStg.name)}</button>` : ""}
+            <button type="button" id="btn-volume-recap-confirm" class="btn-gold" data-action="confirm-volume-recap">留在场中 ▸</button>
+          </div>
         </footer>
       </section>
     `, true, { kind: "volume_recap" });
@@ -1343,7 +1447,8 @@
         return;
       }
 
-      // Phase B: Normal campaign volume-end cutscene -> Volume-End Recap Card -> Portals ONLY AFTER dismissal
+      // Phase B (V6.0 F3): Single unified Volume-End page (Results + Optional Epilogue tab) — never chains cutscene + toast + recap + damage card!
+      // Spawn portals once after Phase A persistence so skipping reading still allows immediate departure.
       arena.stageClearPending = true;
       const clearEpoch = arena.stageEpoch;
       const finalize = () => {
@@ -1352,172 +1457,117 @@
         spawnStageClearPortals(stageIdx, clearPayload);
         updateHud();
       };
-      const clearSummary = arena.pendingClearSummary;
+      if (arena.drops.length > 0 && arena.player) {
+        vacuumArenaDrops(arena.player, getCombatStats(game));
+      }
       arena.pendingClearSummary = null;
-      playCutscene(vanguard ? "clear_vanguard" : `clear_stage${stageIdx}`, () => {
-        if (!game || arena.stageEpoch !== clearEpoch || !isNormalCampaignStage()) {
-          arena.stageClearPending = false;
-          return;
-        }
-        saveGame();
-        emitPostDialogueClearSummary(clearSummary);
-        openVolumeEndRecapModal(stageIdx, clearPayload, finalize);
-      });
+      openVolumeEndRecapModal(stageIdx, clearPayload, finalize, "summary");
       updateHud();
       return;
     }
 
     if (roomType === "merchant_event") {
+      // V6.0 F2: Calm Wayside Post — ONLY 2 clean landmarks (Wayside Stall + Ancient Traveler Altar) + Exit Gate
       refreshMarketStock();
-      const mPos = clampToPlaza(w * 0.48, h * 0.37, w, h);
-      const cPos = clampToPlaza(w * 0.38, h * 0.44, w, h);
-      const encPos = clampToPlaza(w * 0.58, h * 0.42, w, h);
+      const mPos = clampToPlaza(w * 0.41, h * 0.47, w, h);
+      const tPos = clampToPlaza(w * 0.59, h * 0.48, w, h);
       const steleElem = (arena.stageIdx % 2 === 0) ? "frost" : "thunder";
-      const sPos = clampToPlaza(w * 0.48, h * 0.69, w, h);
       arena.props.push({
-        id: "field_merchant", kind: "merchant_npc", art: "actor_lu",
-        name: "云游仙商 · 百宝囊", badge: "点击/Enter 选购神装灵丹", x: mPos.x, y: mPos.y, r: 40, progress: 0
+        id: "field_merchant_stall", kind: "field_merchant_stall", art: "world_prop_field_merchant",
+        name: "云游商摊", badge: "百宝交易 · 或灵脉野炼（耗 2 凝气草）",
+        x: mPos.x, y: mPos.y, r: 44, progress: 0
       });
       arena.props.push({
-        id: "field_cauldron", kind: "cauldron", art: "furnace",
-        name: "灵脉丹鼎", badge: "点击/Enter 凝练回春仙丹", x: cPos.x, y: cPos.y, r: 38, progress: 0
-      });
-      arena.props.push({
-        id: "field_encounter", kind: "encounter_stele", art: "relic_jade_seal", onLotus: true,
-        name: "📜 太古机缘古碑", badge: "点击/Enter 展卷抉择大道奇遇！", x: encPos.x, y: encPos.y, r: 40, progress: 0
-      });
-      arena.props.push({
-        id: "elem_stele", kind: "elem_stele", elem: steleElem,
-        art: steleElem === "frost" ? "relic_frost_sword" : "relic_soul_lamp",
-        name: steleElem === "frost" ? "玄冥寒霜剑碑" : "九霄紫电剑碑",
-        badge: steleElem === "frost" ? "点击/Enter 剑气附寒霜减速35%" : "点击/Enter 剑气必引紫电链雷",
-        x: sPos.x, y: sPos.y, r: 38, progress: 0
+        id: "field_traveler_altar", kind: "field_traveler_altar", art: "world_prop_search_cache",
+        name: "古道旅人 · 奇遇剑碑", badge: "奇遇抉择 · 或寒霜/紫电附刃（各自结算）",
+        elem: steleElem, encounterDone: false, steleDone: false,
+        x: tPos.x, y: tPos.y, r: 42, progress: 0
       });
       spawnMapExitGateAndBoon();
       return;
     }
 
     if (roomType === "spirit_spring") {
-      const spPos = clampToPlaza(w * 0.45, h * 0.50, w, h);
+      // V6.0 F2: Serene Spirit Spring — ONLY 1 spring pool
+      const spPos = clampToPlaza(w * 0.47, h * 0.51, w, h);
       arena.props.push({
-        id: "node_spring_" + Date.now(), kind: "immortal_spring", art: "prop_bagua_secret_gate",
-        name: "太初满灵泉", badge: "点击/Enter 全满气血/仙葫/剑意 · 永久剑攻+8",
-        x: spPos.x, y: spPos.y, r: 44, progress: 0
+        id: "node_spring_" + Date.now(), kind: "immortal_spring", art: "world_prop_immortal_spring",
+        name: "太初灵泉", badge: "主动沐浴恢复全状态 · 永久剑攻+8",
+        x: spPos.x, y: spPos.y, r: 46, progress: 0, used: false
       });
       spawnMapExitGateAndBoon();
       return;
     }
 
     if (roomType === "mystery_shrine") {
-      const altPos = clampToPlaza(w * 0.44, h * 0.41, w, h);
-      const jPos = clampToPlaza(w * 0.52, h * 0.66, w, h);
-      const encPos = clampToPlaza(w * 0.58, h * 0.43, w, h);
+      // V6.0 F2: Blood Altar Shrine — Center Blood Altar + Side Relic Table (Encounter & Raw Jade independently preserved)
+      const altPos = clampToPlaza(w * 0.46, h * 0.48, w, h);
+      const tblPos = clampToPlaza(w * 0.61, h * 0.62, w, h);
       arena.props.push({
-        id: "blood_altar", kind: "blood_altar", art: "icon_blade",
-        name: "心魔血剑坛", badge: "点击/Enter 主动献25%气血 → 飞剑+2",
-        x: altPos.x, y: altPos.y, r: 38, progress: 0
+        id: "blood_altar", kind: "blood_altar", art: "world_prop_blood_altar",
+        name: "心魔血剑坛", badge: "献血前预览损血与余血 · 飞剑+2",
+        x: altPos.x, y: altPos.y, r: 44, progress: 0
       });
       arena.props.push({
-        id: "jade_" + Date.now(), kind: "rough_jade", art: "item_rough_jade", name: "剑冢原石", badge: "击碎爆出高品仙装",
-        x: jPos.x, y: jPos.y, r: 32, hp: 3, maxHp: 3
-      });
-      arena.props.push({
-        id: "field_encounter", kind: "encounter_stele", art: "relic_jade_seal", onLotus: true,
-        name: "📜 太古机缘古碑", badge: "点击/Enter 展卷抉择大道奇遇！",
-        x: encPos.x, y: encPos.y, r: 40, progress: 0
+        id: "shrine_relic_table", kind: "shrine_relic_table", art: "world_prop_search_cache",
+        name: "古冢奇物台", badge: "太古奇遇 · 剑冢原石（各自独立）",
+        encounterDone: false, jadeDone: false,
+        x: tblPos.x, y: tblPos.y, r: 42, progress: 0
       });
       spawnMapExitGateAndBoon();
       return;
     }
 
     if (roomType === "boss") {
-      arena.props = arena.props.filter(p => p.kind === "elem_stele");
+      // V6.0 F2: Phase 1 Boss Arena is 100% pure (zero generic hazards/pools/walls!); choice-free boss_pre lore is optional via Star-Map [听闻]
+      arena.props = [];
+      arena.waterPools = [];
+      arena.fireZones = [];
       const bId = stg.boss;
       const vanguard = arena.stageIdx === 4 && game.realm === "nascent";
       const bossTitle = vanguard ? "天门道影 · 先遣" : stg.bossTitle || ENEMIES[bId].name;
       const resonant = vanguard && buildVol5ResonanceSnapshot(game).s5LawsDone;
-      const bMono = vanguard ? "" : getBossKarmaMonologue(bId);
-      const cutSub = vanguard
-        ? `${resonant ? "万法共鸣 · 护盾减半" : "先遣试剑"} ｜ 脱离雷圈，趁回气爆剑`
-        : bMono ? `${bMono} ｜ ${getBossMechLabel(bId)}` : getBossMechLabel(bId);
-      const launchBossBanner = () => {
-        showBossCutIn(ENEMIES[bId].art, bossTitle, cutSub);
-      };
-      // F12 A7: Play unseen boss_pre_stage* cutscene BEFORE spawning the Boss, guarded by stageEpoch + one-shot flag!
-      const bossEpoch = arena.stageEpoch;
-      let bossSpawned = false;
-      const spawnBossOnce = () => {
-        if (bossSpawned || !game || arena.stageEpoch !== bossEpoch || arena.sanctumMode) return;
-        bossSpawned = true;
-        spawnStageInteractiveHazards();
-        spawnSingleEnemy(bId, w * 0.64, h * 0.53, stageScale, true, bossTitle);
-        const foe = arena.enemies[arena.enemies.length - 1];
-        // Only the main journey uses this stance. The tower and short boss rush keep their own pacing.
-        foe.gatekeeper = isNormalCampaignStage();
-        if (foe.gatekeeper) {
-          foe.timer = 0.32;
-          foe.weakpointExposed = false;
-        }
-        if (vanguard) {
-          foe.vanguard = true;
-          foe.hp = foe.maxHp = Math.round(foe.hp * 0.74);
-          foe.partHp = foe.maxPartHp = Math.round(foe.maxHp * 0.28);
-          if (resonant) foe.wardHp = Math.ceil(foe.maxWardHp / 2);
-        }
-        Sound.drum(0.24);
-        launchBossBanner();
-        updateHud();
-        requestCalmReevaluation();
-      };
       const preKey = vanguard ? "boss_pre_vanguard" : `boss_pre_stage${arena.stageIdx}`;
-      if (isNormalCampaignStage() && CHAPTER_CUTSCENES[preKey] && !(game.seenCutscenes && game.seenCutscenes[preKey])) {
-        playCutscene(preKey, () => {
-          saveGame();
-          spawnBossOnce();
-        });
-      } else {
-        spawnBossOnce();
+      if (game) {
+        if (!game.passedCutscenes || typeof game.passedCutscenes !== "object") game.passedCutscenes = {};
+        game.passedCutscenes[preKey] = true;
       }
+      spawnSingleEnemy(bId, w * 0.64, h * 0.53, stageScale, true, bossTitle);
+      const foe = arena.enemies[arena.enemies.length - 1];
+      foe.gatekeeper = isNormalCampaignStage();
+      if (foe.gatekeeper) {
+        foe.timer = 0.36;
+        foe.weakpointExposed = false;
+      }
+      if (vanguard) {
+        foe.vanguard = true;
+        foe.hp = foe.maxHp = Math.round(foe.hp * 0.74);
+        foe.partHp = foe.maxPartHp = Math.round(foe.maxHp * 0.28);
+        if (resonant) foe.wardHp = Math.ceil(foe.maxWardHp / 2);
+      }
+      Sound.drum(0.24);
       updateHud();
+      requestCalmReevaluation();
       return;
     }
 
-    // Combat rooms: outpost / elite_loot / elemental_vault / vanguard_clash
-    spawnStageInteractiveHazards();
+    // Combat rooms: data-driven per-room tactical layout (F2: NO generic 6-prop + 2-pool spam!)
+    spawnRoomTacticalLayout(roomType, arena.stageIdx);
     if (roomType === "elite_loot") {
-      const jPos = clampToPlaza(w * 0.45, h * 0.37, w, h);
-      arena.props.push({
-        id: "jade_" + Date.now(), kind: "rough_jade", art: "item_rough_jade", name: "剑冢原石", badge: "击碎爆出仙装",
-        x: jPos.x, y: jPos.y, r: 32, hp: 3, maxHp: 3
-      });
-      spawnEnemyPack(stg.waves[1], w * 0.62, h * 0.54, 125, stageScale * 1.18, true);
+      spawnEnemyPack(stg.waves[1], w * 0.64, h * 0.54, 115, stageScale * 1.18, true);
       if (arena.enemies.length > 0) {
         arena.enemies[0].guaranteedGearRarity = Math.min(4, 2 + Math.floor(arena.stageIdx / 2) + (getActiveDungeonClimate() && getActiveDungeonClimate().id === "blood_haze" ? 1 : 0));
       }
     } else if (roomType === "elemental_vault") {
-      const steleElem = (arena.stageIdx % 2 === 0) ? "thunder" : "frost";
-      const sPos = clampToPlaza(w * 0.44, h * 0.68, w, h);
-      arena.props.push({
-        id: "elem_stele", kind: "elem_stele", elem: steleElem,
-        art: steleElem === "frost" ? "relic_frost_sword" : "relic_soul_lamp",
-        name: steleElem === "frost" ? "玄冥寒霜剑碑" : "九霄紫电剑碑",
-        badge: steleElem === "frost" ? "点击/Enter 剑气附寒霜减速35%" : "点击/Enter 剑气必引紫电链雷",
-        x: sPos.x, y: sPos.y, r: 38, progress: 0
-      });
-      spawnTreasureSpirit(w * 0.60, h * 0.64);
-      spawnEnemyPack(stg.waves[1], w * 0.62, h * 0.50, 120, stageScale * 1.05, false);
+      spawnTreasureSpirit(w * 0.62, h * 0.64);
+      spawnEnemyPack(stg.waves[1], w * 0.64, h * 0.49, 110, stageScale * 1.05, false);
     } else if (roomType === "vanguard_clash") {
-      spawnEnemyPack(stg.waves[2], w * 0.63, h * 0.53, 130, stageScale * 1.24, true);
+      spawnEnemyPack(stg.waves[2], w * 0.65, h * 0.53, 120, stageScale * 1.24, true);
     } else {
-      spawnEnemyPack(stg.waves[0], w * 0.62, h * 0.54, 120, stageScale, false);
+      spawnEnemyPack(stg.waves[0], w * 0.65, h * 0.54, 112, stageScale, false);
     }
-    // F28: One-shot non-blocking pedestal choice payoff cue on entering next fight!
     if (!(opts && opts.skipSave) && game && game.vol1PedestalMeta && !game.vol1PedestalMeta.payoffShown && arena.enemies.length > 0) {
       game.vol1PedestalMeta.payoffShown = true;
-      const cueTxt = game.vol1PedestalMeta.choice === "help"
-        ? "✨ 青莲灵契生效：青莲药师袍护脉，危急时按【R】唤沈清禾回春助阵！"
-        : "✨ 惊鸿剑诀生效：本命飞剑已 +1，惊鸿剑气贯穿敌阵！";
-      showToast(cueTxt, { tier: 2, key: "vol1_pedestal_payoff", throttleMs: 2500 });
       saveGame();
     }
     updateHud();

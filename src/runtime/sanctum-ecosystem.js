@@ -469,9 +469,7 @@
     lvMap[bId] = curLv + 1;
     const nextLv = lvMap[bId];
     if (bId === "spirit_eye" && (nextLv === 3 || nextLv === 5)) {
-      if (!game.gourd) refillImmortalGourd();
-      game.gourd.maxCharges = (game.gourd.maxCharges || 5) + 1;
-      game.gourd.charges = game.gourd.maxCharges;
+      refillImmortalGourd();
     }
     if (Array.isArray(game.journal)) {
       game.journal.unshift(`【洞府升阶】${spec.name}晋升 Lv.${nextLv}：${cost.eff}`);
@@ -1247,12 +1245,16 @@
     const tier = Math.max(1, (g.bountyTiers && g.bountyTiers[chain.slot]) || 1);
     const need = chain.baseNeed + (tier - 1) * chain.stepNeed;
     const cur = (g.goalStats && g.goalStats[chain.statKey]) || 0;
-    const stones = chain.baseStones + (tier - 1) * 35;
-    const xp = chain.baseXp + (tier - 1) * 45;
+    const sb = typeof getSanctumBonuses === "function" ? getSanctumBonuses(g) : { sourceMult: 1 };
+    const mult = Math.max(1, num(sb.sourceMult, 1));
+    const stones = Math.round((chain.baseStones + (tier - 1) * 35) * mult);
+    const xp = Math.round((chain.baseXp + (tier - 1) * 45) * mult);
+    const scriptureLv = typeof getSanctumLevel === "function" ? getSanctumLevel(g, "scripture_hall") : 1;
+    const bonusCore = scriptureLv >= 5 && (tier % 2 === 1) ? 1 : 0;
     return {
-      slot: chain.slot, tier, title: `${chain.title} · 肆阶${tier}`.replace("肆阶", "第") + "重",
+      slot: chain.slot, tier, title: `${chain.title} · 第${tier}重`,
       icon: chain.icon, need, cur, ready: cur >= need,
-      desc: chain.descTpl(need), stones, xp
+      desc: chain.descTpl(need), stones, xp, sourceMult: mult, bonusCore
     };
   }
 

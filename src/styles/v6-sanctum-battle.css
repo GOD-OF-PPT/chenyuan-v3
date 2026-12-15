@@ -1,0 +1,657 @@
+/* ==================== V6.0 BATTLE CLARITY, SANCTUM COURTYARD & WORKBENCH SYSTEM ==================== */
+/* Palette anchored to Moon-Lit Qinglan: #091621 ink, #0B1E2A deep teal, #FFF5D6 paper, #E2C393 aged gold, #99E5DB celadon, #A4392B cinnabar */
+
+/* 1. Combat-Hot Clean Battlefield HUD (70%W x 60%H unobstructed center) */
+body.combat-hot #quest-tracker-hud,
+body.combat-hot #hud-build-strip,
+body.combat-hot #run-boon-strip,
+body.combat-hot #hud-stones-chip,
+body.combat-hot .hud-stones-chip,
+body.combat-hot #hud-age-school,
+body.combat-hot #btn-omen-banner,
+body.combat-hot #btn-goals-modal,
+body.combat-hot #btn-world-map,
+body.combat-hot #btn-sanctum-hub,
+body.combat-hot #btn-pavilion-menu,
+body.combat-hot #btn-mainline-compass,
+body.combat-hot #btn-dungeon-route,
+body.combat-hot #bottom-nav {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(-6px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+body.combat-urgent #boss-cutin-banner,
+body.combat-urgent #region-cinema-card,
+body.combat-urgent #onboarding-coach-bar,
+body.combat-urgent #prop-interact-hud,
+body.combat-urgent #toast-container {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+body.combat-hot #top-hud .hud-left {
+  background: rgba(9, 22, 33, 0.72);
+  border-color: rgba(226, 195, 147, 0.28);
+  padding: 5px 10px;
+}
+
+/* Edge yield when player approaches HUD corners during combat */
+.hud-edge-yield {
+  opacity: 0.34 !important;
+  transition: opacity 160ms ease;
+}
+.hud-edge-yield:hover {
+  opacity: 0.96 !important;
+}
+
+/* Integrate Combo Rank Seal compactly above bottom-left blade-cue instead of obstructing right center arena */
+#combo-rank-seal {
+  right: auto !important;
+  top: auto !important;
+  left: 18px !important;
+  bottom: 132px !important;
+  min-width: 146px !important;
+  max-width: 210px !important;
+  padding: 6px 11px !important;
+  background: linear-gradient(135deg, rgba(9, 22, 33, 0.88), rgba(11, 30, 42, 0.78)) !important;
+  border: 1px solid rgba(226, 195, 147, 0.36) !important;
+  box-shadow: 0 6px 20px rgba(3, 10, 16, 0.45) !important;
+}
+#combo-rank-seal .combo-tier-char {
+  font-size: 16px !important;
+}
+#combo-rank-seal .combo-hit-num {
+  font-size: 15px !important;
+}
+#combo-rank-seal .combo-buff-sub {
+  font-size: 10px !important;
+}
+
+/* Sanctum Rest Mode: Keep courtyard open, hide combat-only & dojo-only overlays */
+body.sanctum-rest #dojo-control-bar,
+body.sanctum-rest #dojo-training-hud,
+body.sanctum-rest #blade-cue,
+body.sanctum-rest #combo-rank-seal,
+body.sanctum-rest #action-skill-dock,
+body.sanctum-rest #arcana-vault-wrap,
+body.sanctum-rest #tag-team-hud-pill,
+body.sanctum-rest #karma-hud-pill,
+body.sanctum-rest #posture-switch-badge,
+body.sanctum-rest #quest-tracker-hud,
+body.sanctum-rest #hud-build-strip,
+body.sanctum-rest #run-boon-strip {
+  display: none !important;
+}
+
+/* Sanctum Defense: Clean battlefield with inter-wave tower bar */
+body.sanctum-defense #sanctum-corner-nav,
+body.sanctum-defense #sanctum-guide-bar,
+body.sanctum-defense #sanctum-whisper-note,
+body.sanctum-defense #dojo-control-bar,
+body.sanctum-defense #dojo-training-hud {
+  display: none !important;
+}
+
+/* 2. Post-Combat Single Summary Strip (Matches v5-plan-battle.webp Panel C) */
+#battle-clear-strip {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  z-index: 56;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: min(740px, calc(100vw - 40px));
+  max-width: min(920px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(9, 22, 33, 0.94), rgba(14, 42, 52, 0.92), rgba(9, 22, 33, 0.94));
+  border: 1px solid rgba(153, 229, 219, 0.34);
+  border-left: 3px solid #e2c393;
+  box-shadow: 0 12px 32px rgba(4, 11, 18, 0.65);
+  color: #fff5d6;
+}
+#battle-clear-strip[hidden] { display: none !important; }
+.bcs-left {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.bcs-title {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  letter-spacing: 1.5px;
+  color: #fff5d6;
+  white-space: nowrap;
+}
+.bcs-summary {
+  font-size: 13px;
+  color: #99e5db;
+  font-variant-numeric: tabular-nums;
+}
+.bcs-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.bcs-btn {
+  padding: 6px 13px;
+  border-radius: 4px;
+  border: 1px solid rgba(226, 195, 147, 0.35);
+  background: rgba(11, 30, 42, 0.86);
+  color: #fff5d6;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms, background 140ms, transform 120ms;
+}
+.bcs-btn:hover {
+  border-color: #99e5db;
+  background: rgba(24, 62, 74, 0.92);
+}
+.bcs-btn.accent {
+  border-color: rgba(153, 229, 219, 0.62);
+  color: #99e5db;
+}
+.bcs-btn.primary {
+  border-color: rgba(226, 195, 147, 0.85);
+  background: linear-gradient(135deg, rgba(164, 57, 43, 0.85), rgba(118, 38, 28, 0.92));
+  color: #fff5d6;
+}
+.bcs-btn.primary kbd {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(9, 22, 33, 0.55);
+  border: 1px solid rgba(255, 245, 214, 0.35);
+  font-size: 11px;
+  font-family: var(--font-sans);
+}
+.bcs-warn {
+  margin-left: 4px;
+  font-size: 10.5px;
+  color: #ffd865;
+  font-weight: 500;
+}
+.bcs-dismiss {
+  background: transparent;
+  border: none;
+  color: rgba(255, 245, 214, 0.55);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.bcs-dismiss:hover { color: #fff5d6; }
+
+/* 3. Sanctum Courtyard Corner Nav, On-Demand Guide & Pre-Departure Whisper */
+#sanctum-corner-nav {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 54;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#sanctum-corner-nav[hidden] { display: none !important; }
+.sanctum-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border-radius: 5px;
+  background: rgba(9, 22, 33, 0.90);
+  border: 1px solid rgba(226, 195, 147, 0.42);
+  color: #fff5d6;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(4, 10, 16, 0.55);
+  transition: border-color 140ms, background 140ms;
+}
+.sanctum-chip-btn:hover,
+.sanctum-chip-btn.active {
+  border-color: #99e5db;
+  background: rgba(16, 46, 56, 0.94);
+}
+.sanctum-chip-btn.primary {
+  border-color: #e2c393;
+  background: linear-gradient(135deg, rgba(164, 57, 43, 0.92), rgba(110, 34, 26, 0.95));
+  color: #fff5d6;
+}
+.sanctum-badge-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #a4392b;
+  color: #fff5d6;
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+
+#sanctum-guide-bar {
+  position: fixed;
+  right: 20px;
+  bottom: 70px;
+  z-index: 55;
+  width: min(440px, calc(100vw - 36px));
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: rgba(9, 22, 33, 0.95);
+  border: 1px solid rgba(226, 195, 147, 0.45);
+  box-shadow: 0 16px 40px rgba(3, 9, 15, 0.75);
+  color: #fff5d6;
+}
+#sanctum-guide-bar[hidden] { display: none !important; }
+.sg-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(226, 195, 147, 0.22);
+}
+.sg-head strong {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  color: #e2c393;
+}
+.sg-head span {
+  font-size: 11px;
+  color: rgba(255, 245, 214, 0.65);
+  flex: 1;
+}
+.sg-close {
+  background: transparent;
+  border: 1px solid rgba(226, 195, 147, 0.28);
+  border-radius: 4px;
+  color: #fff5d6;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.sg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sg-zone-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 5px;
+  background: rgba(14, 38, 49, 0.85);
+  border: 1px solid rgba(153, 229, 219, 0.26);
+  color: #fff5d6;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms, background 140ms;
+}
+.sg-zone-btn:hover {
+  border-color: #99e5db;
+  background: rgba(22, 58, 70, 0.92);
+}
+.sg-zone-btn strong {
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  color: #e2c393;
+}
+.sg-zone-btn small {
+  font-size: 10.5px;
+  color: #99e5db;
+}
+.sg-unlock-note {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(226, 195, 147, 0.2);
+  font-size: 10.5px;
+  color: rgba(255, 245, 214, 0.68);
+}
+
+#sanctum-whisper-note {
+  position: fixed;
+  right: 20px;
+  top: 74px;
+  z-index: 52;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(440px, calc(100vw - 40px));
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: rgba(9, 22, 33, 0.88);
+  border: 1px solid rgba(226, 195, 147, 0.34);
+  border-left: 3px solid #99e5db;
+  color: #fff5d6;
+  font-size: 12px;
+}
+#sanctum-whisper-note[hidden] { display: none !important; }
+.sw-tag {
+  font-family: var(--font-serif);
+  color: #e2c393;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sw-text {
+  color: rgba(255, 245, 214, 0.88);
+  line-height: 1.4;
+}
+.sw-go {
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: rgba(24, 62, 74, 0.85);
+  border: 1px solid rgba(153, 229, 219, 0.45);
+  color: #99e5db;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sw-close {
+  background: transparent;
+  border: none;
+  color: rgba(255, 245, 214, 0.5);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* 4. Dojo & Defense Floating Tactical Bars (Active ONLY in dojo / defense) */
+#sanctum-dojo-bar,
+#defense-interwave-bar {
+  position: fixed;
+  left: 50%;
+  top: 76px;
+  transform: translateX(-50%);
+  z-index: 56;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 7px 14px;
+  border-radius: 6px;
+  background: rgba(9, 22, 33, 0.92);
+  border: 1px solid rgba(153, 229, 219, 0.42);
+  box-shadow: 0 10px 26px rgba(4, 11, 18, 0.65);
+  color: #fff5d6;
+  font-size: 12px;
+}
+#sanctum-dojo-bar[hidden],
+#defense-interwave-bar[hidden] { display: none !important; }
+
+/* 5. Unified Artisan Workbench Layout (Left Visual Stage / Right Step / Bottom Ledger) */
+.wb-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #fff5d6;
+}
+.wb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(226, 195, 147, 0.26);
+}
+.wb-header h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  color: #fff5d6;
+  letter-spacing: 2px;
+}
+.wb-header small {
+  display: block;
+  font-size: 11px;
+  color: #e2c393;
+  letter-spacing: 1px;
+}
+.wb-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wb-tab-btn {
+  padding: 6px 13px;
+  border-radius: 4px;
+  background: rgba(11, 30, 42, 0.85);
+  border: 1px solid rgba(226, 195, 147, 0.25);
+  color: rgba(255, 245, 214, 0.78);
+  font-family: var(--font-serif);
+  font-size: 13px;
+  cursor: pointer;
+}
+.wb-tab-btn.active {
+  border-color: #99e5db;
+  background: rgba(24, 62, 74, 0.92);
+  color: #fff5d6;
+  box-shadow: inset 0 -2px 0 #e2c393;
+}
+.wb-split {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.15fr) minmax(260px, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.wb-stage-pane {
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #07131d;
+  border: 1px solid rgba(226, 195, 147, 0.30);
+  min-height: 248px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.wb-stage-pane img.wb-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.92;
+}
+.wb-stage-pane canvas {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 260px;
+  display: block;
+}
+.wb-stage-caption {
+  position: relative;
+  z-index: 3;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(9, 22, 33, 0) 0%, rgba(9, 22, 33, 0.92) 45%);
+  font-size: 12px;
+  color: #fff5d6;
+}
+.wb-step-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: rgba(11, 30, 42, 0.84);
+  border: 1px solid rgba(153, 229, 219, 0.22);
+}
+.wb-ledger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: rgba(9, 22, 33, 0.94);
+  border: 1px solid rgba(226, 195, 147, 0.36);
+  font-variant-numeric: tabular-nums;
+}
+.wb-ledger-flow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.wb-ledger-arrow {
+  color: #e2c393;
+  font-weight: 700;
+}
+
+/* Artisan Craft Specific Controls */
+.forge-seg-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.forge-seg-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 8px;
+  border-radius: 5px;
+  background: rgba(9, 22, 33, 0.88);
+  border: 1px solid rgba(226, 195, 147, 0.30);
+  color: #fff5d6;
+  cursor: pointer;
+}
+.forge-seg-btn.selected {
+  border-color: #99e5db;
+  background: rgba(24, 62, 74, 0.92);
+}
+.forge-seg-btn.flat {
+  border-color: rgba(153, 229, 219, 0.55);
+  color: #99e5db;
+}
+.forge-seg-btn.overforged {
+  border-color: rgba(255, 100, 113, 0.72);
+  color: #ff9a9e;
+}
+.forge-seg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Gourd Soak Physical Shelf */
+.gourd-slot-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gourd-slot-pill {
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(9, 22, 33, 0.86);
+  border: 1px solid rgba(226, 195, 147, 0.36);
+  color: #fff5d6;
+  font-size: 12px;
+  cursor: pointer;
+}
+.gourd-slot-pill.active {
+  border-color: #99e5db;
+  background: rgba(22, 58, 68, 0.92);
+}
+
+/* Loot & Bag Unified Triage */
+.loot-triage-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) minmax(280px, 1.15fr);
+  gap: 12px;
+}
+.loot-list-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+.loot-row-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: rgba(9, 22, 33, 0.84);
+  border: 1px solid rgba(226, 195, 147, 0.22);
+  color: #fff5d6;
+  cursor: pointer;
+  text-align: left;
+}
+.loot-row-btn.active {
+  border-color: #99e5db;
+  background: rgba(22, 58, 70, 0.92);
+}
+.loot-row-btn.overflow {
+  border-color: rgba(255, 161, 76, 0.55);
+}
+
+/* Volume-End Single Page Recap Tabs */
+.recap-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.recap-epilogue-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(9, 22, 33, 0.78);
+  border: 1px solid rgba(226, 195, 147, 0.25);
+}
+.recap-epilogue-line {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.recap-epilogue-line img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(226, 195, 147, 0.45);
+  flex-shrink: 0;
+}
+
+/* Responsive Compact Adjustments (1280x720 & Narrow Windows) */
+@media (max-width: 1120px) {
+  .wb-split,
+  .loot-triage-grid {
+    grid-template-columns: 1fr;
+  }
+  #battle-clear-strip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    bottom: 84px;
+  }
+  #combo-rank-seal {
+    bottom: 122px !important;
+  }
+}

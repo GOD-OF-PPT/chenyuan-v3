@@ -491,14 +491,25 @@
 
   // 4. Pillar 3: Lingxiao Celestial Warship Orbital Strike (`听雨凌霄仙舟·天基齐射`) & Jiuzhou Spirit-Vein Expedition Sandbox (`九州灵脉远征沙盘`)
   const EXPEDITION_NODES = [
-    { id: "qinglan_vein",  name: "青岚灵泉矿脉", art: "arena_sanctum_hub",    stoneRate: 18, desc: "每轮产出灵石+18 · 宗门护道青雷支援" },
-    { id: "qingyun_peak",  name: "青云古剑仙台", art: "arena_sect",    stoneRate: 26, desc: "每轮产出灵石+26 · 飞剑天基协同剑雨" },
-    { id: "zhaoying_lake", name: "照影玄冰灵渊", art: "arena_secret",  stoneRate: 34, desc: "每轮产出灵石+34 · 寒魄护道冰雷震慑" },
-    { id: "suoyao_altar",  name: "锁妖古塔灵枢", art: "arena_tower",   stoneRate: 42, desc: "每轮产出灵石+42 · 高概率凝结鸿蒙星魄" },
-    { id: "jiuxiao_sky",   name: "九霄星河天脉", art: "arena_terrace", stoneRate: 56, desc: "每轮产出灵石+56 · 必凝鸿蒙星魄与紫霄神雷" }
+    { id: "qinglan_vein",  name: "青岚灵泉矿脉", art: "arena_sanctum_hub", stoneRate: 18, desc: "基础每轮 6 灵石 · 宗门护道青雷支援" },
+    { id: "qingyun_peak",  name: "青云古剑仙台", art: "arena_sect",        stoneRate: 26, desc: "基础每轮 9 灵石 · 飞剑天基协同支援" },
+    { id: "zhaoying_lake", name: "照影玄冰灵渊", art: "arena_secret",      stoneRate: 34, desc: "基础每轮 12 灵石 · 寒魄雷援协同" },
+    { id: "suoyao_altar",  name: "锁妖古塔灵枢", art: "arena_tower",       stoneRate: 42, desc: "基础每轮 15 灵石 · 共享星魄池凝结" },
+    { id: "jiuxiao_sky",   name: "九霄星河天脉", art: "arena_terrace",     stoneRate: 56, desc: "基础每轮 20 灵石 · 高额灵石与雷援压制" }
   ];
   const EXPEDITION_BANKED_STONES_CAP = 600;
   const EXPEDITION_BANKED_STARS_CAP = 5;
+  const EXPEDITION_AID_PREFS = [
+    { id: "nearest_threat",  label: "优先近身威胁", desc: "锁定距你最近的妖敌落雷解围" },
+    { id: "shield_priority", label: "优先护盾目标", desc: "优先轰击带护盾/金身的强敌" },
+    { id: "locked_target",   label: "优先当前锁定", desc: "优先协同打击你正在集火的目标" }
+  ];
+
+  function computeExpeditionNodeCycleStones(g, nd) {
+    if (!nd) return 0;
+    const syn = getExpeditionNodeStageSynergy(g, nd.id);
+    return Math.round(nd.stoneRate * 0.35 * syn.mult);
+  }
 
   const GARRISON_ROSTER = [
     { id: "shen",    name: "沈清禾",   role: "青云药庐 · 悬壶医修" },
@@ -547,10 +558,12 @@
     ex.bankedStars = Math.min(EXPEDITION_BANKED_STARS_CAP, Math.max(0, Math.floor(num(ex.bankedStars, 0))));
     ex.supportThunderCount = Math.max(0, Math.floor(num(ex.supportThunderCount, 0)));
     ex.tickTimer = Math.max(0, Math.min(EXPEDITION_YIELD_SEC, num(ex.tickTimer, EXPEDITION_YIELD_SEC)));
+    const validPrefs = new Set(["nearest_threat", "shield_priority", "locked_target"]);
+    ex.aidTargetPref = validPrefs.has(ex.aidTargetPref) ? ex.aidTargetPref : "nearest_threat";
     return ex;
   }
 
-  function assignExpeditionNode(g, nodeId, heroId) {
+  function assignExpeditionNode(g, nodeId, heroId, opts = {}) {
     if (!g) return { ok: false, reason: "no_game" };
     if (!guardNotInTribulation("调遣远征驻防")) return { ok: false, reason: "tribulation" };
     if (!guardNotPracticeMode("调遣远征驻防")) return { ok: false, reason: "practice_mode" };
@@ -566,17 +579,24 @@
     const hero = GARRISON_ROSTER.find(h => h.id === heroId);
     if (!hero) return { ok: false, reason: "invalid_hero" };
     if (!isGarrisonHeroUnlocked(g, heroId)) {
-      showToast(`🔒 【${hero.name}】${getGarrisonHeroLockReason(g, heroId)}，无法派遣驻防！`);
+      showToast(`【${hero.name}】${getGarrisonHeroLockReason(g, heroId)}，暂无法派遣驻防`);
       return { ok: false, reason: "unbonded" };
     }
     const conflictNode = EXPEDITION_NODES.find(n => n.id !== nodeId && ex.assignments[n.id] === heroId);
     if (conflictNode) {
-      showToast(`⚠ 【${hero.name}】正驻防于【${conflictNode.name}】，每位故人限驻守 1 处灵脉，请先撤防再改派！`);
+      if (opts && opts.forceSwap) {
+        delete ex.assignments[conflictNode.id];
+        ex.assignments[nodeId] = heroId;
+        saveGame();
+        showToast(`已将【${hero.name}】由【${conflictNode.name}】改派至【${node.name}】`);
+        return { ok: true, action: "redeployed", fromNodeId: conflictNode.id };
+      }
+      showToast(`【${hero.name}】正驻守【${conflictNode.name}】，可点击改派一键调离`);
       return { ok: false, reason: "already_assigned", existingNodeId: conflictNode.id };
     }
     ex.assignments[nodeId] = heroId;
     saveGame();
-    showToast(`⛵ 已委派【${hero.name}】驻防【${node.name}】！`);
+    showToast(`已委派【${hero.name}】驻防【${node.name}】`);
     return { ok: true, action: "assigned" };
   }
 
@@ -636,32 +656,52 @@
     if (!guardEcosystemAccess("vein_expedition")) return;
     notifyUnlockCardTried("expedition");
     closeDrawer();
+    if (typeof openSanctumWorkbench === "function") {
+      openSanctumWorkbench("council_hall", "expedition");
+      return;
+    }
     const ex = ensureExpeditionState(game);
-    const activeCnt = Object.values(ex.assignments || {}).filter(Boolean).length;
+    const activeNodes = EXPEDITION_NODES.filter(nd => ex.assignments && ex.assignments[nd.id] && isGarrisonHeroUnlocked(game, ex.assignments[nd.id]));
+    const activeCnt = activeNodes.length;
     const vaultEmpty = ex.bankedStones <= 0 && ex.bankedStars <= 0;
-    const vaultFull = ex.bankedStones >= EXPEDITION_BANKED_STONES_CAP;
+    const sb = getSanctumBonuses(game);
+    const cloudMult = game.cloudSeaCleared ? 1.15 : 1.0;
+    const claimStones = Math.round((ex.bankedStones || 0) * sb.expMult * cloudMult);
+    const claimStars = Math.round((ex.bankedStars || 0) * (sb.expMult >= 1.4 ? 1.5 : 1));
+    const perCycleStones = activeNodes.reduce((s, nd) => s + computeExpeditionNodeCycleStones(game, nd), 0);
 
     openModal(`
-      <div class="drawer-mural-banner" style="height:86px;">
-        <img src="${ART.warship_lingxiao_ark}" alt="九州灵脉远征沙盘" style="object-fit:contain;background:radial-gradient(circle,#163844,#07131a);" />
+      <div class="drawer-mural-banner" style="height:96px;">
+        <img src="${ART.ui_workbench_council_map || ART.warship_lingxiao_ark}" alt="九州灵脉远征舆图" />
         <div class="drawer-mural-overlay">
           <div>
-            <span class="cinnabar-seal">仙门母舰 · 灵脉驻防</span>
-            <h2 style="font-family:var(--font-serif);font-size:19.5px;color:var(--gold-bright);margin-top:2px;">⛵ 九州灵脉远征驻防沙盘 · 护道雷援</h2>
+            <span class="cinnabar-seal">议事堂 · 九州远征</span>
+            <h2 style="font-family:var(--font-serif);font-size:19.5px;color:var(--gold-bright);margin-top:2px;">九州灵脉驻防沙盘 · 护道雷援</h2>
           </div>
-          <button type="button" class="btn-ghost" data-modal-close="1">返回道场 ✕</button>
+          <button type="button" class="btn-ghost" data-modal-close="1">收卷 ✕</button>
         </div>
       </div>
 
-      <div class="jade-card" style="flex-direction:row;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <div>
-          <strong style="font-size:13px;color:#80ffea;">驻防队伍：${activeCnt} / 5 处灵脉 · 待领军资：<span style="color:#ffe28a;">${num(ex.bankedStones)} / ${EXPEDITION_BANKED_STONES_CAP} 灵石</span> + <span style="color:#d69eff;">${num(ex.bankedStars)} / ${EXPEDITION_BANKED_STARS_CAP} 鸿蒙星魄</span>${vaultFull ? ` <span class="tag-chip done" style="font-size:9.5px;">已满仓</span>` : ""}${game.cloudSeaCleared ? ` <span class="tag-chip mythic" style="font-size:9.5px;">☁ 破云印 +15%</span>` : ""}</strong>
-          <div style="font-size:10.5px;color:var(--text-sub);">仅在非洞府秘境战斗中累积产出（仓库上限 ${EXPEDITION_BANKED_STONES_CAP} 灵石 / ${EXPEDITION_BANKED_STARS_CAP} 星魄）；对应秘境通关 +15%、三星 +30% 灵脉共鸣（不锁节点），每 ${EXPEDITION_AID_SEC} 秒雷援，每 ${EXPEDITION_YIELD_SEC} 秒结算产出。</div>
+      <div class="wb-ledger">
+        <div class="wb-ledger-cell"><span>驻防规模</span><strong>${activeCnt} / 5 灵脉 · 每 ${EXPEDITION_YIELD_SEC} 秒 +${perCycleStones} 灵石</strong></div>
+        <div class="wb-ledger-cell"><span>待领 → 实得入库</span><strong>${num(ex.bankedStones)} → ${claimStones} 灵石 · ${num(ex.bankedStars)} → ${claimStars} 星魄</strong></div>
+        <div class="wb-ledger-cell"><span>仓库容量与状态</span><strong>${num(ex.bankedStones)}/${EXPEDITION_BANKED_STONES_CAP} 石 · ${num(ex.bankedStars)}/${EXPEDITION_BANKED_STARS_CAP} 星</strong></div>
+      </div>
+
+      <div class="jade-card" style="padding:9px 12px;gap:6px;">
+        <div style="font-size:11.5px;color:#d6ebe6;">
+          ${arena && arena.sanctumMode ? "当前位于洞府：远征仅在秘境交战中推进，下次出征继续累计。" : "当前处于秘境：交战期间自动推进军资与护道雷援。"}
+          全队列每 ${EXPEDITION_YIELD_SEC} 秒共享 1 次 25% 鸿蒙星魄检定；每 ${EXPEDITION_AID_SEC} 秒触发 1 次护道雷援。
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" id="btn-claim-expedition" class="btn-gold" style="padding:6px 13px;font-size:11.5px;" data-action="claim-expedition" ${vaultEmpty ? "disabled" : ""}>🎁 一键征收远征军资</button>
-          <button type="button" id="btn-exp-goto-starchart" class="btn-ghost" style="padding:6px 11px;font-size:11.5px;border-color:rgba(214,158,255,0.55);color:#e8c8ff;" data-action="open-star-chart">🌟 周天星图</button>
-          <button type="button" class="btn-jade" style="padding:6px 12px;font-size:11.5px;" data-action="cast-warship-from-modal">⛵ 呼叫仙舟轰炸</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+            <span style="font-size:11px;color:var(--text-sub);">雷援优先目标：</span>
+            ${EXPEDITION_AID_PREFS.map(pf => `<button type="button" class="wb-tab-btn ${ex.aidTargetPref === pf.id ? "active" : ""}" data-exp-aid-pref="${pf.id}" data-tip="${escTip(pf.label, pf.desc)}">${pf.label}</button>`).join("")}
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btn-claim-expedition" class="btn-gold" style="padding:6px 13px;font-size:11.5px;" data-action="claim-expedition" ${vaultEmpty ? "disabled" : ""}>一键征收军资</button>
+            <button type="button" id="btn-exp-goto-starchart" class="btn-ghost" style="padding:6px 11px;font-size:11.5px;" data-action="open-star-chart">周天星图</button>
+          </div>
         </div>
       </div>
 
@@ -669,6 +709,7 @@
         ${EXPEDITION_NODES.map(nd => {
           const curHero = (ex.assignments && ex.assignments[nd.id]) || "";
           const syn = getExpeditionNodeStageSynergy(game, nd.id);
+          const cyc = computeExpeditionNodeCycleStones(game, nd);
           return `<div class="expedition-node-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
               <div style="display:flex;align-items:center;gap:7px;">
@@ -678,7 +719,7 @@
                     <strong style="font-size:12px;color:var(--gold-bright);">${nd.name}</strong>
                     <span class="tag-chip ${syn.tier === "full_star" ? "mythic" : syn.tier === "cleared" ? "done" : ""}" style="font-size:9px;" data-exp-synergy="${nd.id}">${escapeHtml(syn.label)}</span>
                   </div>
-                  <div style="font-size:9.8px;color:#9effec;">${nd.desc}</div>
+                  <div style="font-size:10px;color:#9effec;">每周期实得 +${cyc} 灵石（基础 ${nd.stoneRate} × 0.35 × ${syn.mult.toFixed(2)}）</div>
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:4px;">
@@ -687,15 +728,15 @@
               </div>
             </div>
             <select class="workshop-select" data-exp-node="${nd.id}">
-              <option value="" ${!curHero ? "selected" : ""}>— 未委派驻守弟子 —</option>
+              <option value="" ${!curHero ? "selected" : ""}>— 未委派驻守人选 —</option>
               ${GARRISON_ROSTER.map(h => {
                 const unlocked = isGarrisonHeroUnlocked(game, h.id);
                 const stationedElsewhere = EXPEDITION_NODES.find(other => other.id !== nd.id && ex.assignments[other.id] === h.id);
-                const optDisabled = (!unlocked || !!stationedElsewhere) && curHero !== h.id;
+                const optDisabled = !unlocked && curHero !== h.id;
                 const label = !unlocked
-                  ? `🔒 ${h.name}（${getGarrisonHeroLockReason(game, h.id)}）`
+                  ? `${h.name}（未解锁：${getGarrisonHeroLockReason(game, h.id)}）`
                   : stationedElsewhere
-                    ? `${h.name}（已驻防：${stationedElsewhere.name}）`
+                    ? `${h.name}（正在 ${stationedElsewhere.name}，选此将直接改派）`
                     : `驻守：${h.name}（${h.role}）`;
                 return `<option value="${h.id}" ${curHero === h.id ? "selected" : ""} ${optDisabled ? "disabled" : ""}>${label}</option>`;
               }).join("")}
@@ -1104,12 +1145,24 @@
           }
         }
         if (support) {
-          const foe = arena.enemies.find(e => e.hp > 0 && !e.isDummy && !e.isTreasure);
+          const liveFoes = arena.enemies.filter(e => e.hp > 0 && !e.isDummy && !e.isTreasure);
+          let foe = null;
+          if (liveFoes.length) {
+            if (ex.aidTargetPref === "locked_target" && duelControl && duelControl.locked && duelControl.subject && duelControl.subject.hp > 0 && liveFoes.includes(duelControl.subject)) {
+              foe = duelControl.subject;
+            } else if (ex.aidTargetPref === "shield_priority") {
+              foe = liveFoes.find(e => (e.wardHp || 0) > 0 || (e.frontShieldHp || 0) > 0) || liveFoes[0];
+            } else {
+              foe = liveFoes.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+            }
+          }
           if (foe) {
             ex.supportThunderCount = (ex.supportThunderCount || 0) + 1;
             arena.skyBolts.push({ x: foe.x, y: foe.y, t: 0, color: "#80ffea" });
             damageEnemy(foe, Math.round(st.atk * (0.52 + activeNodes.length * 0.12)), false, 10, 0, 2, false);
-            addFloat(`⚡ 九州驻防 · 仙门护道雷援！`, foe.x, foe.y - 58, "#80ffea", 14, true);
+            if (typeof getBattleScenePhase !== "function" || getBattleScenePhase() !== "counter_urgent") {
+              addFloat("护道雷援", foe.x, foe.y - 54, "#80ffea", 13, false);
+            }
           }
         }
       }
@@ -1520,8 +1573,21 @@
     if (act === "hub") {
       if (!guardNotInTribulation("往返洞府与秘境")) return;
       closeDrawer();
-      if (arena.sanctumMode) initArenaStage(arena.stageIdx, false);
-      else enterSanctumHub();
+      if (arena.sanctumMode) {
+        if (arena.sanctumScene === "dojo" && typeof exitSanctumDojoScene === "function") {
+          exitSanctumDojoScene({ confirmKeep: false });
+          return;
+        }
+        initArenaStage(arena.stageIdx, false);
+      } else if (arena.dungeonMap && !arena.towerMode && !arena.spireMode && arena.stageIdx >= 0 && game && game.openingChoice) {
+        if (typeof openReturnSanctumConfirmModal === "function") {
+          openReturnSanctumConfirmModal();
+        } else {
+          enterSanctumHub();
+        }
+      } else {
+        enterSanctumHub();
+      }
       return;
     }
     if (act === "telemetry") {
@@ -1560,70 +1626,111 @@
     if (arena.inputBuffer?.length) duelControl.flush(dt);
   }
 
-  // Interactive Destructible Battlefield Hazards & Five-Elements Reaction System
-  function spawnStageInteractiveHazards() {
+  // V6.0 Tactical Room Layout Builder (Replaces cluttered uniform hazard spawning)
+  function spawnRoomTacticalLayout(roomType = "outpost", stageIdx = arena.stageIdx) {
     const canvas = document.getElementById("fx-canvas");
-    const w = canvas.width || 1440, h = canvas.height || 900;
+    const w = (canvas && canvas.width) || 1440, h = (canvas && canvas.height) || 900;
     arena.waterPools = [];
     arena.fireZones = [];
-    if (arena.sanctumMode || (arena.stageIdx === 0 && !game.openingChoice)) return;
+    arena.deferredRoomProps = [];
+    if (!game || arena.sanctumMode || (stageIdx === 0 && !game.openingChoice)) return;
 
-    // 1. Conductive Spirit Spring Water Pools (`灵泉水洼`: Reacts with Lightning -> Electro-Paralysis, Frost -> Ice Field)
-    const wp1 = clampToPlaza(w * 0.46, h * 0.61, w, h);
-    const wp2 = clampToPlaza(w * 0.58, h * 0.45, w, h);
-    arena.waterPools.push({ x: wp1.x, y: wp1.y, r: 78, electroTimer: 0, frozenTimer: 0, tickCd: 0 });
-    if (arena.stageIdx === 2 || arena.waveIdx >= 1 || arena.towerMode) {
-      arena.waterPools.push({ x: wp2.x, y: wp2.y, r: 72, electroTimer: 0, frozenTimer: 0, tickCd: 0 });
-    }
-
-    // 2. Destructible Elemental Terrain Props (`玄冰灵晶簇 / 古剑残碑 / 丹火赤铜炉`)
     const st = getCombatStats(game);
     const propHp = Math.max(45, Math.round(st.atk * 2.4));
-    arena.props = arena.props.filter(p => !p.destructible || p.kind === "ward_pylon" || p.kind === "rough_jade");
+    arena.props = arena.props.filter(p => !p.destructible || p.kind === "ward_pylon");
 
-    const pFrost = clampToPlaza(w * 0.45, h * 0.59, w, h);
-    arena.props.push({
-      id: "haz_frost_" + Math.random().toString(36).slice(2, 7),
-      kind: "frost_crystal", destructible: true, art: "prop_frost_crystal",
-      name: "玄冰灵晶簇", badge: "击碎冻结群妖 · 凝寒泉",
-      x: pFrost.x, y: pFrost.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0
-    });
-
-    const pSword = clampToPlaza(w * 0.56, h * 0.65, w, h);
-    arena.props.push({
-      id: "haz_sword_" + Math.random().toString(36).slice(2, 7),
-      kind: "sword_remnant", destructible: true, art: "relic_frost_sword",
-      name: "古剑残碑", badge: "击碎迸发八方剑罡 · 补剑意",
-      x: pSword.x, y: pSword.y, r: 32, hp: propHp, maxHp: propHp, hitFlash: 0
-    });
-
-    if (arena.stageIdx !== 2) {
-      const pFire = clampToPlaza(w * 0.55, h * 0.42, w, h);
+    if (roomType === "outpost") {
+      // Pure combat opening: zero distracting mid-combat obstacles! Post-clear edge cache only.
+      if (!arena.bossRush && !arena.towerMode && !arena.spireMode) {
+        const cPos = clampToPlaza(w * 0.66, h * 0.36, w, h);
+        arena.deferredRoomProps.push({
+          id: "post_cache_" + Math.random().toString(36).slice(2, 7),
+          kind: "search_cache", destructible: false, art: "world_prop_search_cache",
+          name: "战后秘匣", badge: "点击/Enter 开启本房藏匣",
+          x: cPos.x, y: cPos.y, r: 34, progress: 0
+        });
+      }
+    } else if (roomType === "elite_loot") {
+      // Upper-flank destructible sword remnant during combat; rough jade emerges ONLY after clear.
+      const pSword = clampToPlaza(w * 0.53, h * 0.38, w, h);
       arena.props.push({
+        id: "haz_sword_" + Math.random().toString(36).slice(2, 7),
+        kind: "sword_remnant", destructible: true, art: "world_prop_sword_remnant",
+        name: "古剑残碑", badge: "击碎迸发八方剑罡 · 补剑意",
+        x: pSword.x, y: pSword.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0
+      });
+      if (!arena.bossRush && !isPracticeModeActive()) {
+        const jPos = clampToPlaza(w * 0.38, h * 0.37, w, h);
+        arena.deferredRoomProps.push({
+          id: "post_jade_" + Math.random().toString(36).slice(2, 7),
+          kind: "rough_jade", destructible: true, art: "item_rough_jade",
+          name: "太初剑意原石", badge: "斩裂开玉 · 领悟免费大道法则",
+          x: jPos.x, y: jPos.y, r: 30, hp: Math.max(24, Math.round(st.atk * 1.1)), maxHp: Math.max(24, Math.round(st.atk * 1.1)), hitFlash: 0
+        });
+      }
+    } else if (roomType === "elemental_vault") {
+      // Tactical elemental reaction playground: 1 conductive water pool + 1 stage-matched elemental crystal/brazier + edge stele
+      const wp1 = clampToPlaza(w * 0.50, h * 0.56, w, h);
+      arena.waterPools.push({ x: wp1.x, y: wp1.y, r: 82, electroTimer: 0, frozenTimer: 0, tickCd: 0 });
+      const useFrost = stageIdx === 2 || stageIdx === 0;
+      const ePos = clampToPlaza(w * 0.62, h * 0.44, w, h);
+      arena.props.push(useFrost ? {
+        id: "haz_frost_" + Math.random().toString(36).slice(2, 7),
+        kind: "frost_crystal", destructible: true, art: "prop_frost_crystal",
+        name: "玄冰灵晶簇", badge: "击碎凝冰控场 · 冻结水洼",
+        x: ePos.x, y: ePos.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0
+      } : {
         id: "haz_fire_" + Math.random().toString(36).slice(2, 7),
         kind: "fire_brazier", destructible: true, art: "furnace",
         name: "丹火赤铜炉", badge: "击碎燃起丹炎火海",
-        x: pFire.x, y: pFire.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0
+        x: ePos.x, y: ePos.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0
       });
+      const sPos = clampToPlaza(w * 0.33, h * 0.67, w, h);
+      arena.props.push({
+        id: "elem_stele_" + Math.random().toString(36).slice(2, 7),
+        kind: "elem_stele", destructible: false, art: "prop_element_stele",
+        name: "五行阵眼碑", badge: "按 Enter 催动灵阵增幅",
+        x: sPos.x, y: sPos.y, r: 34, progress: 0
+      });
+      if (!arena.bossRush && !arena.towerMode && !arena.spireMode) {
+        const cPos = clampToPlaza(w * 0.67, h * 0.35, w, h);
+        arena.deferredRoomProps.push({
+          id: "post_cache_" + Math.random().toString(36).slice(2, 7),
+          kind: "search_cache", destructible: false, art: "world_prop_search_cache",
+          name: "五行秘藏匣", badge: "点击/Enter 开启秘宝藏匣",
+          x: cPos.x, y: cPos.y, r: 34, progress: 0
+        });
+      }
+    } else if (roomType === "vanguard_clash") {
+      // Wide unobstructed central dueling ground + 1 flank sword-glide zipline
+      if (!arena.bossRush) {
+        const pZip = clampToPlaza(w * 0.34, h * 0.68, w, h);
+        arena.props.push({
+          id: "ravine_zip_" + Math.random().toString(36).slice(2, 7),
+          kind: "ravine_zipline", destructible: false, art: "prop_guardian_sword_pylon",
+          name: "御剑流光索道台", badge: "按 Enter / F 飞渡切入 · 剑威+25%",
+          x: pZip.x, y: pZip.y, r: 36, progress: 0
+        });
+      }
     }
+    if (typeof validateRoomPropSpacing === "function") {
+      validateRoomPropSpacing(arena.props, w, h, { clearLaneY: h * 0.56, laneX0: w * 0.25, laneX1: w * 0.72 });
+    }
+  }
 
-    // 3. V20 Cracked Five-Elements Bagua Secret Grotto Wall (`五行八卦破壁秘窟`) & Sword-Glide Ravine Zipline (`御剑流光索道`)!
-    if (!arena.bossRush) {
-      const pBagua = clampToPlaza(w * 0.64, h * 0.35, w, h);
-      arena.props.push({
-        id: "bagua_wall_" + Math.random().toString(36).slice(2, 7),
-        kind: "bagua_secret_wall", destructible: true, art: "prop_bagua_secret_gate",
-        name: "五行八卦秘窟封壁", badge: "击碎破壁 · 开启上古仙人藏宝室与满状态太初灵泉！",
-        x: pBagua.x, y: pBagua.y, r: 44, hp: Math.round(propHp * 1.15), maxHp: Math.round(propHp * 1.15), hitFlash: 0
-      });
-      const pZip = clampToPlaza(w * 0.34, h * 0.63, w, h);
-      arena.props.push({
-        id: "ravine_zip_" + Math.random().toString(36).slice(2, 7),
-        kind: "ravine_zipline", destructible: false, art: "prop_guardian_sword_pylon",
-        name: "御剑流光索道台", badge: "点击/Enter 或按 F 御剑飞渡深渊 · 剑威+25%",
-        x: pZip.x, y: pZip.y, r: 36, progress: 0
-      });
+  // Compatibility wrapper for Tower / Spire / BossRush callers
+  function spawnStageInteractiveHazards() {
+    if (arena.towerMode || arena.spireMode) {
+      spawnRoomTacticalLayout((arena.waveIdx || 0) % 2 === 1 ? "elemental_vault" : "vanguard_clash", arena.stageIdx);
+      return;
     }
+    if (arena.bossRush) {
+      arena.waterPools = [];
+      arena.fireZones = [];
+      return;
+    }
+    const curNode = arena.dungeonMap && arena.dungeonMap.nodes ? arena.dungeonMap.nodes[arena.dungeonMap.currentNodeId] : null;
+    spawnRoomTacticalLayout(curNode ? curNode.type : "outpost", arena.stageIdx);
   }
 
   function spawnBossPhase2WardPylons(boss) {
@@ -1718,7 +1825,7 @@
       }
       arena.props.push({
         id: "immortal_spring_" + Date.now(),
-        kind: "immortal_spring", destructible: false, art: "prop_bagua_secret_gate",
+        kind: "immortal_spring", destructible: false, art: "world_prop_immortal_spring",
         name: "上古秘窟 · 太初满灵泉", badge: isPracticeModeActive() ? "点击/Enter 全满气血/仙葫/剑意（练习模式）" : "点击/Enter 全满气血/仙葫/剑意 · 永久剑攻+8！",
         x: pr.x, y: pr.y, r: 46, progress: 0
       });
@@ -1853,12 +1960,16 @@
 
   // F20: Focused Dojo Practice Drills + Ephemeral Training Session + Sandbox-Only 2+1 Slot Prototype (D02/D07)
   const DOJO_MODE_META = Object.freeze({
-    static:              { name: "定身测伤桩", isDrill: false, target: 0, hint: "自由测试连招伤害与 DPS，不产出正式灵石/成就" },
-    gold_parry:          { name: "金芒识破",   isDrill: false, target: 0, hint: "在金芒亮起时按空格或切手右键触发剑反" },
-    red_peril:           { name: "红危凝时",   isDrill: false, target: 0, hint: "在红光【危】闪现瞬间按空格触发太虚凝时" },
-    low_sweep:           { name: "下段踏剑",   isDrill: false, target: 0, hint: "下段地裂横扫时按 Z 凌空踏剑借力" },
+    static:              { name: "定身测伤桩", isDrill: false, target: 0, hint: "自由测试连招伤害、DPS 与临时试装差异" },
+    gold_parry:          { name: "金芒识破",   isDrill: false, target: 0, hint: "金芒亮起时按空格或切手右键触发剑反" },
+    red_peril:           { name: "红危凝时",   isDrill: false, target: 0, hint: "红光【危】闪现瞬间按空格触发太虚凝时" },
+    low_sweep:           { name: "下段踏剑",   isDrill: false, target: 0, hint: "青色地裂横扫时按 Z 凌空踏剑借力" },
     blade_clash:         { name: "拼刀破擒",   isDrill: false, target: 0, hint: "【擒】字亮起时按右键/重击迎击拼刀" },
     mixed_ward:          { name: "五行阵眼",   isDrill: false, target: 0, hint: "击碎阵眼柱与玄冰晶演练破金身逆转天象" },
+    wolf_triple:         { name: "狼王三爪模演", isDrill: false, target: 0, hint: "模拟青岚妖狼王交替金芒扑击与红危重爪" },
+    carp_shield:         { name: "护身碎盾课", isDrill: false, target: 0, hint: "目标常带护盾，练习满印爆剑或龙枪瞬破" },
+    pei_spar:            { name: "裴照三式对练", isDrill: true, target: 3, hint: "与裴照演练 3 轮金芒识破与追击收招" },
+    yan_mirror:          { name: "砚尘镜中复盘", isDrill: true, target: 3, hint: "重放你最近受创的高危招式，完成 3 次成功化解" },
     drill_mark_detonate: { name: "专项 · 叠印爆剑", isDrill: true, target: 3, hint: "普攻叠满 ≥3 层剑印后按右键爆剑碎盾（完成 3 次通关）" },
     drill_dodge_counter: { name: "专项 · 危招识破", isDrill: true, target: 3, hint: "应对金芒/红危交替招式，按空格完成 3 次识破或极限凝时" },
     drill_morph_combo:   { name: "专项 · 连招派生", isDrill: true, target: 3, hint: "左键出招后在连招窗内按右键触发 3 次六象特技派生" }
@@ -1944,7 +2055,7 @@
   }
 
   function isSanctumDojoActive() {
-    return Boolean(arena.sanctumMode && !arena.tribulation && !(arena.sectDefense && arena.sectDefense.active));
+    return Boolean(arena.sanctumMode && arena.sanctumScene === "dojo" && !arena.tribulation && !(arena.sectDefense && arena.sectDefense.active));
   }
 
   function syncDojoTrainingHudVisibility() {
@@ -2031,9 +2142,9 @@
       } else {
         ds.lastFeedback = `剑印仅 ${marks} 层，请先左键叠满 ≥3 层再按右键爆剑！`;
       }
-    } else if (ds.mode === "drill_dodge_counter" && (kind === "parry" || kind === "dodge")) {
+    } else if ((ds.mode === "drill_dodge_counter" || ds.mode === "pei_spar" || ds.mode === "yan_mirror") && (kind === "parry" || kind === "dodge" || kind === "vault")) {
       advance = true;
-      ds.lastFeedback = kind === "parry" ? "✓ 金芒识破成功！" : "✓ 红危太虚凝时成功！";
+      ds.lastFeedback = kind === "parry" ? "金芒识破成功！" : kind === "vault" ? "凌空踏剑借力成功！" : "红危太虚凝时成功！";
     } else if (ds.mode === "drill_morph_combo" && kind === "morph") {
       advance = true;
       ds.lastFeedback = `✓ 六象切手派生【${detail || getCurrentSixAspectSpec().name}】成功！`;
@@ -2101,17 +2212,18 @@
     arena.fireZones = [];
 
     const meta = DOJO_MODE_META[arena.dojoMode] || DOJO_MODE_META.static;
-    const isMarkDrill = arena.dojoMode === "drill_mark_detonate";
+    const isMarkDrill = arena.dojoMode === "drill_mark_detonate" || arena.dojoMode === "carp_shield";
+    const dummyArt = arena.dojoMode === "pei_spar" ? "actor_pei" : arena.dojoMode === "yan_mirror" ? "actor_yan" : "prop_puppet_dummy";
     const dummy = {
       uid: "dojo_dummy_main",
-      id: "puppet", art: "prop_puppet_dummy",
-      name: `试剑木人 · ${meta.name}`,
+      id: "puppet", art: dummyArt,
+      name: arena.dojoMode === "pei_spar" ? "裴照 · 三式馈招" : arena.dojoMode === "yan_mirror" ? "砚尘 · 镜影复盘" : `试剑木人 · ${meta.name}`,
       isBoss: false, isDummy: true, isTreasure: false, enraged: false,
-      mech: null, wardHp: isMarkDrill ? 120 : 0, maxWardHp: isMarkDrill ? 120 : 0, mirrorTimer: 0, blinkCd: 999,
+      mech: null, wardHp: isMarkDrill ? 140 : 0, maxWardHp: isMarkDrill ? 140 : 0, frontShieldHp: arena.dojoMode === "carp_shield" ? 90 : 0, mirrorTimer: 0, blinkCd: 999,
       x: dPos.x, y: dPos.y, vx: 0, vy: 0, kx: 0, ky: 0, sx: 1, sy: 1,
       facing: dPos.x > arena.player.x ? -1 : 1,
       r: 40, hp: 99999, maxHp: 99999, posture: 120, maxPosture: 120,
-      atk: 8, heavy: 12, state: "chase", timer: (arena.dojoMode === "static" || arena.dojoMode === "drill_mark_detonate" || arena.dojoMode === "drill_morph_combo") ? 1.25 : 0.03, windupDur: 0.98,
+      atk: 8, heavy: 12, state: "chase", timer: (arena.dojoMode === "static" || arena.dojoMode === "drill_mark_detonate" || arena.dojoMode === "drill_morph_combo" || arena.dojoMode === "carp_shield") ? 1.25 : 0.03, windupDur: 0.98,
       aimX: arena.player.x, aimY: arena.player.y, attackType: "slam",
       hitFlash: 0, swordMarks: 0, chillTimer: 0, burnTimer: 0, dojoCycle: 0
     };
@@ -2163,7 +2275,11 @@
       if (e.timer <= 0) { e.state = "chase"; e.timer = 0.85; }
       return;
     }
-    if (arena.dojoMode === "static" || arena.dojoMode === "drill_mark_detonate" || arena.dojoMode === "drill_morph_combo") {
+    if (arena.dojoMode === "static" || arena.dojoMode === "drill_mark_detonate" || arena.dojoMode === "drill_morph_combo" || arena.dojoMode === "carp_shield") {
+      if (arena.dojoMode === "carp_shield" && (e.frontShieldHp || 0) <= 0 && (e.wardHp || 0) <= 0) {
+        e.dojoCycle = (e.dojoCycle || 0) + dt;
+        if (e.dojoCycle > 2.2) { e.dojoCycle = 0; e.frontShieldHp = 90; e.wardHp = 140; }
+      }
       e.state = "chase";
       e.perilous = false;
       return;
@@ -2174,11 +2290,24 @@
       if (e.timer <= 0) {
         e.state = "windup";
         e.dojoCycle = (e.dojoCycle || 0) + 1;
-        const isLowMode = arena.dojoMode === "low_sweep";
-        const isClashMode = arena.dojoMode === "blade_clash";
+        let isLowMode = arena.dojoMode === "low_sweep";
+        let isClashMode = arena.dojoMode === "blade_clash";
+        let isPeril = false;
+        if (arena.dojoMode === "pei_spar") {
+          isPeril = false;
+        } else if (arena.dojoMode === "wolf_triple") {
+          isPeril = (e.dojoCycle % 3 === 0);
+        } else if (arena.dojoMode === "yan_mirror") {
+          const rec = arena.yanMirrorReplayKind || (e.dojoCycle % 3 === 1 ? "red" : e.dojoCycle % 3 === 2 ? "low" : "gold");
+          isLowMode = rec === "low";
+          isClashMode = rec === "grab";
+          isPeril = rec === "red";
+        } else {
+          isPeril = (isLowMode || isClashMode) ? false : (arena.dojoMode === "red_peril" ? true : arena.dojoMode === "gold_parry" ? false : (e.dojoCycle % 2 === 0));
+        }
         e.lowSweepWindup = isLowMode;
         e.grabWindup = isClashMode;
-        e.perilous = (isLowMode || isClashMode) ? false : (arena.dojoMode === "red_peril" ? true : arena.dojoMode === "gold_parry" ? false : (e.dojoCycle % 2 === 0));
+        e.perilous = isPeril;
         e.timer = isClashMode ? 1.35 : isLowMode ? 1.05 : (e.perilous ? 1.05 : 0.95);
         e.curWindupTotal = e.timer;
         e.aimX = arena.player.x; e.aimY = arena.player.y;
@@ -2676,6 +2805,15 @@
       seenLifespan75Tip: false,
       vol1PedestalMeta: null,
       vol1Prep: null,
+      passedCutscenes: {},
+      pinnedMaterialId: null,
+      luRouteAdvice: null,
+      meditateGoalMode: "next_breakthrough",
+      meditateTargetXp: 0,
+      savedBuildDrafts: { A: null, B: null },
+      sanctumLastCraftTab: "alchemy",
+      sanctumLastCouncilTab: "scripture",
+      sanctumDefenseTowerPlan: ["guard_core", "intercept_near", "focus_boss"],
       journal: [effCalamity > 0 ? `第 ${(metaState.ascensions || 0) + 1} 世重入红尘，主动点燃【${calSpec.name}】劫火试炼！` : "十八岁山雨倾盆，仗剑踏入青岚破庙。"]
     };
     const st = getCombatStats(g);
@@ -2985,6 +3123,48 @@
           g.seenCutIns[ck] = true;
         }
       });
+    }
+    g.passedCutscenes = {};
+    if (raw.passedCutscenes && typeof raw.passedCutscenes === "object" && !Array.isArray(raw.passedCutscenes)) {
+      Object.keys(raw.passedCutscenes).forEach(pk => {
+        if (typeof pk === "string" && pk.length > 0 && pk.length <= 48 && !UNSAFE_CUTIN_KEYS.has(pk) && raw.passedCutscenes[pk]) {
+          g.passedCutscenes[pk] = true;
+        }
+      });
+    }
+    g.pinnedMaterialId = (typeof raw.pinnedMaterialId === "string" && hasOwn(ITEMS, raw.pinnedMaterialId)) ? raw.pinnedMaterialId : null;
+    if (raw.luRouteAdvice && typeof raw.luRouteAdvice === "object" && !Array.isArray(raw.luRouteAdvice)) {
+      g.luRouteAdvice = {
+        stageIdx: Math.max(0, Math.min(STAGES.length - 1, Math.floor(num(raw.luRouteAdvice.stageIdx, 0)))),
+        text: safeText(raw.luRouteAdvice.text, "").slice(0, 96)
+      };
+    } else {
+      g.luRouteAdvice = null;
+    }
+    g.meditateGoalMode = ["next_breakthrough", "target_xp", "free"].includes(raw.meditateGoalMode) ? raw.meditateGoalMode : "next_breakthrough";
+    g.meditateTargetXp = Math.max(0, Math.floor(num(raw.meditateTargetXp, 0)));
+    g.savedBuildDrafts = { A: null, B: null };
+    if (raw.savedBuildDrafts && typeof raw.savedBuildDrafts === "object" && !Array.isArray(raw.savedBuildDrafts)) {
+      ["A", "B"].forEach(k => {
+        const d = raw.savedBuildDrafts[k];
+        if (d && typeof d === "object" && !Array.isArray(d)) {
+          g.savedBuildDrafts[k] = {
+            name: safeText(d.name, k === "A" ? "方案甲" : "方案乙").slice(0, 24),
+            school: hasOwn(SCHOOLS, d.school) ? d.school : g.school,
+            stance: ["orbit", "focus", "guard"].includes(d.stance) ? d.stance : "orbit",
+            seqEnabled: !!d.seqEnabled,
+            relic: d.relic && hasOwn(RELICS, d.relic) ? d.relic : null
+          };
+        }
+      });
+    }
+    g.sanctumLastCraftTab = ["alchemy", "taixu_alchemy", "forge", "taixu_forge", "gourd", "jade"].includes(raw.sanctumLastCraftTab) ? raw.sanctumLastCraftTab : "alchemy";
+    g.sanctumLastCouncilTab = ["scripture", "bounty", "market", "expedition", "defense"].includes(raw.sanctumLastCouncilTab) ? raw.sanctumLastCouncilTab : "scripture";
+    const validTowerModes = new Set(["guard_core", "intercept_near", "focus_boss"]);
+    if (Array.isArray(raw.sanctumDefenseTowerPlan) && raw.sanctumDefenseTowerPlan.length >= 2) {
+      g.sanctumDefenseTowerPlan = raw.sanctumDefenseTowerPlan.slice(0, 3).map(m => validTowerModes.has(m) ? m : "guard_core");
+    } else {
+      g.sanctumDefenseTowerPlan = ["guard_core", "intercept_near", "focus_boss"];
     }
     const st = getCombatStats(g);
     g.hp = num(g.hp, st.maxHp);

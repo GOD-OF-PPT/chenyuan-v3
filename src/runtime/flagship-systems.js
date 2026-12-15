@@ -437,10 +437,22 @@
     }
   }
 
+  function computeMaxGourdCharges(g) {
+    if (!g) return 5;
+    const sb = typeof getSanctumBonuses === "function" ? getSanctumBonuses(g) : { bonusGourdCharges: 0 };
+    const karmaExtra = Math.max(0, Math.floor(num(g.karmaGourdBonus, 0)));
+    const derived = 5 + (sb.bonusGourdCharges || 0) + karmaExtra;
+    const legacyExisting = (g.gourd && typeof g.gourd.maxCharges === "number") ? Math.floor(g.gourd.maxCharges) : 5;
+    return Math.max(derived, legacyExisting);
+  }
+
   function refillImmortalGourd() {
     if (!game) return;
+    const targetMax = computeMaxGourdCharges(game);
     if (!game.gourd) {
-      game.gourd = { charges: 5, maxCharges: 5, soaks: ["iron_lotus", "samadhi_fire", "parry_brew"], parryChargeProg: 0 };
+      game.gourd = { charges: targetMax, maxCharges: targetMax, soaks: ["iron_lotus", "samadhi_fire", "parry_brew"], parryChargeProg: 0 };
+    } else {
+      game.gourd.maxCharges = targetMax;
     }
     game.gourd.charges = game.gourd.maxCharges;
   }
@@ -595,7 +607,10 @@
     if (opt.drBonus) game.karmaDrBonus = (game.karmaDrBonus || 0) + opt.drBonus;
     if (opt.stones) game.stones += opt.stones;
     if (opt.swordBonus) { game.bonusSwords = (game.bonusSwords || 0) + opt.swordBonus; syncFlyingSwords(); }
-    if (opt.gourdMax && game.gourd) { game.gourd.maxCharges += opt.gourdMax; game.gourd.charges = game.gourd.maxCharges; }
+    if (opt.gourdMax) {
+      game.karmaGourdBonus = (game.karmaGourdBonus || 0) + opt.gourdMax;
+      refillImmortalGourd();
+    }
     if (opt.fillIntent) { arena.swordIntent = 100; arena.bondSynergy = 100; arena.astralEnergy = 100; }
     if (opt.gearSlot) acquireGearItem(rollGearItem(Math.max(2, arena.stageIdx + 1), 3, opt.gearSlot));
     if (opt.bond) {

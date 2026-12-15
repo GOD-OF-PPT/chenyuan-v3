@@ -182,7 +182,7 @@
       if (titanHud) titanHud.classList.remove("active");
       if (climbBtn) climbBtn.classList.remove("active");
       document.getElementById("boss-banner-name").textContent = `护山大阵 · 第 ${sd.wave}/${sd.maxWaves} 波`;
-      document.getElementById("boss-banner-state").textContent = `灵脉 ${Math.ceil(sd.coreHp)}/${sd.maxCoreHp} · 双剑塔协防`;
+      document.getElementById("boss-banner-state").textContent = `灵脉 ${Math.ceil(sd.coreHp)}/${sd.maxCoreHp} · ${sd.towers ? sd.towers.length : 2} 剑塔协防${sd.interwaveTimer > 0 ? ` · 整备 ${sd.interwaveTimer.toFixed(1)}s` : ""}`;
       document.getElementById("boss-hp-fill").style.width = `${Math.max(0, Math.round((sd.coreHp / sd.maxCoreHp) * 100))}%`;
       document.getElementById("boss-posture-fill").style.width = "100%";
     } else {
@@ -218,13 +218,13 @@
         if (regionCardTimer) { clearTimeout(regionCardTimer); regionCardTimer = null; }
         const brPracticePrefix = (arena.bossRush && arena.bossRush.active && (arena.bossRush.practiceMode || (arena.bossRush.startBout && arena.bossRush.startBout > 1))) ? "【练习·无奖】" : "";
         document.getElementById("boss-banner-name").textContent = `${brPracticePrefix}${boss.name}`;
-        const hasPylon = arena.props.some(p => p.kind === "ward_pylon" && p.hp > 0);
+        const pylonCnt = arena.props.filter(p => p.kind === "ward_pylon" && p.hp > 0).length;
         const wpSpecB = BOSS_WEAKPOINTS[boss.id];
         const stunMultTxt = hasLaw(game, "stagger_surge")
           ? `${COMBAT_RULE_PARAMS.laws.stagger_surge.enhancedStunMult}×易伤`
           : `${COMBAT_RULE_PARAMS.laws.stagger_surge.baseStunMult}×易伤`;
-        document.getElementById("boss-banner-state").textContent = hasPylon
-          ? "阵眼金身护体 · 先斩镇妖阵眼柱"
+        document.getElementById("boss-banner-state").textContent = pylonCnt > 0
+          ? `二阶护法阵眼 ×${pylonCnt} · 先破阵眼碎金身`
           : (arena.reversedDomainTimer || 0) > 0
             ? "天象逆转 · 剑威+20% · 攻速+20%"
             : boss.partSevered
@@ -1211,7 +1211,8 @@
         return;
       }
     }
-    setTimeout(() => requestCalmReevaluation(), 0);
+    if (typeof syncPendingRewardsBadge === "function") syncPendingRewardsBadge();
+    if (typeof syncSceneVisualClasses === "function") syncSceneVisualClasses();
   }
 
   function toggleDrawer(tab) {
@@ -3600,11 +3601,7 @@
       openAlchemyBuyConfirmModal(recId, "furnace");
       return;
     }
-    game.stones -= bd.totalStoneCost;
-    Object.entries(rec.inputs).forEach(([k, req]) => {
-      game.inventory[k] = Math.max(0, (game.inventory[k] || 0) - req);
-    });
-
+    // V6: Do NOT deduct materials/stones on needle start so canceling/closing never wastes mats!
     const sb = getSanctumBonuses(game);
     const bonusWidth = (game.perk === "medicine_sage" ? 0.10 : 0) + (currentOmen(game).id === "alchemy_star" ? 0.08 : 0) + (hasLaw(game, "nine_pill") ? 0.08 : 0) + sb.alchemySweetBonus;
     const craftMonths = Math.max(1, Math.floor(num(rec.months, 3)));
@@ -3637,6 +3634,16 @@
     }
     furnaceGame.active = false;
     const rec = RECIPES[furnaceGame.recipeId] || RECIPES.healing;
+    const bdNow = computeRecipeCostBreakdown(game, rec);
+    if (game.stones < bdNow.totalStoneCost) {
+      showToast(`灵石不足（共需 ${bdNow.totalStoneCost} 灵石），本次收丹已中止且未扣费`);
+      renderDrawerContent();
+      return;
+    }
+    game.stones -= bdNow.totalStoneCost;
+    Object.entries(rec.inputs).forEach(([k, req]) => {
+      game.inventory[k] = Math.max(0, (game.inventory[k] || 0) - req);
+    });
     const outSpec = ITEMS[rec.output];
     const inSweet = furnaceGame.pos >= furnaceGame.sweetStart && furnaceGame.pos <= (furnaceGame.sweetStart + furnaceGame.sweetWidth);
     const baseCount = hasLaw(game, "nine_pill") ? 2 : 1;

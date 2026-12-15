@@ -792,6 +792,7 @@ const worldArt = (() => {
       enemyMeter(e, pt.x, pt.y, mw);
       if (e.state === "windup" || hasImminent) continue;
       const isExec = bladeExecutionReady(e, p);
+      const isTarget = e.isBoss || e.isTreasure || aimHere(e) || e === arena.softLockTarget || e.wardHp > 0 || e.mirrorTimer > 0 || e.state === "stun";
       const label = e.isTreasure ? "聚宝 " + Math.ceil(e.timer) + "s"
         : isExec ? "右键 诛邪"
         : e.state === "stun" ? "破势"
@@ -799,7 +800,7 @@ const worldArt = (() => {
         : e.wardHp > 0 ? "重击破盾"
         : e.swordMarks >= 3 && (aimHere(e) || e === arena.softLockTarget)
           ? (canDetonate ? "右键爆印" : "剑印 ×" + e.swordMarks)
-        : roles[e.tacticalRole] || ((full || aimHere(e)) && e.variantTag && !e.isBoss ? e.variantTag : "");
+        : (isTarget && roles[e.tacticalRole]) ? roles[e.tacticalRole] : "";
       if (label) {
         const box = reserve(pt.x, pt.y - 20, label.length * 14 + 20, 21, 1);
         if (box) plate(label, "", box.x, box.y, box.width, box.height, isExec ? "#ff6471" : e.state === "stun" ? "#8ffff0" : "#ffde92", true);

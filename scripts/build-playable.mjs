@@ -65,6 +65,7 @@ export const RUNTIME_MODULE_ORDER = [
   "src/runtime/rain-spirits.js",
   "src/runtime/duel-control.js",
   "src/runtime/combat-intent.js",
+  "src/runtime/scene-director.js",
   "src/runtime/moon-paint.js",
   "src/runtime/sword-effects.js",
   "src/runtime/flagship-systems.js",
@@ -74,6 +75,7 @@ export const RUNTIME_MODULE_ORDER = [
   "src/runtime/persistence-sandbox.js",
   "src/runtime/scheduler-rewards.js",
   "src/runtime/sanctum-ecosystem.js",
+  "src/runtime/sanctum-workbenches.js",
   "src/runtime/stage-expedition.js",
   "src/runtime/combat-skills.js",
   "src/runtime/combat-step.js",
@@ -372,7 +374,7 @@ export function assemblePlayableHtml(options = {}) {
     ? options.repoRoot
     : REPO_ROOT;
   const template = readUtf8Strict(TEMPLATE_REL, repoRoot);
-  const css = [STYLE_REL, "src/styles/ink.css", "src/styles/campaign.css", "src/styles/moon.css"].map(p => stripTrailingNewline(readUtf8Strict(p, repoRoot))).join("\n");
+  const css = [STYLE_REL, "src/styles/ink.css", "src/styles/campaign.css", "src/styles/moon.css", "src/styles/v6-sanctum-battle.css"].map(p => stripTrailingNewline(readUtf8Strict(p, repoRoot))).join("\n");
   const body = stripTrailingNewline(readUtf8Strict(BODY_REL, repoRoot));
 
   if (/<\/style/i.test(css)) {
