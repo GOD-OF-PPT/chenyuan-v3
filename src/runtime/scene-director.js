@@ -14,13 +14,18 @@
     { id: "sanctum_mountain_gate",   key: "mountain_gate",   title: "出征山门", sub: "重赴秘境 · 九州舆图",        xFrac: 0.50, yFrac: 0.24, art: "world_sanctum_mountain_gate",   workbench: "mountain_gate" }
   ];
 
+  const V6_SANCTUM_BUILDING_KINDS = new Set([
+    "sanctum_spirit_eye", "sanctum_craft_wing", "sanctum_council_hall",
+    "sanctum_friends_veranda", "sanctum_dojo_terrace", "sanctum_mountain_gate"
+  ]);
+
   const V6_TACTICAL_COMBAT_PROPS = new Set(["ravine_zipline", "elem_stele"]);
   const V6_INTERACTIVE_PROP_KINDS = new Set([
     "immortal_spring", "ravine_zipline", "sect_defense_trigger", "pedestal",
-    "branch_portal", "sanctum_portal", "merchant_npc", "companion_npc",
+    "branch_portal", "merchant_npc", "companion_npc",
     "blood_altar", "spire_wager_altar", "bounty_board", "encounter_stele", "elem_stele",
-    "cauldron", "taixu_craft_alchemy", "taixu_craft_forge", "portal",
-    "tower_next", "ascend_gate", "boon_stele", "map_node_gate", "sanctum_upgrade",
+    "cauldron", "taixu_craft_alchemy", "taixu_craft_forge",
+    "sanctum_upgrade",
     "sanctum_spirit_eye", "sanctum_craft_wing", "sanctum_council_hall",
     "sanctum_friends_veranda", "sanctum_dojo_terrace", "sanctum_mountain_gate",
     "field_merchant_stall", "field_traveler_altar", "shrine_relic_table",
@@ -62,6 +67,11 @@
     arena.roomLootLedger = createFreshRoomLootLedger();
     arena.deferredRoomProps = [];
     arena.pendingRoomSettle = null;
+    arena.departureCollapsed = false;
+    arena.departureCommitLock = null;
+    arena.departurePointerDown = null;
+    arena.stageClearDeparture = null;
+    arena.towerFloorCleared = false;
     hideBattleClearStrip();
     return arena.roomToken;
   }
@@ -398,88 +408,528 @@
     if (el) {
       el.hidden = true;
       el.innerHTML = "";
+      el.classList.remove("is-collapsed", "side-left", "side-right");
+    }
+    if (document && document.body) {
+      document.body.classList.remove("departure-strip-open");
     }
     lastClearStripSig = "";
+  }
+
+  function hasUnclaimedRoomBoon() {
+    const dm = arena && arena.dungeonMap;
+    if (!dm || !dm.nodes || arena.sanctumMode || arena.towerMode) return false;
+    const cur = dm.nodes[dm.currentNodeId];
+    if (!cur) return false;
+    const spec = DUNGEON_ROOM_TYPES[cur.type];
+    return Boolean(spec && spec.grantsBoon && Array.isArray(dm.clearedIds) && dm.clearedIds.includes(cur.id) &&
+      (!Array.isArray(dm.boonClaimedNodeIds) || !dm.boonClaimedNodeIds.includes(cur.id)));
+  }
+
+  function collapseDepartureStrip(reason = "manual") {
+    if (!arena) return;
+    if (!arena.departureCollapsed) {
+      // Pick safe side once when folding so the pill never flees under pointer!
+      const cv = document.getElementById("fx-canvas");
+      const cw = (cv && cv.width) || window.innerWidth || 1440;
+      const px = arena.player ? arena.player.x : cw * 0.5;
+      arena.departureCollapseSide = px > cw * 0.58 ? "left" : "right";
+    }
+    arena.departureCollapsed = true;
+    arena.departurePointerDown = null;
+    const el = document.getElementById("battle-clear-strip");
+    if (el && document.activeElement && el.contains(document.activeElement)) {
+      if (typeof focusBattlefield === "function") focusBattlefield();
+    }
+    renderBattleClearStrip();
+  }
+
+  function expandDepartureStrip(focusFirst = false) {
+    if (!arena) return;
+    arena.departureCollapsed = false;
+    arena.departurePointerDown = null;
+    renderBattleClearStrip();
+    if (focusFirst) {
+      const el = document.getElementById("battle-clear-strip");
+      const firstBtn = el && el.querySelector('button[data-depart-act]:not([disabled])');
+      if (firstBtn && typeof firstBtn.focus === "function") {
+        try { firstBtn.focus({ preventScroll: true }); } catch (e) {}
+      }
+    }
+  }
+
+  // Single authoritative pure-query source of truth for post-battle departure & room exit UI.
+  // Never mutates gameplay state, spawns arena props, grants rewards, or writes saves.
+  function describeDeparture() {
+    const empty = {
+      roomToken: arena ? arena.roomToken : null,
+      context: "none",
+      visible: false,
+      collapsed: false,
+      collapseSide: (arena && arena.departureCollapseSide) || "right",
+      title: "",
+      summary: "",
+      lootCount: 0,
+      actions: []
+    };
+    const onWelcome = typeof isWelcomeScreenVisible === "function" && isWelcomeScreenVisible();
+    if (!game || !arena || onWelcome || arena.sanctumMode || cutscene.active || photoMode.active ||
+        arena.tribulation || arena.defeatPending || arena.stageClearPending ||
+        (arena.cloudFlight && arena.cloudFlight.active) ||
+        (arena.sectDefense && arena.sectDefense.active) ||
+        (arena.bossRush && arena.bossRush.active) ||
+        (arena.celestialSpire && arena.celestialSpire.active) ||
+        (typeof swordRoom !== "undefined" && swordRoom.active)) {
+      return empty;
+    }
+    if (getBattleScenePhase() !== "roam") return empty;
+    // Re-check live hazards & wave transitions defensively
+    if ((typeof hasHostileHazards === "function" && hasHostileHazards()) || arena.waveTransitioning) return empty;
+
+    const lg = arena.roomLootLedger;
+    const totalGear = lg ? (lg.gearEquipped.length + lg.gearBagged.length + lg.gearOverflow.length) : 0;
+    const pendingTotal = (Array.isArray(game.pendingRewards) ? game.pendingRewards.length : 0) +
+      ((typeof pendingCompareQueue !== "undefined" && Array.isArray(pendingCompareQueue))
+        ? pendingCompareQueue.filter(it => game.gearBag && game.gearBag.includes(it)).length
+        : 0);
+    const lootCount = Math.max(totalGear, pendingTotal);
+    const lootAction = lootCount > 0 ? {
+      id: "loot_triage",
+      label: `战获 ${lootCount}`,
+      shortLabel: `战获 ${lootCount}`,
+      desc: "查看本场新获仙装与待安置奖励",
+      primary: false,
+      accent: false,
+      disabled: false,
+      confirm: false
+    } : null;
+
+    const isPad = typeof GamepadSystem !== "undefined" && GamepadSystem.inputMode === "pad";
+    const keyHintMap = (kb, pad) => (isPad ? pad : kb);
+    const collapsed = Boolean(arena.departureCollapsed);
+    const collapseSide = arena.departureCollapseSide || "right";
+
+    // 1. Prologue waiting for Shen Qinghe's thanks
+    const shenTalk = arena.stageIdx === 0 && !arena.towerMode && !game.openingChoice &&
+      arena.props.some(p => p.kind === "shen_rescue_talk");
+    if (shenTalk) {
+      const actions = [];
+      if (lootAction) actions.push(lootAction);
+      actions.push({
+        id: "talk_shen",
+        label: "与沈清禾说话",
+        shortLabel: "与沈清禾说话",
+        desc: "上前听沈清禾答谢，并定下初缘",
+        keyHint: keyHintMap("Enter", "A"),
+        primary: true,
+        disabled: false,
+        confirm: false
+      });
+      return {
+        roomToken: arena.roomToken,
+        context: "prologue_thanks",
+        visible: true,
+        collapsed,
+        collapseSide,
+        title: "妖狼已退",
+        summary: "沈清禾在檐下候你叙话",
+        lootCount,
+        actions
+      };
+    }
+
+    // 2. Prologue gift chosen, standing cleanly in Qinglan temple courtyard awaiting departure
+    const prologueDepart = arena.stageIdx === 0 && !arena.towerMode && Boolean(game.openingChoice) && game.prologueStage === "await_depart";
+    if (prologueDepart) {
+      const actions = [];
+      if (lootAction) actions.push(lootAction);
+      actions.push({
+        id: "go_sanctum",
+        label: "回洞府",
+        shortLabel: "回府",
+        desc: "先休整，再从山门出发",
+        primary: false,
+        disabled: false,
+        confirm: false
+      });
+      actions.push({
+        id: "chase_wolf",
+        label: "追击狼王",
+        shortLabel: "追击狼王",
+        desc: "进入青岚荒野，开始第一卷五层秘境",
+        primary: true,
+        disabled: false,
+        confirm: false
+      });
+      return {
+        roomToken: arena.roomToken,
+        context: "prologue_depart",
+        visible: true,
+        collapsed,
+        collapseSide,
+        title: "初缘已定",
+        summary: "",
+        lootCount,
+        actions
+      };
+    }
+
+    // 3. Final Volume (Act 5) Clear Departure
+    const clearDep = arena.stageClearDeparture;
+    if (clearDep && clearDep.stageIdx === STAGES.length - 1) {
+      const isAscended = game.status === "ascended";
+      const isSpirit = game.realm === "spirit";
+      const rNow = REALMS[game.realm];
+      const xpFull = Boolean(rNow && rNow.xpCap > 0 && game.xp >= rNow.xpCap);
+      const actions = [];
+      if (lootAction) actions.push(lootAction);
+      if (lastVolumeRecapArgs) {
+        actions.push({ id: "open_recap", label: "战果", shortLabel: "战果", desc: "重开本卷战果与故人余话", primary: false, disabled: false, confirm: false });
+      }
+      actions.push({ id: "go_sanctum", label: "回洞府", shortLabel: "回府", desc: "返回听雨洞府休整", primary: false, disabled: false, confirm: false });
+      actions.push({ id: "go_tower", label: "锁妖试剑", shortLabel: "试剑", desc: "前往太虚锁妖古塔无尽试剑", primary: false, disabled: false, confirm: false });
+      actions.push({
+        id: "ascend_gate",
+        label: isAscended ? "查看道果" : isSpirit ? "叩门飞升" : (xpFull ? "登台化神" : "化神台"),
+        shortLabel: isAscended ? "道果" : isSpirit ? "飞升" : "化神",
+        desc: isAscended ? "查看本世五维道果金榜" : isSpirit ? "引动终极飞升天劫，择定三大证道结局" : (xpFull ? "修为圆满，引动化神天劫晋升化神期" : `需先攒满元婴修为（${Math.floor(num(game.xp, 0))}/${rNow ? rNow.xpCap : 0}）再引动化神劫`),
+        primary: true,
+        disabled: false,
+        confirm: false
+      });
+      return {
+        roomToken: arena.roomToken,
+        context: "final_volume",
+        visible: true,
+        collapsed,
+        collapseSide,
+        title: isAscended ? "仙途已成" : isSpirit ? "天门已破" : "先遣已破",
+        summary: "",
+        lootCount,
+        actions
+      };
+    }
+
+    // 4. Normal Volume Clear (Acts 1-4)
+    if (clearDep && clearDep.stageIdx < STAGES.length - 1) {
+      const nextIdx = Math.min(STAGES.length - 1, clearDep.stageIdx + 1);
+      const nextStg = STAGES[nextIdx];
+      const reqRealm = (nextStg && nextStg.min) || "mortal";
+      const unlocked = rankOf(game.realm) >= rankOf(reqRealm);
+      const rNow = REALMS[game.realm];
+      const xpReady = Boolean(rNow && rNow.xpCap > 0 && game.xp >= rNow.xpCap);
+      const actions = [];
+      if (lootAction) actions.push(lootAction);
+      if (lastVolumeRecapArgs) {
+        actions.push({ id: "open_recap", label: "本卷战果", shortLabel: "战果", desc: "重开本卷战果与故人余话", primary: false, disabled: false, confirm: false });
+      }
+      actions.push({ id: "go_sanctum", label: "回洞府", shortLabel: "回府", desc: "先休整炼丹，再从山门出发", primary: false, disabled: false, confirm: false });
+      actions.push({
+        id: "next_stage",
+        label: unlocked ? `赴${nextStg.name.replace(/·.*/, "").trim()}` : (xpReady ? "准备渡劫" : `需${REALMS[reqRealm].name}期`),
+        shortLabel: unlocked ? "下一卷" : (xpReady ? "渡劫" : "需破境"),
+        desc: unlocked
+          ? `贯通下一卷秘境：${nextStg.name}`
+          : (xpReady ? `修为已满，先渡劫晋升【${REALMS[reqRealm].name}期】即可踏入${nextStg.name}` : `境界结界封锁：前往${nextStg.name}需先晋升【${REALMS[reqRealm].name}期】`),
+        primary: true,
+        disabled: false,
+        locked: !unlocked,
+        xpReady,
+        nextIdx,
+        confirm: false
+      });
+      return {
+        roomToken: arena.roomToken,
+        context: "volume_clear",
+        visible: true,
+        collapsed,
+        collapseSide,
+        title: "本卷已破",
+        summary: "",
+        lootCount,
+        actions
+      };
+    }
+
+    // 5. Demon Tower Floor Clear
+    if (arena.towerMode && arena.towerFloorCleared) {
+      const actions = [];
+      if (lootAction) actions.push(lootAction);
+      actions.push({ id: "go_sanctum", label: "回洞府", shortLabel: "回府", desc: "携战获返回听雨洞府休整", primary: false, disabled: false, confirm: false });
+      actions.push({
+        id: "tower_next",
+        label: `冲第 ${game.towerFloor} 层`,
+        shortLabel: `第${game.towerFloor}层`,
+        desc: `开启镇妖古塔第 ${game.towerFloor} 层试剑`,
+        primary: true,
+        disabled: false,
+        confirm: false
+      });
+      return {
+        roomToken: arena.roomToken,
+        context: "tower_clear",
+        visible: true,
+        collapsed,
+        collapseSide,
+        title: `第 ${Math.max(1, (game.towerFloor || 2) - 1)} 层已破`,
+        summary: "",
+        lootCount,
+        actions
+      };
+    }
+
+    // 6. Regular 5-Layer Dungeon Room Clear
+    const dm = arena.dungeonMap;
+    const curNode = dm && dm.nodes ? dm.nodes[dm.currentNodeId] : null;
+    const roomSpec = curNode ? DUNGEON_ROOM_TYPES[curNode.type] : null;
+    const selectableNext = typeof getSelectableNextNodeIds === "function" ? getSelectableNextNodeIds() : [];
+    const boonAvail = hasUnclaimedRoomBoon();
+    if (dm && curNode && (selectableNext.length > 0 || boonAvail)) {
+      const actions = [];
+      if (lootAction) actions.push(lootAction);
+      if (boonAvail) {
+        actions.push({
+          id: "pick_boon",
+          label: "择道韵",
+          shortLabel: "道韵",
+          desc: "选取本房秘境道韵（支持消耗灵石重抽）",
+          accent: true,
+          primary: false,
+          disabled: false,
+          confirm: false
+        });
+      }
+      actions.push({
+        id: "go_sanctum",
+        label: "回洞府",
+        shortLabel: "回府",
+        desc: "返回听雨洞府（将重置当前五层星图与临时道韵）",
+        primary: false,
+        disabled: false,
+        confirm: true
+      });
+      if (selectableNext.length > 0) {
+        actions.push({
+          id: "open_map",
+          label: "前往星图",
+          shortLabel: "星图",
+          desc: boonAvail ? "展开五层秘境星图择路（离开将放弃本房未取道韵）" : "展开五层秘境星图，选择下一层秘境",
+          keyHint: keyHintMap("9", "Y"),
+          warn: boonAvail ? "未取道韵" : "",
+          primary: true,
+          disabled: false,
+          confirm: false
+        });
+      }
+      return {
+        roomToken: arena.roomToken,
+        context: "dungeon_room",
+        visible: true,
+        collapsed,
+        collapseSide,
+        title: roomSpec ? (roomSpec.peaceful ? `${roomSpec.name} · 静歇` : `${roomSpec.name}已清`) : "本房已清",
+        summary: "",
+        lootCount,
+        actions
+      };
+    }
+
+    return empty;
+  }
+
+  // Single transactional departure executor (guards roomToken, duplicate clicks, tribulation, realm gates, and key hold)
+  function executeDepartureAction(actionId, opts = {}) {
+    if (!game || !arena || !actionId) return false;
+    if (arena.paused || cutscene.active || arena.defeatPending) return false;
+    if (opts.roomToken && opts.roomToken !== arena.roomToken) return false;
+    if (opts.fromKeyboard) {
+      const held = Boolean(
+        (cutscene.heldKeysUntilRelease && cutscene.heldKeysUntilRelease.size > 0) ||
+        (modalInputGuard && modalInputGuard.heldKeysUntilRelease && modalInputGuard.heldKeysUntilRelease.size > 0)
+      );
+      if (held) return false;
+    }
+    const desc = describeDeparture();
+    if (!desc.visible) return false;
+    const actSpec = desc.actions.find(a => a.id === actionId);
+    if (!actSpec || actSpec.disabled) return false;
+
+    // Non-scene-transition actions do not consume commit lock
+    if (actionId === "loot_triage") {
+      openUnifiedLootTriageModal();
+      return true;
+    }
+    if (actionId === "talk_shen") {
+      openPrologueRescueDialogue();
+      return true;
+    }
+    if (actionId === "pick_boon") {
+      if (!guardNotInTribulation("秘境道韵")) return false;
+      const dm = arena.dungeonMap;
+      const curNode = dm && dm.nodes ? dm.nodes[dm.currentNodeId] : null;
+      if (!curNode) return false;
+      openRunBoonDraftModal(curNode.id, false);
+      return true;
+    }
+    if (actionId === "open_map") {
+      if (!guardNotInTribulation("秘境星图")) return false;
+      openDungeonMapModal();
+      return true;
+    }
+    if (actionId === "open_recap") {
+      if (lastVolumeRecapArgs) {
+        openVolumeEndRecapModal(lastVolumeRecapArgs.stageIdx, lastVolumeRecapArgs.payload, lastVolumeRecapArgs.onDismiss, "summary");
+        return true;
+      }
+      return false;
+    }
+    if (actionId === "ascend_gate") {
+      if (!guardNotInTribulation("九霄仙门")) return false;
+      triggerAscendGateAction();
+      return true;
+    }
+
+    // Scene transition actions: enforce single-commit lock per roomToken
+    if (arena.departureCommitLock && arena.departureCommitLock === arena.roomToken) return false;
+
+    if (actionId === "go_sanctum") {
+      if (!guardNotInTribulation("返回听雨洞府")) return false;
+      if (actSpec.confirm) {
+        openReturnSanctumConfirmModal();
+        return true;
+      }
+      arena.departureCommitLock = arena.roomToken;
+      if (game.prologueStage === "await_depart") game.prologueStage = "departed";
+      const ok = enterSanctumHub();
+      if (ok === false) arena.departureCommitLock = null;
+      return true;
+    }
+
+    if (actionId === "chase_wolf") {
+      if (!guardNotInTribulation("前往青岚荒野")) return false;
+      arena.departureCommitLock = arena.roomToken;
+      game.prologueStage = "departed";
+      const saved = saveGame({ userInitiated: true });
+      if (!saved && storageWriteError) {
+        arena.departureCommitLock = null;
+        showToast("存档写入失败，已留在原地；请释放存储空间或检查权限后再试。");
+        return false;
+      }
+      Sound.fanfare();
+      initArenaStage(0, false);
+      return true;
+    }
+
+    if (actionId === "tower_next") {
+      if (!guardNotInTribulation("锁妖塔冲关")) return false;
+      arena.departureCommitLock = arena.roomToken;
+      arena.towerFloorCleared = false;
+      Sound.fanfare();
+      hideBattleClearStrip();
+      spawnCurrentWave();
+      return true;
+    }
+
+    if (actionId === "go_tower") {
+      if (!guardNotInTribulation("太虚锁妖塔")) return false;
+      arena.departureCommitLock = arena.roomToken;
+      Sound.fanfare();
+      initArenaStage(3, true);
+      return true;
+    }
+
+    if (actionId === "next_stage") {
+      if (!guardNotInTribulation("前往下一卷")) return false;
+      const nextIdx = Number.isInteger(actSpec.nextIdx) ? actSpec.nextIdx : Math.min(STAGES.length - 1, (arena.stageIdx || 0) + 1);
+      const nextStg = STAGES[nextIdx];
+      if (!nextStg) return false;
+      const reqRealm = nextStg.min || "mortal";
+      if (rankOf(game.realm) < rankOf(reqRealm)) {
+        const rNow = REALMS[game.realm];
+        const xpReady = Boolean(rNow && rNow.xpCap > 0 && game.xp >= rNow.xpCap);
+        showToast(`境界结界封锁：前往【${nextStg.name}】需先晋升【${REALMS[reqRealm].name}期】！${xpReady ? "修为已满，已为你展开渡劫仪轨。" : "请先在当前秘境历练或吐纳攒满修为。"}`);
+        if (xpReady) openTribulationPrepModal();
+        return false;
+      }
+      arena.departureCommitLock = arena.roomToken;
+      Sound.fanfare();
+      initArenaStage(nextIdx, false);
+      return true;
+    }
+
+    return false;
   }
 
   function renderBattleClearStrip() {
     const el = document.getElementById("battle-clear-strip");
     if (!el) return;
-    const onWelcome = typeof isWelcomeScreenVisible === "function" && isWelcomeScreenVisible();
-    if (!game || !arena || onWelcome || arena.sanctumMode || cutscene.active || photoMode.active || arena.tribulation || arena.defeatPending || arena.stageClearPending) {
-      hideBattleClearStrip();
-      return;
-    }
-    const phase = getBattleScenePhase();
-    if (phase !== "roam") {
-      el.hidden = true;
-      return;
-    }
-    const lg = arena.roomLootLedger;
-    const dm = arena.dungeonMap;
-    const curNode = dm ? dm.nodes[dm.currentNodeId] : null;
-    const roomSpec = curNode ? DUNGEON_ROOM_TYPES[curNode.type] : null;
-    const isPrologueWaiting = Boolean(arena.props.some(p => p.kind === "shen_rescue_talk"));
-    const selectableNext = typeof getSelectableNextNodeIds === "function" ? getSelectableNextNodeIds() : [];
-    const hasBoonStele = Boolean(arena.props.some(p => p.kind === "boon_stele"));
-    const hasTowerNext = Boolean(arena.towerMode && arena.props.some(p => p.kind === "tower_next"));
-
-    if (!isPrologueWaiting && !selectableNext.length && !hasTowerNext && (!lg || (!lg.shown && !lg.stones && !lg.xp && !lg.gearEquipped.length && !lg.gearBagged.length && !lg.gearOverflow.length))) {
-      el.hidden = true;
-      return;
-    }
-    if (lg && lg.dismissed && !isPrologueWaiting) {
-      el.hidden = true;
+    const desc = describeDeparture();
+    if (!desc.visible) {
+      if (!el.hidden) hideBattleClearStrip();
       return;
     }
 
-    const totalGear = (lg ? lg.gearEquipped.length + lg.gearBagged.length + lg.gearOverflow.length : 0);
-    const overflowCnt = lg ? lg.gearOverflow.length : 0;
-    const eqCnt = lg ? lg.gearEquipped.length : 0;
-    const matSum = lg ? Object.values(lg.mats || {}).reduce((a, b) => a + b, 0) : 0;
-    const parts = [];
-    if (lg && lg.stones > 0) parts.push(`灵石 +${lg.stones}`);
-    if (lg && lg.xp > 0) parts.push(`修为 +${lg.xp}`);
-    if (matSum > 0) parts.push(`灵材 ×${matSum}`);
-    if (totalGear > 0) {
-      let gTxt = `装备 ${totalGear}`;
-      const subNotes = [];
-      if (eqCnt > 0) subNotes.push(`${eqCnt} 已穿戴`);
-      if (overflowCnt > 0) subNotes.push(`含 ${overflowCnt} 件待安置`);
-      if (subNotes.length) gTxt += `（${subNotes.join(" · ")}）`;
-      parts.push(gTxt);
-    }
-    const pendingTotal = (Array.isArray(game.pendingRewards) ? game.pendingRewards.length : 0) +
-      ((typeof pendingCompareQueue !== "undefined" && Array.isArray(pendingCompareQueue))
-        ? pendingCompareQueue.filter(it => game.gearBag && game.gearBag.includes(it)).length
-        : 0);
-
-    const titleTxt = isPrologueWaiting
-      ? "妖狼已退"
-      : arena.towerMode
-        ? `第 ${Math.max(1, (game.towerFloor || 2) - 1)} 层已破`
-        : roomSpec
-          ? (roomSpec.peaceful ? `${roomSpec.name} · 静歇` : `${roomSpec.name}已清`)
-          : "本波已清";
-
-    const sig = `${titleTxt}|${parts.join(",")}|${pendingTotal}|${hasBoonStele ? 1 : 0}|${selectableNext.length}|${hasTowerNext ? 1 : 0}|${isPrologueWaiting ? 1 : 0}`;
+    const isPad = typeof GamepadSystem !== "undefined" && GamepadSystem.inputMode === "pad";
+    const actSig = desc.actions.map(a => `${a.id}:${a.label}:${a.disabled ? 1 : 0}:${a.warn || ""}:${a.keyHint || ""}`).join(",");
+    const sig = `${desc.roomToken}|${desc.context}|${desc.collapsed ? 1 : 0}|${desc.collapseSide}|${desc.title}|${desc.lootCount}|${actSig}|${isPad ? 1 : 0}`;
     if (sig === lastClearStripSig && !el.hidden) return;
     lastClearStripSig = sig;
+
+    const prevFocusAct = (document.activeElement && el.contains(document.activeElement))
+      ? (document.activeElement.getAttribute("data-depart-act") || document.activeElement.getAttribute("data-action") || "")
+      : "";
+
     el.hidden = false;
-    el.innerHTML = `
-      <div class="bcs-left">
-        <strong class="bcs-title">${escapeHtml(titleTxt)}</strong>
-        <span class="bcs-summary">${escapeHtml(parts.length ? parts.join("　·　") : (isPrologueWaiting ? "沈清禾在檐下候你叙话" : "前方通路已开，可径直前行"))}</span>
-      </div>
-      <div class="bcs-actions">
-        ${(totalGear > 0 || pendingTotal > 0) ? `<button type="button" class="bcs-btn" data-action="open-loot-triage">查看战获${pendingTotal > 0 ? ` (${pendingTotal})` : ""}</button>` : ""}
-        ${hasBoonStele ? `<button type="button" class="bcs-btn accent" data-action="open-room-boon">择道韵</button>` : ""}
-        ${isPrologueWaiting ? `<button type="button" class="bcs-btn primary" data-action="talk-shen-rescue">与沈清禾说话</button>` : ""}
-        ${selectableNext.length ? `<button type="button" class="bcs-btn primary" data-action="open-dungeon-map" title="${hasBoonStele ? "离开本层将放弃当前未取的道韵" : "展开五层秘境星图择路"}">前往星图 <kbd>9</kbd>${hasBoonStele ? `<small class="bcs-warn">· 未取道韵</small>` : ""}</button>` : ""}
-        ${hasTowerNext ? `<button type="button" class="bcs-btn primary" data-action="advance-tower-next">冲第 ${game.towerFloor} 层</button>` : ""}
-        <button type="button" class="bcs-dismiss" data-action="dismiss-clear-strip" aria-label="收起战果条">×</button>
-      </div>
-    `;
+    el.dataset.roomToken = desc.roomToken || "";
+    el.dataset.context = desc.context;
+    el.classList.toggle("is-collapsed", desc.collapsed);
+    el.classList.toggle("side-left", desc.collapsed && desc.collapseSide === "left");
+    el.classList.toggle("side-right", desc.collapsed && desc.collapseSide !== "left");
+    if (document && document.body) {
+      document.body.classList.toggle("departure-strip-open", !desc.collapsed);
+    }
+
+    if (desc.collapsed) {
+      el.innerHTML = `
+        <button type="button" class="bcs-pill-expand" data-action="expand-departure-strip" aria-label="展开战后去向">
+          <span class="bcs-diamond" aria-hidden="true">◆</span>
+          <span>去向</span>
+          ${desc.lootCount > 0 ? `<small class="bcs-pill-badge">${desc.lootCount}</small>` : ""}
+          <span class="bcs-chev" aria-hidden="true">▲</span>
+        </button>
+      `;
+    } else {
+      const btnsHtml = desc.actions.map(a => {
+        const cls = a.primary ? "bcs-btn primary" : a.accent ? "bcs-btn accent" : (a.id === "loot_triage" ? "bcs-btn loot" : "bcs-btn");
+        const kbd = a.keyHint ? `<kbd>${escapeHtml(a.keyHint)}</kbd>` : "";
+        const warn = a.warn ? `<small class="bcs-warn">· ${escapeHtml(a.warn)}</small>` : "";
+        return `<button type="button" class="${cls}" data-depart-act="${escapeHtml(a.id)}" data-depart-token="${escapeHtml(desc.roomToken || "")}" data-tip="${escapeHtml(a.label)}|${escapeHtml(a.desc || "")}" title="${escapeHtml(a.desc || a.label)}" ${a.disabled ? "disabled" : ""}>
+          <span class="bcs-lbl-full">${escapeHtml(a.label)}</span>
+          <span class="bcs-lbl-short">${escapeHtml(a.shortLabel || a.label)}</span>${kbd}${warn}
+        </button>`;
+      }).join("");
+      el.innerHTML = `
+        <div class="bcs-rule" aria-hidden="true"></div>
+        <div class="bcs-inner">
+          <div class="bcs-left">
+            <strong class="bcs-title">${escapeHtml(desc.title)}</strong>
+            ${desc.summary ? `<span class="bcs-summary">${escapeHtml(desc.summary)}</span>` : ""}
+          </div>
+          <div class="bcs-actions" role="toolbar" aria-label="战后去向">
+            ${btnsHtml}
+            <button type="button" class="bcs-dismiss" data-action="collapse-departure-strip" title="收起为去向小签" aria-label="收起战后去向">▾</button>
+          </div>
+        </div>
+        <div class="bcs-rule" aria-hidden="true"></div>
+      `;
+    }
+
+    if (prevFocusAct) {
+      const targetBtn = el.querySelector(`[data-depart-act="${prevFocusAct}"], [data-action="${prevFocusAct}"]`);
+      if (targetBtn && typeof targetBtn.focus === "function") {
+        try { targetBtn.focus({ preventScroll: true }); } catch (e) {}
+      }
+    }
   }
 
   function syncSceneVisualClasses() {

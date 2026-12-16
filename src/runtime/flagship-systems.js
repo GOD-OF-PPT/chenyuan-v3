@@ -328,6 +328,9 @@
     p.facing = Math.cos(ang) >= 0 ? 1 : -1;
     p.invuln = Math.max(p.invuln, 0.34);
     p.comboWindow = 1.25;
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "blink_step", moveName: "缩地", aim: ang, duration: 0.24, form: (game && game.weaponForm) || "sword" });
+    }
     bladeShow.emit("blink",{x:startX,y:startY,endX:p.x,endY:p.y-(p.z||0),angle:ang});
     arena.blinkStreaks.push({ x1: startX, y1: startY, x2: p.x, y2: p.y - (p.z || 0), t: 0, color: getKarmaState(game).mode === "demonic" ? "#ff5263" : "#70ffe6" });
     Sound.spatialSwordHum(destX);
@@ -358,6 +361,9 @@
     p.plunging = true;
     p.vz = -34.0;
     p.invuln = Math.max(p.invuln, 0.45);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "plunge_fall", moveName: "坠劈", aim: p.facing < 0 ? Math.PI : 0, duration: 0.45, form: (game && game.weaponForm) || "sword" });
+    }
     Sound.slash(true, 3);
     pushTelemetryInput("☄陨星坠劈!", false);
   }
@@ -374,6 +380,9 @@
     p.plunging = false;
     p.vaultPrimed = false;
     p.airComboStep = 0;
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "plunge_land", moveName: "陨星落地", aim: p.facing < 0 ? Math.PI : 0, duration: 0.32, form: (game && game.weaponForm) || "sword" });
+    }
 
     Sound.meteorPlungeBoom();
     GamepadSystem.rumble(0.95, 0.90, 220);
@@ -1025,6 +1034,9 @@
     p.comboWindow = 1.35;
     p.hyperArmorTimer = Math.max(p.hyperArmorTimer || 0, 1.55);
     p.invuln = Math.max(p.invuln, 0.48);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "relic_cast", moveName: sp.name || "镇妖魂印", form: game.weaponForm || "sword", aim: p.facing < 0 ? Math.PI : 0, duration: 0.32 });
+    }
 
     const cdMult = hasStarCore(game, "vermilion_bird") ? 0.72 : 1.0;
     const hasSoulDouble = getCurioStacks(game, "curio_soul_double") > 0;
@@ -1719,6 +1731,39 @@
             rebindListeningAction = null;
             saveKeybinds(); syncSkillOrbKeyCaps(); openSettingsModal();
           } else if (game && !arena.paused) {
+            // Gamepad P1 Departure Strip Navigation: D-pad enters/moves, A confirms focused button, B collapses first (left stick never triggers departure!)
+            const stripEl = document.getElementById("battle-clear-strip");
+            const stripVisible = Boolean(stripEl && !stripEl.hidden && !cutscene.active && !drawerOpen && !document.getElementById("modal-backdrop")?.classList.contains("open"));
+            const stripFocused = Boolean(stripVisible && document.activeElement && stripEl.contains(document.activeElement));
+            if (stripVisible && (bIdx === 12 || bIdx === 13 || bIdx === 14 || bIdx === 15)) {
+              const btns = Array.from(stripEl.querySelectorAll('button:not([disabled])'));
+              if (btns.length) {
+                if (!stripFocused) {
+                  const targetBtn = btns.find(b => b.classList.contains("primary")) || btns[0];
+                  try { targetBtn.focus({ preventScroll: true }); } catch (e) {}
+                  return;
+                }
+                const curIdx = btns.indexOf(document.activeElement);
+                const dir = (bIdx === 15 || bIdx === 13) ? 1 : -1;
+                const nextBtn = btns[(curIdx + dir + btns.length) % btns.length];
+                try { nextBtn.focus({ preventScroll: true }); } catch (e) {}
+                return;
+              }
+            }
+            if (stripFocused && bIdx === 0) {
+              if (document.activeElement && typeof document.activeElement.click === "function") {
+                document.activeElement.click();
+                return;
+              }
+            }
+            if (stripFocused && bIdx === 1) {
+              if (typeof collapseDepartureStrip === "function" && !stripEl.classList.contains("is-collapsed")) {
+                collapseDepartureStrip("pad_back");
+                return;
+              }
+              if (typeof focusBattlefield === "function") focusBattlefield();
+              return;
+            }
             Object.entries(keybinds).forEach(([act, cfg]) => {
               if (cfg.padBtn !== bIdx) return;
               if (swordRoom.active && !swordRoom.allowAction(act)) return;
@@ -1853,6 +1898,9 @@
       arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 18);
       game.mp = Math.min(st.maxMp, (game.mp || 0) + 14);
 
+      if (typeof playerAction !== "undefined") {
+        playerAction.commit({ moveId: "switch_slash", moveName: "易剑斩", aim: ang, duration: 0.28, form: isHeavy && game.weaponForm === "sword" ? "greatsword" : (game.weaponForm || "sword"), posture: arena.weaponPosture });
+      }
       bladeShow.emit("switch_slash", { x: p.x, y: p.y, angle: ang });
       arena.switchVfxList.push({ x: p.x, y: p.y, r: 128, t: 0, rot: ang });
       spawnDistortionRing(p.x, p.y, 195, isHeavy ? "#ffb84d" : "#70ffe6");

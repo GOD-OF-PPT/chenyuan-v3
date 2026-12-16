@@ -86,6 +86,17 @@
         swordRoom.report("青鸾回风已定回收点 · 沿回程穿击");
       }
       if (game) game._rainReplyDone = true;
+      // Nimble recall / shield hand-seal pose (never replays full cast windup; player can keep strafing!)
+      if (typeof playerAction !== "undefined") {
+        const retAim = Math.atan2(dy - p.y, dx - p.x);
+        playerAction.commit({
+          moveId: s.k === "carp" ? "spirit_carp_recast" : "spirit_crane_recast",
+          moveName: s.k === "carp" ? "护身" : "回风",
+          aim: retAim,
+          duration: 0.22,
+          form: (game && game.weaponForm) || "sword"
+        });
+      }
       Sound.bianzhong(s.k === "crane" ? 1318.51 : 659.26, .084);
       Sound.jadeVoice(s.k, dx, p.x, true);
       return true;
@@ -145,7 +156,16 @@
       p.invuln = Math.max(p.invuln || 0, .18);
       p.slashCd = Math.max(p.slashCd, .24);
       if (isSanctumDojoActive()) arena.dojoEngageTimer = 6;
-      setPlayerAnimState("heavy", .36);
+      setPlayerAnimState("heavy", .34);
+      if (typeof playerAction !== "undefined") {
+        playerAction.commit({
+          moveId: d.k === "carp" ? "spirit_carp" : "spirit_crane",
+          moveName: d.k === "carp" ? "赤鲤回潮" : "青鸾引风",
+          aim: d.angle,
+          duration: 0.34,
+          form: (game && game.weaponForm) || "sword"
+        });
+      }
       pointer.moveTarget = null;
       arena.inputBuffer.length = 0;
       if (game) game._rainCastDone = true;
@@ -404,59 +424,71 @@
         // Crane 520 x 200 parallel corridor (non-tapering sides)
         ctx.translate(s.x, s.y);
         ctx.rotate(s.angle);
-        const brush = ctx.createLinearGradient(0, 0, s.distance, 0);
-        brush.addColorStop(0, `rgba(153,229,219,${(fillAlpha * 0.45).toFixed(3)})`);
-        brush.addColorStop(0.65, `rgba(153,229,219,${(fillAlpha * 1.15).toFixed(3)})`);
-        brush.addColorStop(1, `rgba(255,223,141,${(fillAlpha * 0.7).toFixed(3)})`);
-        ctx.fillStyle = brush;
-        ctx.fillRect(0, -s.r, s.distance, 2 * s.r);
-
-        // Ink-backed dashed parallel boundaries
-        ctx.beginPath();
-        ctx.moveTo(0, -s.r); ctx.lineTo(s.distance, -s.r);
-        ctx.lineTo(s.distance, s.r); ctx.lineTo(0, s.r);
-        ctx.strokeStyle = `rgba(6,20,29,${(0.72 * dimFactor).toFixed(2)})`;
-        ctx.lineWidth = 4.6;
-        if (preview) ctx.setLineDash([14, 9]);
-        ctx.stroke();
-        ctx.strokeStyle = jade;
-        ctx.globalAlpha = (preview ? 0.90 : 0.58) * dimFactor;
-        ctx.lineWidth = 2.0;
-        ctx.stroke();
-        ctx.setLineDash([]);
-
         if (preview) {
-          // 4 clean directional chevrons > > > >
-          ctx.lineWidth = 2.0;
-          ctx.strokeStyle = jade;
-          for (let i = 1; i <= 4; i++) {
-            const cx = i * s.distance / 5;
+          // Aim preview ONLY: crisp parallel broken-brush side rails + end-cap corner hooks + directional chevrons (> > > >)
+          // Zero solid opaque rectangle; legible on both dark Qinglan rainfloor and bright ice/cloud arenas.
+          const d = s.distance, r = s.r;
+          const hookLen = 22;
+          ctx.lineCap = "round";
+          // Broken-brush top & bottom parallel rails (exact constant half-width = 100)
+          const strokeRails = (col, lw, a) => {
+            ctx.save();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = lw;
+            ctx.globalAlpha = a;
+            ctx.setLineDash([34, 18]);
             ctx.beginPath();
-            ctx.moveTo(cx - 8, -11);
-            ctx.lineTo(cx + 5, 0);
-            ctx.lineTo(cx - 8, 11);
+            ctx.moveTo(18, -r); ctx.lineTo(d - 6, -r);
+            ctx.moveTo(18, r);  ctx.lineTo(d - 6, r);
             ctx.stroke();
+            ctx.setLineDash([]);
+            // End-cap corner hooks at real reach = 520
+            ctx.beginPath();
+            ctx.moveTo(d - hookLen, -r); ctx.lineTo(d, -r); ctx.lineTo(d, -r + hookLen);
+            ctx.moveTo(d - hookLen, r);  ctx.lineTo(d, r);  ctx.lineTo(d, r - hookLen);
+            ctx.stroke();
+            ctx.restore();
+          };
+          strokeRails("rgba(6,20,29,0.78)", 4.6, dimFactor);
+          strokeRails(jade, 2.0, 0.92 * dimFactor);
+
+          // 4 subtle center directional chevrons (> > > >)
+          for (let i = 1; i <= 4; i++) {
+            const cx = i * d / 5;
+            ctx.beginPath();
+            ctx.moveTo(cx - 7, -9); ctx.lineTo(cx + 5, 0); ctx.lineTo(cx - 7, 9);
+            ctx.strokeStyle = "rgba(6,20,29,0.72)"; ctx.lineWidth = 4.0; ctx.globalAlpha = dimFactor; ctx.stroke();
+            ctx.strokeStyle = jade; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.85 * dimFactor; ctx.stroke();
           }
         } else {
-          // Active sweep progress bars: front wing (aqua) + 0.21s-delayed rear wing (ivory gold)
-          const frontX = travel(s, s.age);
-          if (s.age >= .19 && s.age <= .74) {
-            ctx.strokeStyle = "#06141d"; ctx.lineWidth = 4.4;
-            ctx.beginPath(); ctx.moveTo(frontX, -s.r); ctx.lineTo(frontX, s.r); ctx.stroke();
-            ctx.strokeStyle = "#79fff1"; ctx.lineWidth = 2.2;
-            ctx.beginPath(); ctx.moveTo(frontX, -s.r); ctx.lineTo(frontX, s.r); ctx.stroke();
-          }
-          if (s.age >= .40 && s.age <= .94) {
-            const rearX = travel(s, s.age - .21);
-            ctx.strokeStyle = "#06141d"; ctx.lineWidth = 4.0;
-            ctx.beginPath(); ctx.moveTo(rearX, -s.r * .88); ctx.lineTo(rearX, s.r * .88); ctx.stroke();
-            ctx.strokeStyle = "#ffdf8d"; ctx.lineWidth = 2.0;
-            ctx.beginPath(); ctx.moveTo(rearX, -s.r * .88); ctx.lineTo(rearX, s.r * .88); ctx.stroke();
-            // 3 tiny golden rear-wing chevron ticks
-            for (const oy of [-s.r * .5, 0, s.r * .5]) {
+          // Post-cast: NO full-length corridor rectangle or flat horizontal progress bars!
+          // Express real sweep span exclusively via transient ground-skimming feather-shear wakes at live front & rear wing positions.
+          const d = s.distance, r = s.r;
+          ctx.lineCap = "round";
+          if (s.age >= .19 && s.age <= .72) {
+            const frontX = travel(s, s.age);
+            const wf = clamp01((s.age - .19) * 14) * clamp01((.72 - s.age) * 9) * dimFactor;
+            const wakeLen = Math.min(96, frontX + 12);
+            for (const sgn of [-1, 1]) {
+              const wy = sgn * (r - 4);
               ctx.beginPath();
-              ctx.moveTo(rearX - 7, oy - 5); ctx.lineTo(rearX + 3, oy); ctx.lineTo(rearX - 7, oy + 5);
-              ctx.stroke();
+              ctx.moveTo(Math.max(0, frontX - wakeLen), wy);
+              ctx.quadraticCurveTo(Math.max(0, frontX - wakeLen * 0.35), wy - sgn * 8, frontX + 6, wy - sgn * 16);
+              ctx.strokeStyle = "rgba(6,20,29,0.65)"; ctx.lineWidth = 4.2; ctx.globalAlpha = wf * 0.72; ctx.stroke();
+              ctx.strokeStyle = "#79fff1"; ctx.lineWidth = 1.9; ctx.globalAlpha = wf * 0.88; ctx.stroke();
+            }
+          }
+          if (s.age >= .40 && s.age <= .91) {
+            const rearX = travel(s, s.age - .21);
+            const rf = clamp01((s.age - .40) * 14) * clamp01((.91 - s.age) * 9) * dimFactor;
+            const wakeLen = Math.min(78, rearX + 10);
+            for (const sgn of [-1, 1]) {
+              const wy = sgn * (r * 0.86);
+              ctx.beginPath();
+              ctx.moveTo(Math.max(0, rearX - wakeLen), wy);
+              ctx.lineTo(rearX + 4, wy - sgn * 10);
+              ctx.strokeStyle = "rgba(6,20,29,0.58)"; ctx.lineWidth = 3.6; ctx.globalAlpha = rf * 0.65; ctx.stroke();
+              ctx.strokeStyle = "#ffdf8d"; ctx.lineWidth = 1.7; ctx.globalAlpha = rf * 0.84; ctx.stroke();
             }
           }
         }
@@ -533,7 +565,7 @@
         }
         return;
       }
-      if (spell && stage === arena.stageEpoch && (spell.k === "carp" ? spell.age < 1.17 : spell.age < .95)) {
+      if (spell && stage === arena.stageEpoch && (spell.k === "carp" ? spell.age < 1.17 : (spell.age >= .19 && spell.age < .91))) {
         target(spell, false, dim);
       }
     }

@@ -262,8 +262,33 @@
         dismissGearCompareCard();
         return;
       }
+      // Escape when focused inside #battle-clear-strip collapses it and restores focus to battlefield (1 layer per press!)
+      const stripEsc = document.getElementById("battle-clear-strip");
+      if (stripEsc && !stripEsc.hidden && document.activeElement && stripEsc.contains(document.activeElement)) {
+        ev.preventDefault();
+        if (!stripEsc.classList.contains("is-collapsed") && typeof collapseDepartureStrip === "function") {
+          collapseDepartureStrip("esc");
+        } else {
+          focusBattlefield();
+        }
+        return;
+      }
     }
     if (!game || arena.paused || onWelcomeKey) return;
+    // Left/Right arrow navigation inside #battle-clear-strip toolbar
+    const stripNav = document.getElementById("battle-clear-strip");
+    if (stripNav && !stripNav.hidden && document.activeElement && stripNav.contains(document.activeElement)) {
+      if (ev.code === "ArrowLeft" || ev.code === "ArrowRight") {
+        const btns = Array.from(stripNav.querySelectorAll('button:not([disabled])'));
+        if (btns.length > 1) {
+          ev.preventDefault();
+          const idx = btns.indexOf(document.activeElement);
+          const next = btns[(idx + (ev.code === "ArrowRight" ? 1 : -1) + btns.length) % btns.length];
+          try { next.focus({ preventScroll: true }); } catch (e) {}
+          return;
+        }
+      }
+    }
     if (ev.code === "Escape" && !ev.repeat) {
       ev.preventDefault();
       openFieldGuide();
@@ -285,6 +310,15 @@
       return;
     }
     if (aeIsNativeInteractive && (ev.code === "Enter" || ev.code === "Space")) {
+      const inDepartStrip = Boolean(ae && ae.closest && ae.closest("#battle-clear-strip"));
+      if (inDepartStrip) {
+        const heldNow = Boolean(
+          ev.repeat ||
+          (cutscene.heldKeysUntilRelease && cutscene.heldKeysUntilRelease.has(ev.code)) ||
+          (modalInputGuard && modalInputGuard.heldKeysUntilRelease && modalInputGuard.heldKeysUntilRelease.has(ev.code))
+        );
+        if (heldNow) { ev.preventDefault(); return; }
+      }
       return;
     }
 
@@ -323,17 +357,31 @@
       return;
     }
 
-    if ((ev.code === "Enter" || ev.code === "NumpadEnter") && (arena.nearbyProp || typeof pickInteractiveProp === "function")) {
+    if ((ev.code === "Enter" || ev.code === "NumpadEnter") && (arena.nearbyProp || typeof pickInteractiveProp === "function" || typeof describeDeparture === "function")) {
       if (!aeIsRoleButton && (!aeTag || !/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/i.test(aeTag))) {
+        const heldPostOverlay = Boolean(
+          (cutscene.heldKeysUntilRelease && cutscene.heldKeysUntilRelease.has(ev.code)) ||
+          (modalInputGuard && modalInputGuard.heldKeysUntilRelease && modalInputGuard.heldKeysUntilRelease.has(ev.code))
+        );
         const prEnter = typeof pickInteractiveProp === "function" ? pickInteractiveProp("confirm") : arena.nearbyProp;
         if (prEnter) {
           ev.preventDefault();
-          const heldPostOverlay = Boolean(
-            (cutscene.heldKeysUntilRelease && cutscene.heldKeysUntilRelease.has(ev.code)) ||
-            (modalInputGuard && modalInputGuard.heldKeysUntilRelease && modalInputGuard.heldKeysUntilRelease.has(ev.code))
-          );
           if (ev.repeat || heldPostOverlay) return;
           interactWithProp(prEnter);
+          return;
+        }
+        // No nearby world prop: if departure strip is visible, focus it WITHOUT immediately departing!
+        const stripFocus = document.getElementById("battle-clear-strip");
+        if (stripFocus && !stripFocus.hidden && !ev.repeat && !heldPostOverlay) {
+          ev.preventDefault();
+          if (stripFocus.classList.contains("is-collapsed") && typeof expandDepartureStrip === "function") {
+            expandDepartureStrip(true);
+          } else {
+            const firstDepart = stripFocus.querySelector('button[data-depart-act]:not([disabled])') || stripFocus.querySelector('button:not([disabled])');
+            if (firstDepart && typeof firstDepart.focus === "function") {
+              try { firstDepart.focus({ preventScroll: true }); } catch (e) {}
+            }
+          }
           return;
         }
       }
@@ -497,6 +545,14 @@
   document.addEventListener("pointerdown", (ev) => {
     Sound.ensure();
     if (ev.button === 0) clearSuppressClick();
+    // Record exact departure button pressed + roomToken so drag-across or room change never triggers departure!
+    const pdEl = (ev.target && ev.target.nodeType === 1) ? ev.target : (ev.target && ev.target.parentElement ? ev.target.parentElement : null);
+    const pdDepartBtn = pdEl ? pdEl.closest("#battle-clear-strip button[data-depart-act]") : null;
+    if (arena) {
+      arena.departurePointerDown = (pdDepartBtn && !pdDepartBtn.disabled && ev.button === 0)
+        ? { actionId: pdDepartBtn.getAttribute("data-depart-act"), token: pdDepartBtn.getAttribute("data-depart-token") || arena.roomToken }
+        : null;
+    }
     if (ev.target?.id==="fx-canvas" && !arena.paused) duelControl.onPointer(ev);
     if (cutscene.active) return;
     if (ev.button === 0 && drawerOpen) {
@@ -1147,6 +1203,9 @@
       document.getElementById("btn-toggle-origin").setAttribute("aria-expanded","false");
       document.getElementById("welcome-screen").style.display = "none";
       if (s.sanctumMode) enterSanctumHub({ skipSave: true });
+      else if (arena.stageIdx === 0 && !s.towerMode && (game.prologueStage === "await_thanks" || game.prologueStage === "await_depart")) {
+        initArenaStage(0, false, { restorePrologue: true });
+      }
       else initArenaStage(arena.stageIdx, !!s.towerMode);
       if (!game.openingChoice && !game.raincrest && !arena.sanctumMode && arena.stageIdx===0 && !arena.towerMode) playCutscene("opening_scroll");
       if (res.legacy) {
@@ -1507,6 +1566,9 @@
       closeModal();
       closeDrawer();
       if (s.sanctumMode) enterSanctumHub({ skipSave: true });
+      else if (arena.stageIdx === 0 && !s.towerMode && (game.prologueStage === "await_thanks" || game.prologueStage === "await_depart")) {
+        initArenaStage(0, false, { restorePrologue: true });
+      }
       else initArenaStage(arena.stageIdx, !!s.towerMode);
       lastSavedPayloadChecksum = computeCurrentPayloadChecksum();
       updateHud();
@@ -4023,7 +4085,29 @@
     if (!t || t.disabled || !game) return;
     const act = t.getAttribute("data-action");
 
-    // 1. Battle Clear Strip & Sanctum HUD Shell
+    // 1. Battle Clear Strip & Unified Departure Executor
+    const departAct = t.getAttribute("data-depart-act");
+    if (departAct && typeof executeDepartureAction === "function") {
+      const btnToken = t.getAttribute("data-depart-token") || (arena ? arena.roomToken : "");
+      const isMouseClick = ev.detail > 0;
+      if (isMouseClick && arena && arena.departurePointerDown) {
+        if (arena.departurePointerDown.actionId !== departAct || arena.departurePointerDown.token !== btnToken) {
+          arena.departurePointerDown = null;
+          return;
+        }
+      }
+      if (arena) arena.departurePointerDown = null;
+      executeDepartureAction(departAct, { roomToken: btnToken, fromKeyboard: !isMouseClick });
+      return;
+    }
+    if (act === "collapse-departure-strip") {
+      if (typeof collapseDepartureStrip === "function") collapseDepartureStrip("manual");
+      return;
+    }
+    if (act === "expand-departure-strip") {
+      if (typeof expandDepartureStrip === "function") expandDepartureStrip(ev.detail === 0);
+      return;
+    }
     if (act === "open-loot-triage") { openUnifiedLootTriageModal(); return; }
     if (act === "open-room-boon") {
       const dm = arena && arena.dungeonMap;
@@ -4033,13 +4117,11 @@
     }
     if (act === "talk-shen-rescue") { openPrologueRescueDialogue(); return; }
     if (act === "advance-tower-next") {
-      const tp = arena.props.find(p => p.kind === "tower_next");
-      if (tp) interactWithProp(tp);
+      if (typeof executeDepartureAction === "function") executeDepartureAction("tower_next");
       return;
     }
     if (act === "dismiss-clear-strip") {
-      if (arena && arena.roomLootLedger) arena.roomLootLedger.dismissed = true;
-      if (typeof hideBattleClearStrip === "function") hideBattleClearStrip();
+      if (typeof collapseDepartureStrip === "function") collapseDepartureStrip("manual");
       return;
     }
     if (act === "toggle-sanctum-guide") { toggleSanctumGuideOverlay(); return; }
@@ -4077,23 +4159,23 @@
     }
     if (t.hasAttribute("data-recap-tab")) {
       const tab = t.getAttribute("data-recap-tab");
-      const pRes = document.getElementById("recap-pane-result");
-      const pEpi = document.getElementById("recap-pane-epilogue");
-      if (pRes) pRes.style.display = tab === "result" ? "flex" : "none";
-      if (pEpi) pEpi.style.display = tab === "epilogue" ? "flex" : "none";
-      document.querySelectorAll("[data-recap-tab]").forEach(btn => {
-        btn.classList.toggle("active", btn.getAttribute("data-recap-tab") === tab);
-      });
+      if (lastVolumeRecapArgs && typeof openVolumeEndRecapModal === "function") {
+        openVolumeEndRecapModal(lastVolumeRecapArgs.stageIdx, lastVolumeRecapArgs.payload, lastVolumeRecapArgs.onDismiss, tab);
+      }
       return;
     }
     if (t.hasAttribute("data-recap-next-stage")) {
       const nextIdx = Number(t.getAttribute("data-recap-next-stage"));
+      pendingVolumeRecapOnDismiss = null;
       closeModal();
       if (STAGES[nextIdx]) {
         const reqRealm = STAGES[nextIdx].min || "mortal";
         if (rankOf(game.realm) < rankOf(reqRealm)) {
-          showToast(`需先晋升至【${REALMS[reqRealm].name}】方可踏入下一卷，已为你开启听雨洞府整备！`);
-          enterSanctumHub();
+          const rNow = REALMS[game.realm];
+          const xpReady = rNow && rNow.xpCap > 0 && game.xp >= rNow.xpCap;
+          showToast(`境界结界封锁：前往【${STAGES[nextIdx].name}】需先晋升【${REALMS[reqRealm].name}期】！`);
+          if (xpReady) openTribulationPrepModal();
+          else enterSanctumHub();
         } else {
           initArenaStage(nextIdx, false);
         }
@@ -4101,6 +4183,7 @@
       return;
     }
     if (act === "recap-go-sanctum") {
+      pendingVolumeRecapOnDismiss = null;
       closeModal();
       enterSanctumHub();
       return;

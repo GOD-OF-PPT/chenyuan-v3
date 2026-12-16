@@ -869,14 +869,17 @@
         : bLv >= 4 ? "#ffe28a"
         : pr.choice === "help" ? "#4ad2b8" : "#d8b36a";
 
-      // Ritual rings mark active interactions. Cool facilities no longer look like pickups.
-      const isGate = pr.kind.includes("portal") || pr.kind === "ascend_gate" || pr.kind === "map_node_gate";
-      if (pr.nearby || isGate || pr.kind === "ward_pylon" || isBloodProp) {
+      // Ritual rings mark active interactions. Navigation portals no longer exist on combat floors.
+      const isGate = pr.kind === "branch_portal";
+      const isSanctumBuild = Boolean(isSanctumRest() && typeof V6_SANCTUM_BUILDING_KINDS !== "undefined" && V6_SANCTUM_BUILDING_KINDS.has(pr.kind));
+      if ((pr.nearby && pr.kind !== "shen_rescue_talk") || isGate || pr.kind === "ward_pylon" || isBloodProp) {
         drawBaguaCircle(pr.x, pr.y + 24, pr.r + 4, ringCol, nowSec * (isGate ? .84 : .32), .64, isGate);
       }
-      drawPointLight(pr.x, pr.y + 8, pr.r * (1.45 + (bLv - 1) * 0.18), (isBloodProp || pr.branch === "elite_loot") ? "rgba(255, 82, 72, 0.18)" : bLv >= 3 ? "rgba(112, 255, 230, 0.22)" : "rgba(248, 215, 130, 0.15)");
+      if (isSanctumBuild || isBloodProp || pr.kind === "ward_pylon" || pr.kind === "immortal_spring" || pr.kind === "field_merchant_stall") {
+        drawPointLight(pr.x, pr.y + 8, pr.r * (1.45 + (bLv - 1) * 0.18), (isBloodProp || pr.branch === "elite_loot") ? "rgba(255, 82, 72, 0.18)" : bLv >= 3 ? "rgba(112, 255, 230, 0.22)" : "rgba(248, 215, 130, 0.15)");
+      }
 
-      if (pr.nearby || pr.progress > 0) {
+      if ((pr.nearby && pr.kind !== "shen_rescue_talk") || pr.progress > 0) {
         const pulse = 0.72 + Math.sin(nowSec * 5.2) * 0.24;
         ctx.save();
         ctx.translate(pr.x, pr.y);
@@ -1240,13 +1243,13 @@
       if (ac.kind === "prop") {
         const pr = ac.obj;
         const pDist = game ? Math.hypot(arena.player.x - pr.x, arena.player.y - pr.y) : 999;
-        const isSanctumZone = Boolean(pr.kind && pr.kind.startsWith("sanctum_"));
+        const isSanctumZone = Boolean(isSanctumRest() && typeof V6_SANCTUM_BUILDING_KINDS !== "undefined" && V6_SANCTUM_BUILDING_KINDS.has(pr.kind));
         const isHovered = Math.hypot(pointer.x - pr.x, (pointer.y - pr.y + (isSanctumZone ? 16 : 12)) * 0.78) <= (pr.r || 36) + 20;
         const showSub = arena.nearbyProp !== pr && (isHovered ||
-          pr.kind === "branch_portal" || pr.kind === "pedestal" || pr.kind === "map_node_gate" || pr.kind === "boon_stele" ||
+          pr.kind === "branch_portal" || pr.kind === "pedestal" ||
           (isSanctumZone && typeof sanctumGuideOpen !== "undefined" && sanctumGuideOpen));
         const accentCol = (pr.kind === "blood_altar" || pr.branch === "elite_loot") ? "#ff8780"
-          : (pr.kind === "branch_portal" || pr.kind === "sanctum_portal" || pr.kind === "map_node_gate") ? "#70ffe6"
+          : (pr.kind === "branch_portal") ? "#70ffe6"
           : isSanctumZone ? "#e2c393" : "#ffe89e";
 
         ctx.save();
@@ -1272,19 +1275,10 @@
           const coreArt = IMG_CACHE.world_defense_core_altar ? "world_defense_core_altar" : "prop_guardian_sword_pylon";
           drawSprite(coreArt, pr.x, pr.y - 18, 134);
           drawNameplatePill(pr.name, "", pr.x, pr.y - 92, "#99e5db", false);
-        } else if (pr.kind === "branch_portal" || pr.kind === "portal" || pr.kind === "tower_next" || pr.kind === "sanctum_portal" || pr.kind === "map_node_gate") {
-          const pArt = pr.portalArt || (pr.kind === "tower_next" ? "portal_crimson_sword" : "portal_golden_lantern");
+        } else if (pr.kind === "branch_portal") {
+          const pArt = pr.portalArt || "portal_golden_lantern";
           drawSprite(pArt, pr.x, pr.y - 26, 134);
-          if (pr.kind === "pedestal" && !pr.nearby) {
-            const gift = pr.choice === "help";
-            const detail = gift ? "药师袍 · 召清禾助阵" : "青霜剑 · 飞剑加一";
-            drawNameplatePill(pr.name, detail, pr.x, pr.y + 78, accentCol, true);
-          } else {
-            drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 96, accentCol, showSub);
-          }
-        } else if (pr.kind === "ascend_gate") {
-          drawSprite("world_gate", pr.x, pr.y - 44, 135);
-          drawNameplatePill(pr.name, pr.nearby ? "" : (pr.badge || "点击/Enter 渡劫飞升"), pr.x, pr.y - 112, "#ffe89e", !pr.nearby);
+          drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 96, accentCol, showSub);
         } else if (pr.kind === "field_merchant_stall") {
           const mArt = IMG_CACHE.world_prop_field_merchant ? "world_prop_field_merchant" : "world_bazaar";
           drawSprite(mArt, pr.x, pr.y - 18, 126);
@@ -1315,12 +1309,25 @@
           const ward = actorMotion.wardPose(pr, nowSec);
           const left = game && (pr.kind === "npc_ward" || pr.kind === "shen_rescue_talk" || pDist < 260) ? arena.player.x < pr.x : pr.x > w / 2;
           if (pr.kind === "shen_rescue_talk") {
-            drawPointLight(pr.x, pr.y - 24, 92, "rgba(255, 224, 148, 0.34)");
+            drawPointLight(pr.x, pr.y - 28, 76, "rgba(255, 224, 148, 0.24)");
           }
           actorMotion.companion(pr.art, pr.x, pr.y + 24, left, arena.sanctumMode ? 121 : 139, nowSec, 0, 0, 0, false, false, ward);
-          const showNpcPlate = pr.kind === "shen_rescue_talk" || (!dropsInCombat && (isHovered || pr.nearby || (arena.sanctumMode && typeof sanctumGuideOpen !== "undefined" && sanctumGuideOpen)));
-          if (showNpcPlate) {
-            drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 108 + 26 * ward, pr.kind === "shen_rescue_talk" ? "#ffe28a" : accentCol, showSub || pr.kind === "shen_rescue_talk");
+          if (pr.kind === "shen_rescue_talk") {
+            // Minimal subtle gold diamond signal above Shen — NEVER pile long title + subtitle + tutorial over her!
+            const bobY = rm ? 0 : Math.sin(nowSec * 3.1) * 3.5;
+            const sy = pr.y - 122 + bobY;
+            ctx.save();
+            ctx.translate(pr.x, sy);
+            ctx.fillStyle = "rgba(6, 20, 29, 0.78)";
+            ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(8, 0); ctx.lineTo(0, 10); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = isHovered || pr.nearby ? "#fff5d6" : "#e2c393";
+            ctx.beginPath(); ctx.moveTo(0, -6.5); ctx.lineTo(5.2, 0); ctx.lineTo(0, 6.5); ctx.lineTo(-5.2, 0); ctx.closePath(); ctx.fill();
+            ctx.restore();
+          } else {
+            const showNpcPlate = !dropsInCombat && (isHovered || pr.nearby || (arena.sanctumMode && typeof sanctumGuideOpen !== "undefined" && sanctumGuideOpen));
+            if (showNpcPlate) {
+              drawNameplatePill(pr.name, pr.nearby ? "" : pr.badge, pr.x, pr.y - 108 + 26 * ward, accentCol, showSub);
+            }
           }
         } else if (pr.destructible) {
           const pSize = pr.kind === "ward_pylon" ? 122 : pr.kind === "frost_crystal" ? 104 : pr.kind === "sword_remnant" ? 116 : 88;
@@ -1725,7 +1732,8 @@
             navTarget = isSanctumRest() ? arena.props.find(pr => pr.kind === "sanctum_mountain_gate") : null;
             navCol = "#70ffe6";
           } else {
-            navTarget = arena.props.find(pr => ["pedestal", "shen_rescue_talk", "branch_portal", "map_node_gate", "ascend_gate", "portal", "tower_next"].includes(pr.kind));
+            // Only point to real remaining world targets (e.g. Shen awaiting thanks); NEVER point to removed portals!
+            navTarget = arena.props.find(pr => pr.kind === "shen_rescue_talk" || pr.kind === "branch_portal");
             navCol = "#70ffe6";
           }
           if (navTarget && Math.hypot(navTarget.x - p.x, navTarget.y - p.y) > 78) {

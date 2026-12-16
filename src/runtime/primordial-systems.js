@@ -227,6 +227,9 @@
     p.hyperArmorTimer = 10.5;
     p.invuln = Math.max(p.invuln || 0, 1.2);
     p.shieldHp = Math.max(p.shieldHp || 0, Math.round(st.maxHp * 0.45));
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "ult_cast", moveName: title, form: game.weaponForm || "sword", aim: p.facing < 0 ? Math.PI : 0, duration: 0.42 });
+    }
 
     Sound.soulManifestRoar();
     Sound.fanfare();
@@ -264,6 +267,9 @@
     arena.astralBombCd = 2.6;
     const p = arena.player;
     const st = getCombatStats(game);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "relic_cast", moveName: "星河剑指", form: game.weaponForm || "sword", aim: p.facing < 0 ? Math.PI : 0, duration: 0.34 });
+    }
     Sound.thunderCrack();
     Sound.bianzhong(523.25, 0.14);
     triggerRadialChromaticBurst(1.15, af.color, p.x, p.y - 40);

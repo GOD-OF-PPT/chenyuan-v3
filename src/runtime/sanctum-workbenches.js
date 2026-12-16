@@ -1170,17 +1170,19 @@
   function openPrologueRescueDialogue() {
     if (!game) return;
     playCutscene("prologue_rescue", (gift) => {
+      if (typeof captureHeldKeysInto === "function" && cutscene.heldKeysUntilRelease) {
+        captureHeldKeysInto(cutscene.heldKeysUntilRelease);
+      }
       if (!game || arena.sanctumMode) return;
       if (gift === "help" || gift === "trade") {
-        activatePedestalChoice(gift, {
-          toastMsg: "破庙初缘已定：可择阵门【踏入青岚荒野】或【先返听雨洞府】休整。"
-        });
-        if (typeof hideBattleClearStrip === "function") hideBattleClearStrip();
+        activatePedestalChoice(gift, { suppressToast: true });
+        if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
         updateHud();
         if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
+        if (typeof renderOnboardingCoach === "function") renderOnboardingCoach();
       } else {
         // Player closed without choosing: keep Shen interactive on the floor! Never coerce choice!
-        showToast("尚未定下破庙初缘，可随时再次点击或靠近沈清禾对话。");
+        showToast("尚未定下破庙初缘，可随时点击沈清禾或下方入口继续叙话。");
         if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
       }
     });
@@ -1253,6 +1255,16 @@
 
   function openReturnSanctumConfirmModal() {
     if (!game) return;
+    const isActiveDungeon = Boolean(arena && arena.dungeonMap && !arena.sanctumMode && !arena.towerMode && !arena.stageClearDeparture);
+    if (!isActiveDungeon) {
+      // No in-progress 5-layer run to forfeit (e.g. prologue post-thanks or volume-clear courtyard) -> return directly!
+      if (game.prologueStage === "await_depart") game.prologueStage = "departed";
+      enterSanctumHub();
+      return;
+    }
+    const boonCnt = Array.isArray(arena.runBoons) ? arena.runBoons.length : 0;
+    const layerIdx = (arena.dungeonMap && arena.dungeonMap.nodes && arena.dungeonMap.nodes[arena.dungeonMap.currentNodeId])
+      ? (arena.dungeonMap.nodes[arena.dungeonMap.currentNodeId].layer + 1) : 1;
     openModal(`
       <div class="wb-shell">
         <div class="wb-header">
@@ -1263,7 +1275,7 @@
           <button type="button" class="btn-ghost" data-modal-close="1">留守秘境 ✕</button>
         </div>
         <div class="jade-card" style="padding:10px 12px;font-size:12px;color:#d6eee8;line-height:1.6;">
-          已拾取的全部仙装、灵石、灵材与修为均会完整带回洞府；但当前秘境星图路线与本趟临时道韵祝福将被重置，下次需自山门重新入图。
+          已拾取的全部仙装、灵石、灵材与修为均会完整带回洞府；但当前正在进行的第 ${layerIdx}/5 层星图路线${boonCnt > 0 ? `与 ${boonCnt} 项本趟临时道韵` : ""}将被重置，下次需自山门重新入图。
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
           <button type="button" class="btn-ghost" data-modal-close="1">继续当前秘境</button>

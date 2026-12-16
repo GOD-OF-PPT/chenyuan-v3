@@ -34,6 +34,7 @@
       arena.softLockTarget = null;
       pointer.moveTarget = null;
       lastEpoch = arena.stageEpoch;
+      if (typeof playerAction !== "undefined") playerAction.reset("forget");
     }
 
     function inRange(t, x, y, r) {
@@ -184,6 +185,7 @@
         stopCharge();
         arena.inputBuffer.length = 0;
         resetDelay = act === "dash" ? .17 : .1;
+        if (typeof playerAction !== "undefined") playerAction.interrupt("cancel_" + act);
       } else if (act === "recall") {
         arena.inputBuffer = arena.inputBuffer.filter(i => i.act !== "slash" && i.act !== "recall");
         resetDelay = .19;
@@ -361,7 +363,9 @@
     const crestKey = () => (typeof combatIntent !== "undefined" ? combatIntent.primaryBindingOnly("spiritCrest") : "0") || "0";
     const modes = {
       jade: () => `按 ${crestKey()} 朝指针唤灵，命中见金环再按 ${crestKey()} 追招。下方试放按钮会重置调息并立即自动施放（正式战斗不刷冷却）。`,
-      cuts: () => "左键按一至四次接右键，依次是挑月、穿云、归潮、落星。停手长按右键，扇面亮起再松开。",
+      cuts: () => (typeof playerAction !== "undefined" && playerAction.prototypeDelayedChuanyun)
+        ? "左键二连后按右键体验【穿云原型：50ms(第3步)延迟命中】，收步压身再直刺；前3步内按空格可闪避取消且不留残判。"
+        : "左键按一至四次接右键，依次是挑月、穿云、归潮、落星。停手长按右键，扇面亮起再松开；点下方可切换「穿云 50ms 延迟原型」对比手感。",
       counter: () => "金芒亮起时按空格迎击。切换下方招式，分别体验金反、红闪、青跃和擒拼。",
       aspects: () => "1 / 2 / 3 换兵器，反引号切疾剑/玄重姿态。左键起手，在金线耗尽前按右键释放六象。",
       arts: () => "点选法宝直接展开剑域；按 X 施展奥义，4 化三清，5 展山河图，6 唤仙舟，O 化身法天象地。"
@@ -393,6 +397,7 @@
       const pick = document.getElementById("spar-choices");
       if (pick) {
         if (mode === "jade") pick.innerHTML = item("crane", "试放 · 青鸾引风") + item("carp", "试放 · 赤鲤回潮") + item("recite", "重温初遇");
+        else if (mode === "cuts") pick.innerHTML = item("proto_chuanyun", (typeof playerAction !== "undefined" && playerAction.prototypeDelayedChuanyun) ? "穿云原型：延迟命中(50ms·第3步)" : "穿云对照：正式即时命中");
         else if (mode === "counter") pick.innerHTML = Object.entries(responses).map(([id, v]) => item(id, v[0])).join("");
         else if (mode === "arts") pick.innerHTML = Object.values(RELICS).map(v => item(v.id, v.name)).join("");
         else if (mode === "aspects") pick.innerHTML = [["sword", "飞剑"], ["spear", "龙枪"], ["chakram", "剑轮"], ["posture", game?.weaponPosture === "xuanzhong" ? "玄重姿态" : "青莲姿态"]].map(x => item(...x)).join("");
@@ -400,6 +405,7 @@
         for (const b of pick.querySelectorAll("button")) {
           const cid = b.dataset.sparChoice;
           const pressed = mode === "jade" ? cid === rainSpirits.form()
+            : mode === "cuts" ? (cid === "proto_chuanyun" && typeof playerAction !== "undefined" && playerAction.prototypeDelayedChuanyun)
             : mode === "arts" ? cid === relic
             : mode === "counter" ? cid === counter
             : cid === "posture" ? game?.weaponPosture === "xuanzhong"
@@ -490,6 +496,10 @@
       if (vault) vault.classList.remove("open");
       clearTransientInputs();
       bladeShow.reset();
+      if (typeof playerAction !== "undefined") {
+        playerAction.setDelayedChuanyunProto(false);
+        playerAction.reset("leave_spar");
+      }
       arena.dojoMode = "static";
       arena.dojoSession = null;
       mode = ""; counter = "gold_parry"; relic = "frost_sword"; trialLog = "";
@@ -535,6 +545,15 @@
           syncBar(); focusBattlefield();
           rainSpirits.cast(true);
         }
+        return true;
+      }
+      if (mode === "cuts" && id === "proto_chuanyun" && typeof playerAction !== "undefined") {
+        const enabled = playerAction.setDelayedChuanyunProto(!playerAction.prototypeDelayedChuanyun);
+        syncBar();
+        report(enabled
+          ? "已开启【穿云原型】：左键二连后接右键将先压步蓄势 50ms（第3固定步）再结算直刺判定；第3步前按空格侧闪可干净取消。"
+          : "已切回【正式即时命中】：与主线战斗一致，双龙接穿云即时结算，零延迟响应。");
+        focusBattlefield();
         return true;
       }
       if (mode === "counter" && hasOwn(responses, id)) { counter = id; prepare(mode); }

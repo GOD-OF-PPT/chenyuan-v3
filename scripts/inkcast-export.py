@@ -83,13 +83,27 @@ def bg(ss,name):
  if ss.get('flip'):im=ImageOps.mirror(im)
  if ss.get('crop'):im=im.crop(ss['crop'])
  if ss.get('spirit'):
+  # Export spirits with TRUE VP8X RGBA alpha channel + transparent rotation safety margin (never black-backed RGB!)
   w,h=im.size
   y,x=np.ogrid[:h,:w]
-  opacity=np.clip(np.minimum(np.minimum(x,w-1-x),np.minimum(y,h-1-y))/(w*.115),0,1)
+  edge=np.clip(np.minimum(np.minimum(x,w-1-x),np.minimum(y,h-1-y))/(w*.095),0,1)
   arr=np.maximum(0,np.asarray(im,dtype='f')-11)
   if name=='spirit_crane':arr=arr*np.array([.68,1.17,1.24])
   if name=='spirit_dragon':arr=arr*np.array([.73,1.11,1.23])
-  im=Image.fromarray(np.uint8(np.clip(arr*opacity[...,None],0,255)))
+  maxc=arr.max(axis=2)
+  alpha=np.clip((maxc-10.0)/135.0,0,1)*edge
+  rgb=np.clip(arr/np.maximum(alpha[...,None],0.16),0,255)
+  rgba=np.zeros((h,w,4),dtype=np.uint8)
+  rgba[:,:,:3]=np.uint8(rgb)
+  rgba[:,:,3]=np.uint8(np.clip(alpha*255.0,0,255))
+  rgba[rgba[:,:,3]<2,:3]=0
+  im=Image.fromarray(rgba,mode='RGBA')
+  pad_x,pad_y=int(round(w*.14)),int(round(h*.14))
+  canvas_im=Image.new('RGBA',(w+2*pad_x,h+2*pad_y),(0,0,0,0))
+  canvas_im.paste(im,(pad_x,pad_y))
+  canvas_im=fit(canvas_im,*ss.get('size',[660,452]))
+  canvas_im.save(out/ss.get('group','interface')/(name+'.webp'),quality=92,alpha_quality=100,method=5)
+  return
  save(fit(im,*ss.get('size',[1536,928])),name,ss.get('group','interface'),92)
 if __name__=='__main__':
  selected=set(sys.argv[1:])

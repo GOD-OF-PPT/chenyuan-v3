@@ -544,8 +544,8 @@ body:has(#modal-backdrop.open,#jade-panel.drawer-open,#arcana-vault-wrap.open) #
   object-fit: contain;
   border-radius: 50%;
   padding: 4px;
-  mix-blend-mode: screen;
-  filter: contrast(1.22) brightness(1.38);
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 0 6px rgba(121, 255, 241, 0.28));
 }
 .crest-art:after {
   content: "";
@@ -1014,11 +1014,11 @@ html.reduced-motion #app-root .atlas .dmap-node-card {
 
 
 #app-root #dlg-choices-box button[data-seal] {position:relative;isolation:isolate;overflow:hidden;padding-block:9px;gap:12px}
-#app-root #dlg-choices-box [data-seal] img {flex:0 0 auto;height:clamp(50px,7.3vh,96px);width:clamp(67px,6.7vw,130px);object-fit:contain;mix-blend-mode:screen;filter:brightness(1.36);transition:transform .38s,filter .35s}
+#app-root #dlg-choices-box [data-seal] img {flex:0 0 auto;height:clamp(50px,7.3vh,96px);width:clamp(67px,6.7vw,130px);object-fit:contain;mix-blend-mode:normal;filter:drop-shadow(0 2px 8px rgba(4,14,22,0.55));transition:transform .38s,filter .35s}
 #app-root #dlg-choices-box [data-seal="help"] img {border-radius:50% 50% 2px 2px;width:clamp(50px,7.3vh,96px);object-fit:cover;mix-blend-mode:normal;filter:none}
 #app-root #dlg-choices-box [data-seal="crane"] {background:linear-gradient(108deg,#194d54f2,#0c2732d4);border-left-color:#63eff1}
 #app-root #dlg-choices-box [data-seal="carp"] {background:linear-gradient(108deg,#682811dd,#231524c4);border-left-color:#ff9a6f}
-#app-root #dlg-choices-box [data-seal]:is(:hover,:focus-visible) img {transform:scale(1.13);filter:brightness(1.56)}
+#app-root #dlg-choices-box [data-seal]:is(:hover,:focus-visible) img {transform:scale(1.13);filter:drop-shadow(0 0 12px rgba(255,245,214,0.42)) brightness(1.08)}
 #app-root #dlg-choices-box [data-seal]:is(:hover,:focus-visible) {outline:1px solid #fff8d6;outline-offset:-5px}
 #app-root #dlg-choices-box [data-seal]:active {transform:scale(.99)}
 #app-root #dlg-choices-box [data-seal]:after {content:"";width:12%;position:absolute;inset:-16% auto -16% -23%;transform:skew(-20deg);background:linear-gradient(90deg,transparent,#ffe7cb32,transparent);pointer-events:none}

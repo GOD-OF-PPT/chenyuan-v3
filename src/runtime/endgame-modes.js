@@ -1135,7 +1135,22 @@
     if (lockTgt) ang = Math.atan2(lockTgt.y - p.y, lockTgt.x - p.x);
     p.facing = Math.cos(ang) >= 0 ? 1 : -1;
     p.slashCd = Math.max(p.slashCd || 0, 0.22);
-    if (typeof setPlayerAnimState === "function") setPlayerAnimState("heavy", 0.36);
+    if (typeof setPlayerAnimState === "function") setPlayerAnimState("heavy", 0.34);
+    if (typeof playerAction !== "undefined") {
+      const aspectMoveId = wf === "sword"
+        ? (isHeavy ? "aspect_juque" : "aspect_youlong")
+        : wf === "spear"
+          ? (isHeavy ? "aspect_pojun" : "aspect_bainiao")
+          : (isHeavy ? "aspect_qiankun" : "aspect_riyue");
+      playerAction.commit({
+        moveId: aspectMoveId,
+        moveName: spec.short,
+        aim: ang,
+        form: wf === "sword" && isHeavy ? "greatsword" : wf,
+        posture: arena.weaponPosture,
+        duration: 0.34
+      });
+    }
 
     registerStyleAction("six_aspect", 115);
     enqueueSanqingEchoAction("six_aspect", { ang });

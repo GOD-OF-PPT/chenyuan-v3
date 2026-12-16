@@ -224,6 +224,7 @@
     if (next) {
       p.meditateAgedDirty = false;
       pointer.moveTarget = null;
+      if (typeof collapseDepartureStrip === "function") collapseDepartureStrip("meditate");
       Sound.qiOrb(2);
       addRipple(p.x, p.y + 28, 72, "#ffe28a");
       const safeMed = isMeditationSafeZone();
@@ -488,6 +489,9 @@
     if (!skipSave && game.openingChoice && (game.tutorialStep || 0) === 2) {
       advanceOnboardingStep(2);
     }
+    if (!skipSave && game.prologueStage === "await_depart") {
+      game.prologueStage = "departed";
+    }
     arena.calmT = COMBAT_CALM_GRACE_SEC;
     arena.calmFlushed = false;
     arena.runBoons = [];
@@ -677,8 +681,24 @@
     initScarfRibbon();
     syncFlyingSwords();
 
-    if (arena.stageIdx === 0 && !towerMode && !game.openingChoice) {
+    if (arena.stageIdx === 0 && !towerMode && opts && opts.restorePrologue && game.prologueStage === "await_thanks" && !game.openingChoice) {
+      // Restored mid-prologue save: 3 wolves already defeated, Shen waiting cleanly for dialogue
+      bumpRoomToken("prologue_thanks_restore");
+      const shenPos = clampToPlaza(w * 0.70, h * 0.52, w, h);
+      arena.props.push({
+        id: "shen_rescue", kind: "shen_rescue_talk", art: "actor_shen", name: "沈清禾",
+        badge: "与沈清禾说话", x: shenPos.x, y: shenPos.y, r: 46, rescued: true, bubble: ""
+      });
+      if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
+      focusBattlefield();
+    } else if (arena.stageIdx === 0 && !towerMode && opts && opts.restorePrologue && game.prologueStage === "await_depart" && game.openingChoice) {
+      // Restored post-thanks temple courtyard: zero wolves, zero portals, clean bottom departure bar
+      bumpRoomToken("prologue_depart_restore");
+      if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
+      focusBattlefield();
+    } else if (arena.stageIdx === 0 && !towerMode && !game.openingChoice) {
       // Prologue Rescue Scene: Clean rainy temple courtyard with Shen Qinghe & 3 wolves (zero permanent bubble!)
+      game.prologueStage = "rescue";
       bumpRoomToken("prologue_rescue");
       const shenPos = clampToPlaza(w * 0.70, h * 0.52, w, h);
       arena.props.push({
@@ -695,6 +715,9 @@
       focusBattlefield();
     } else {
       // V6.0 F3: Choice-free chapter entry lore does NOT block spawning! Record passedCutscenes separately so unread lore remains replayable in Star-Map / Chronicle.
+      if (game && game.openingChoice && game.prologueStage !== "departed") {
+        game.prologueStage = "departed";
+      }
       bumpRoomToken("stage_init");
       const enterKey = !towerMode ? ({ 1: "enter_sect", 2: "enter_secret", 3: "enter_sword_mound", 4: game.realm === "nascent" ? "enter_vanguard" : "enter_terrace" }[arena.stageIdx] || null) : null;
       if (enterKey && game) {
@@ -861,31 +884,17 @@
     const cur = dm.nodes[dm.currentNodeId];
     if (!cur) return;
     if (!dm.clearedIds.includes(cur.id)) dm.clearedIds.push(cur.id);
-    const roomSpec = DUNGEON_ROOM_TYPES[cur.type];
     const canvas = document.getElementById("fx-canvas");
     const w = canvas.width || 1440, h = canvas.height || 900;
 
-    if (roomSpec && roomSpec.grantsBoon && !dm.boonClaimedNodeIds.includes(cur.id) && !arena.props.some(p => p.kind === "boon_stele")) {
-      const bPos = clampToPlaza(w * 0.58, h * 0.54, w, h);
-      arena.props.push({
-        id: "boon_stele_" + cur.id, kind: "boon_stele", nodeId: cur.id, art: "relic_jade_seal", onLotus: true,
-        name: "秘境道韵玉简", badge: "择一局内道韵",
-        x: bPos.x, y: bPos.y, r: 40, progress: 0
-      });
-    }
-    if (cur.next && cur.next.length > 0 && !arena.props.some(p => p.kind === "map_node_gate")) {
-      const gPos = clampToPlaza(w * 0.74, h * 0.52, w, h);
-      const nextNames = cur.next.map(nid => DUNGEON_ROOM_TYPES[dm.nodes[nid].type].name).join(" / ");
-      arena.props.push({
-        id: "map_node_gate_" + cur.id, kind: "map_node_gate", portalArt: "portal_golden_lantern",
-        name: `前往第 ${cur.layer + 2}/5 层`,
-        badge: `按 9 择路：${nextNames}`,
-        x: gPos.x, y: gPos.y, r: 46, progress: 0
-      });
-    }
+    // V6.5 Departure Overhaul: Do NOT push redundant boon_stele / map_node_gate navigation entities onto combat floor.
+    // Boon eligibility and next-node star-map travel are queried directly from dungeonMap state inside describeDeparture().
+    // Real gameplay props (search_cache, springs, altars, field merchants) are revealed & spaced normally.
+    arena.props = arena.props.filter(p => p.kind !== "map_node_gate" && p.kind !== "boon_stele");
     if (typeof revealDeferredRoomProps === "function") revealDeferredRoomProps();
     if (typeof validateRoomPropSpacing === "function") validateRoomPropSpacing(arena.props, w, h);
     if (arena.roomLootLedger) arena.roomLootLedger.shown = true;
+    arena.departureCollapsed = false;
     if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
     updateHud();
   }
@@ -1271,64 +1280,29 @@
 
   function spawnStageClearPortals(stageIdx, payload = {}) {
     if (!game) return;
-    const canvas = document.getElementById("fx-canvas");
-    const w = (canvas && canvas.width) || window.innerWidth || 1440;
-    const h = (canvas && canvas.height) || window.innerHeight || 900;
     const stg = STAGES[stageIdx] || STAGES[0];
     const earned = Math.max(1, Math.min(3, Math.floor(num(payload.earned, (game.stageStars && game.stageStars[stageIdx]) || 1))));
     const earnedGrade = stageStarsToGrade(earned);
     const starStr = `${"★".repeat(earned)}${"☆".repeat(3 - earned)}`;
 
-    if (stageIdx === STAGES.length - 1) {
-      if (!arena.props.some(p => p.kind === "ascend_gate")) {
-        const gatePos = clampToPlaza(w * 0.66, h * 0.48, w, h);
-        const towPos = clampToPlaza(w * 0.64, h * 0.64, w, h);
-        const isAscended = game.status === "ascended";
-        const isSpirit = game.realm === "spirit";
-        arena.props.push({
-          id: "ascend_gate", kind: "ascend_gate", art: "item_ascension_seal",
-          name: isAscended ? "道果金榜 · 仙途总览" : isSpirit ? "九霄仙门 · 叩天飞升" : "九霄化神台 · 破境化神",
-          badge: isAscended ? "查看本世五维道果" : isSpirit ? "点击/Enter 引动终极飞升天劫!" : "元婴圆满后点击/Enter 引动化神劫",
-          x: gatePos.x, y: gatePos.y, r: 50, progress: 0
-        });
-        arena.props.push({
-          id: "portal_tower_end", kind: "portal", name: "无尽试剑 · 太虚锁妖内坛", badge: "点击/Enter 挑战镇妖古塔",
-          nextIdx: 3, toTower: true, x: towPos.x, y: towPos.y, r: 44, progress: 0
-        });
-        showToast(isSpirit
-          ? `${earnedGrade} 级 (${starStr}) 天门道影已破！点击/Enter【九霄仙门】飞升证道！`
-          : `${earnedGrade} 级 (${starStr}) 先遣已破。修为圆满后登台化神，再返星盘迎战本体。`);
-      }
-      return;
-    }
+    // V6.5 Departure Overhaul: NEVER spawn portal_next / portal_sanctum / ascend_gate / portal_tower_end onto combat floor!
+    // Expose all state-aware departure actions cleanly via arena.stageClearDeparture + #battle-clear-strip.
+    arena.props = arena.props.filter(p => !["portal", "sanctum_portal", "ascend_gate"].includes(p.kind));
+    arena.stageClearDeparture = { stageIdx, earned, token: arena.roomToken };
+    arena.departureCollapsed = false;
 
-    if (!arena.props.some(p => p.kind === "portal")) {
+    if (stageIdx === STAGES.length - 1) {
+      const isSpirit = game.realm === "spirit";
+      showToast(isSpirit
+        ? `${earnedGrade} 级 (${starStr}) 天门道影已破！可于下方【去向】叩门飞升证道。`
+        : `${earnedGrade} 级 (${starStr}) 先遣已破。修为圆满后可于下方【去向】登台化神。`);
+    } else {
       addFloat(`${earnedGrade} 级 (${"★".repeat(earned)}) 秘境荡平！(${stg.name})`, arena.player.x, arena.player.y - 72, "#ffe28a", 21, true);
-      showToast(`✦ 【${stg.name}】达成 ${earnedGrade} 级 (${starStr})！按 T 可开启星辉秘宝`);
+      showToast(`✦ 【${stg.name}】达成 ${earnedGrade} 级 (${starStr}) · 可于下方【去向】择路或回洞府`);
       renderStageDamageRecap(true);
-      const nextIdx = Math.min(STAGES.length - 1, stageIdx + 1);
-      const nextAct = CAMPAIGN_ACTS[nextIdx] || CAMPAIGN_ACTS[STAGES.length - 1];
-      const nextStg = STAGES[nextIdx];
-      const nextReqRealm = nextStg ? nextStg.min : "mortal";
-      const nextUnlocked = rankOf(game.realm) >= rankOf(nextReqRealm);
-      const nextLabel = nextIdx === 4 && rankOf(game.realm) < 5 ? "第五卷" : nextAct.actLabel;
-      const pPos = clampToPlaza(w * 0.66, h * 0.46, w, h);
-      const hPos = clampToPlaza(w * 0.66, h * 0.64, w, h);
-      arena.props.push({
-        id: "portal_next", kind: "portal",
-        name: nextUnlocked
-          ? `前往${nextLabel} · ${nextStg.name}`
-          : `🔒 ${nextLabel} · ${nextStg.name}（需${REALMS[nextReqRealm].name}期）`,
-        badge: nextUnlocked
-          ? "点击/Enter 贯通下一卷秘境"
-          : `境界结界封锁 · 需先渡劫晋升【${REALMS[nextReqRealm].name}期】`,
-        nextIdx, toTower: false, x: pPos.x, y: pPos.y, r: 48, progress: 0
-      });
-      arena.props.push({
-        id: "portal_sanctum", kind: "sanctum_portal", name: "返回 · 听雨洞府主城", badge: "点击/Enter 炼丹铸器休整",
-        x: hPos.x, y: hPos.y, r: 42, progress: 0
-      });
     }
+    if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
+    updateHud();
   }
 
   function spawnCurrentWave(opts = {}) {

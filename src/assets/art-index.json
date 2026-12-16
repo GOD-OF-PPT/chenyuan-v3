@@ -5,7 +5,21 @@
     "pet_fox",
     "pet_roc",
     "pet_sword",
-    "pet_turtle"
+    "pet_turtle",
+    "spirit_crane",
+    "spirit_carp",
+    "spirit_dragon",
+    "spirit_crane_glow",
+    "spirit_carp_glow",
+    "spirit_dragon_glow",
+    "actor_player_twin_cross",
+    "actor_player_thrust_lunge",
+    "actor_player_slash_draw",
+    "actor_player_spin_wheel",
+    "actor_player_heavy_cleave",
+    "actor_player_spirit_cast",
+    "actor_player_spirit_recast",
+    "actor_player_parry_guard"
   ],
   "assets": [
     {
@@ -56,6 +70,62 @@
       "mime": "image/webp",
       "bytes": 101510,
       "sha256": "5684313c5ab0d6b94a67ed364dca80a38555fab18b92d057ca788263c450a9a9"
+    },
+    {
+      "key": "actor_player_heavy_cleave",
+      "file": "src/assets/actors/actor_player_heavy_cleave.webp",
+      "mime": "image/webp",
+      "bytes": 86044,
+      "sha256": "ff95d4a9ab7bfa0e71eb00c01c40fb371ab4c8684bf1cb0ee7ad1b73b4329a0d"
+    },
+    {
+      "key": "actor_player_parry_guard",
+      "file": "src/assets/actors/actor_player_parry_guard.webp",
+      "mime": "image/webp",
+      "bytes": 93722,
+      "sha256": "c5b41b0d87d944135412eaa11b8ea0845c5491684baa2487c2379798b22630a6"
+    },
+    {
+      "key": "actor_player_slash_draw",
+      "file": "src/assets/actors/actor_player_slash_draw.webp",
+      "mime": "image/webp",
+      "bytes": 87304,
+      "sha256": "79f12f0258d440814177b74e8c37bce494ed245d4f45d7cb60ce4ca28b68fedd"
+    },
+    {
+      "key": "actor_player_spin_wheel",
+      "file": "src/assets/actors/actor_player_spin_wheel.webp",
+      "mime": "image/webp",
+      "bytes": 79578,
+      "sha256": "3f1731c7e84c4bd0f994e581b22b3f4543a868a93f854af7941265ab5e459b53"
+    },
+    {
+      "key": "actor_player_spirit_cast",
+      "file": "src/assets/actors/actor_player_spirit_cast.webp",
+      "mime": "image/webp",
+      "bytes": 79882,
+      "sha256": "02a2b67ff72a40e4b06365c8d867b4e1863ba8f2d563458e9dd44c400e829fc3"
+    },
+    {
+      "key": "actor_player_spirit_recast",
+      "file": "src/assets/actors/actor_player_spirit_recast.webp",
+      "mime": "image/webp",
+      "bytes": 77800,
+      "sha256": "8459912bef20aee8dd34a82bca610dacf6f00867e8e6f681cfd1060c7e05cb48"
+    },
+    {
+      "key": "actor_player_thrust_lunge",
+      "file": "src/assets/actors/actor_player_thrust_lunge.webp",
+      "mime": "image/webp",
+      "bytes": 101012,
+      "sha256": "811793430312944aecad9f131d6460fe63222910fea7bddb84dca117a2ea2a07"
+    },
+    {
+      "key": "actor_player_twin_cross",
+      "file": "src/assets/actors/actor_player_twin_cross.webp",
+      "mime": "image/webp",
+      "bytes": 83178,
+      "sha256": "6ae1c1e3c45051169808a882886b585708f4ebe75b40851adc0bf65b55e5af21"
     },
     {
       "key": "actor_shen",
@@ -803,22 +873,43 @@
       "key": "spirit_carp",
       "file": "src/assets/interface/spirit_carp.webp",
       "mime": "image/webp",
-      "bytes": 54080,
-      "sha256": "4013dcb0c5d95c1b070a805c27b28abd9933fb2f02e01b4398f8e0a6fe6d3c0d"
+      "bytes": 100194,
+      "sha256": "5c33c93649d482b918741ba68ebadf3b2805fc4383672a248f313c92cd0fde3e"
+    },
+    {
+      "key": "spirit_carp_glow",
+      "file": "src/assets/interface/spirit_carp_glow.webp",
+      "mime": "image/webp",
+      "bytes": 40640,
+      "sha256": "f3d398b5786cc702e9d4ff32237c0116fc1ad35297e92bf3ae52a928c2cbedb1"
     },
     {
       "key": "spirit_crane",
       "file": "src/assets/interface/spirit_crane.webp",
       "mime": "image/webp",
-      "bytes": 41252,
-      "sha256": "47d9f008b55ef076e500165281c98ade8b18275118cc64bfdc3e078346fab369"
+      "bytes": 77672,
+      "sha256": "d132a591e2d80ca72012fa142fcba6c4a39d22bdc7a1bc2d9b81580a97d22a97"
+    },
+    {
+      "key": "spirit_crane_glow",
+      "file": "src/assets/interface/spirit_crane_glow.webp",
+      "mime": "image/webp",
+      "bytes": 31302,
+      "sha256": "6ca44325d832586704d6a9fafaa23560ea6adbae3e1d4fc1e7002856b4eb3fbe"
     },
     {
       "key": "spirit_dragon",
       "file": "src/assets/interface/spirit_dragon.webp",
       "mime": "image/webp",
-      "bytes": 45394,
-      "sha256": "43f8a9d4bf719cd58ffd266b282424c1709241b0edd6c850cc4548a3d1523f1b"
+      "bytes": 100640,
+      "sha256": "150d6905732b9752b8be62ca5ece9e251872049389bd31d93f217c66e2d9b49c"
+    },
+    {
+      "key": "spirit_dragon_glow",
+      "file": "src/assets/interface/spirit_dragon_glow.webp",
+      "mime": "image/webp",
+      "bytes": 34524,
+      "sha256": "6e7ee243ac45320589b640915c13cebfb67801711e2f149298dd989edae02a10"
     },
     {
       "key": "spirit_seal_emblem",

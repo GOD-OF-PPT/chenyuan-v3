@@ -1,7 +1,7 @@
   // Painterly sword-stroke & combat feedback choreographer.
   // Effects consume explicit move/shape/source payloads and respect hitStop & danger priority.
   const bladeShow = (() => {
-    const { tau, sin, cos, hypot, atan2, clamp, lift, hue, tint, place, plate, glow, line, silk, curve, shard, sabre, spearSprite, chakramSprite, spray, glyph, seal } = pigment;
+    const { tau, sin, cos, hypot, atan2, clamp, lift, hue, tint, place, plate, spiritPlate, glow, line, silk, curve, shard, sabre, spearSprite, chakramSprite, spray, glyph, seal } = pigment;
     const timings = {
       swing: .30, hit: .22, burst: .58, volley: .52, aspect: .78, parry: .52, slow: .72,
       dash: .28, blink: .34, land: .56, leap: .38, vault: .46, finish: .76, break: .54,
@@ -28,16 +28,31 @@
       if (strip) strip.hidden = true;
     }
 
+    function supersedePrevious(newCastId, moveId) {
+      // Rapidly taper older player blade arcs when the next move commits so old glare never obscures the new strike!
+      for (const e of pool) {
+        if (!e || e.source !== "player" || e.castId === newCastId) continue;
+        if (e.kind === "swing" || e.kind === "aspect" || e.kind === "switch_slash") {
+          const age = Math.max(0, clock - e.start);
+          e.len = Math.min(e.len, Math.max(age + 0.085, 0.09));
+          e.superseded = true;
+        }
+      }
+    }
+
     function emit(kind, payload = {}) {
       if (epoch !== arena.stageEpoch) reset();
       const p = arena.player || { x: 0, y: 0, comboWindow: 0 };
-      const e = { x: p.x, y: p.y, angle: 0, step: 0, source: "player", ...payload, kind, start: clock, t: 0, len: timings[kind] || .36 };
+      const activeCastId = (typeof playerAction !== "undefined" && playerAction.currentCastId) || 0;
+      const e = { x: p.x, y: p.y, angle: 0, step: 0, source: "player", castId: activeCastId, ...payload, kind, start: clock, t: 0, len: timings[kind] || .36 };
       e.k = payload.k || (payload.air ? "iris" : payload.heavy ? "ivory" : arena.stageElement === "thunder" ? "iris" : "azure");
       if (kind === "swing" || kind === "aspect" || kind === "switch_slash") {
         // Explicit follow-up flag — never guess from comboWindow!
         e.follow = Boolean(payload.isFollowup || kind === "aspect" || kind === "switch_slash");
         if (kind === "swing") {
-          e.len = e.follow ? .46 : e.step === 3 ? .42 : Math.max(.24, Math.min(.38, (e.duration || .22) * 1.32));
+          // Keep visual trail tight to real action tempo (rather than lingering 460ms over the next strike!)
+          const baseDur = Math.max(0.16, Number(e.duration) || 0.24);
+          e.len = e.follow ? Math.min(0.32, baseDur * 1.12) : e.step === 3 ? Math.min(0.36, baseDur * 1.08) : Math.max(0.18, Math.min(0.30, baseDur * 1.05));
         }
         e.window = Math.max(.15, (p.comboWindow || 0) - BLADE_RESPONSE.respite);
         if (e.source === "player") current = e;
@@ -86,10 +101,21 @@
         k: execute ? "blood" : crit ? "ivory" : heavy ? "iris" : "azure"
       });
       recent.set(target, contact);
-      // Reliable contact SFX for light attacks (even projectiles / ticks, throttled smoothly)
-      if (!heavy && !crit && clock - soundAt > .072) {
+      const isGuarded = Boolean(target.wardHp || target.frontShieldHp || target.isDummy);
+      // Route contact audio through action-timeline coalescer (Track 2/3 separation: shielded vs flesh, 1 accent per castId!)
+      if (typeof playerAction !== "undefined" && typeof playerAction.recordContact === "function") {
+        playerAction.recordContact(playerAction.currentCastId, {
+          targetId: target.uid || target.id || "",
+          contactPoint: { x: contact.x, y: contact.y },
+          damage: dmg,
+          absorbed: isGuarded,
+          shieldBroken: false,
+          heavy: Boolean(heavy || execute),
+          crit: Boolean(crit)
+        });
+      } else if (!heavy && !crit && clock - soundAt > .072) {
         soundAt = clock;
-        Sound.swordContact(target.x, Boolean(target.wardHp || target.frontShieldHp || target.isDummy), current ? current.step : 0);
+        Sound.swordContact(target.x, isGuarded, current ? current.step : 0);
       }
     }
 
@@ -203,7 +229,9 @@
         const isExec = e.move === "诛邪";
         if (isExec && !simple) plate("splash_ink", ex, ey, 290 * grow, 240 * grow, a, fade * 0.72);
         plate("vfx_slash_heavy", (x + ex) * .5, (y + ey) * .5 - 12, r * 2.1 * grow, 155, a, fade, "source-over");
-        plate("vfx_blade_clash_sparks", ex, ey - 10, 195 * grow, 195 * grow, a * .4, fade * 0.9, "lighter");
+        if (e.contact !== false) {
+          plate("vfx_blade_clash_sparks", ex, ey - 10, 195 * grow, 195 * grow, a * .4, fade * 0.9, "lighter");
+        }
         trace(u => to(-24 + u * r * 1.45, 0, 8), 86, isExec ? "blood" : "ivory");
         if (isExec && t < .78) glyph(ex + 30, ey - 48, "斩", 46, "cinnabar", fade);
         return;
@@ -231,19 +259,21 @@
       }
 
       // Mortal/Qi 4 Derived Follow-ups: 挑月 / 穿云 / 归潮 / 落星
+      // Impact sparks ONLY render on real simulation contact (e.contact === true); whiffs show clean wind & blade line only!
       if (e.follow) {
         if (s === 0 || e.move === "挑月") {
-          // Rising upward crescent + golden feather sparks
+          // Rising upward crescent; golden feather sparks ONLY on real contact
           place(x + ux * r * .46, y - 28 * grow, a - (ux >= 0 ? .45 : -.45), fade);
           plate("vfx_slash_crescent", 0, 0, r * 1.75 * grow, 132, 0, 0.95, "source-over");
-          plate("vfx_slash_heavy", 8, -14, r * 1.35 * grow, 86, 0, 0.58, "lighter");
+          plate("vfx_slash_heavy", 8, -14, r * 1.35 * grow, 86, 0, 0.52, "lighter");
           ctx.restore();
-          if (!simple && !still) spray(ex, ey - 24, t, -1.57, 110, 12, "ivory");
+          if (e.contact && !simple && !still) spray(ex, ey - 24, t, -1.57, 102, 10, "ivory");
         } else if (s === 1 || e.move === "穿云") {
-          // Dragon-lance horizontal thrust corridor matching exact reach 212
-          plate("vfx_thrust_lance", x + ux * r * .52, y + uy * r * .36 - 14, r * 1.28 * grow, 122, a, fade, "source-over");
-          spearSprite(x + ux * r * (.28 + .56 * grow), y + uy * r * .71 * (.28 + .56 * grow) - 14, a, 126, "ivory", fade * 0.88);
-          if (!simple && !still) plate("vfx_blade_clash_sparks", ex, ey - 10, 130 * grow, 130 * grow, a, fade * 0.75, "lighter");
+          // Dragon-lance horizontal thrust corridor matching exact reach 212; tapers rapidly into fine line after 55ms
+          const widthScale = t < 0.24 ? 1.0 : Math.max(0.28, 1.0 - (t - 0.24) * 0.95);
+          plate("vfx_thrust_lance", x + ux * r * .52, y + uy * r * .36 - 14, r * 1.24 * grow, 114 * widthScale, a, fade, "source-over");
+          spearSprite(x + ux * r * (.28 + .54 * grow), y + uy * r * .71 * (.28 + .54 * grow) - 14, a, 120, "ivory", fade * 0.86);
+          if (e.contact && !simple && !still) plate("vfx_blade_clash_sparks", ex, ey - 10, 126 * grow, 126 * grow, a, fade * 0.78, "lighter");
         } else if (s === 2 || e.move === "归潮") {
           // Sword-lotus inward vortex ring (r = 182)
           seal(x, y + 6, r * (0.98 - 0.14 * t), -t * 2.1, "azure", fade * 0.92, 0.71, "vfx_ink_dragon_slash");
@@ -368,7 +398,7 @@
             const d = (110 + 130 * lift(u * 1.5));
             plate("vfx_thrust_lance", x + cos(ang) * d * .68, y + sin(ang) * d * .48 - 12, 195 * lift(u * 2), 62, ang, (1 - u) * 0.86, "source-over");
           }
-          plate("spirit_crane", hx, hy - 48, 228, 142, 0, fade * 0.62, "screen", ux < 0);
+          spiritPlate("spirit_crane", hx, hy - 48, 246, 168, 0, fade * 0.86, ux < 0, 0.30, simple);
         } else {
           // 游龙七刺: 7 painted jade spirit swords streaking forward with dragon aura
           for (let i = -3; i <= 3; i++) {
@@ -380,7 +410,7 @@
             silk(x - sin(ang) * 10 * i, y + cos(ang) * 10 * i, sx, sy, 22, i % 2 ? "ivory" : "azure", (1 - u) * 0.72, true);
             sabre(sx, sy, ang, 82, i % 2 ? "ivory" : "azure", 1 - u * u);
           }
-          plate("spirit_dragon", x + ux * 125, y + uy * 78 - 38, 240, 158, 0, fade * 0.62, "screen", ux < 0);
+          spiritPlate("spirit_dragon", x + ux * 125, y + uy * 78 - 38, 258, 176, 0, fade * 0.86, ux < 0, 0.30, simple);
         }
       }
     }
@@ -671,7 +701,7 @@
     }
 
     return {
-      emit, step, reset, ground, front, hit, pulse, sync, projectile,
+      emit, step, reset, ground, front, hit, pulse, sync, projectile, supersedePrevious,
       get aim() { return current && clock - current.start < .145 ? current.angle : null; }
     };
   })();

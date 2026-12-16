@@ -34,6 +34,7 @@
     while (carry + 1e-9 >= tick) {
       bladeShow.step(tick);
       duelControl.step(tick);
+      if (typeof playerAction !== "undefined") playerAction.step(tick);
       rainSpirits.tick(tick);
       stepArena(tick);
       stepCombatCalmScheduler(tick);

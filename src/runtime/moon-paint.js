@@ -32,6 +32,16 @@
       ctx.restore();
     }
 
+    // Layered true-RGBA spirit composite: opaque anatomical body (source-over) + selective transparent mist glow (lighter).
+    // Works identically on dark Qinglan rainfloors and bright sunlit snow/cloud arenas with zero rectangular frame.
+    function spiritPlate(name, x, y, w, h, a = 0, alpha = 1, reverse = false, glowAmt = 0.34, low = false) {
+      if (alpha <= 0.01 || !(w > 0) || !(h > 0)) return;
+      if (!low && glowAmt > 0.01 && ready(IMG_CACHE[name + "_glow"])) {
+        plate(name + "_glow", x, y, w * 1.03, h * 1.03, a, alpha * glowAmt, "lighter", reverse);
+      }
+      plate(name, x, y, w, h, a, alpha, "source-over", reverse);
+    }
+
     function glow(x, y, r, k = "azure", a = 1, skew = 1, rot = 0) {
       plate("bloom_" + tint(k), x, y, 2 * r, 2 * r * skew, rot, a, "lighter");
     }
@@ -183,58 +193,66 @@
       ctx.restore();
     }
 
-    // 青鸾引风: crisp anticipation -> front wing sweep -> 0.21s-delayed rear golden wing -> live return
-    // In reduced motion (`still`), follows REAL simulation progress (never freezes at 0.45!)
+    // 青鸾引风: crisp 0-0.19s forward-hand anticipation -> exact 0.19s front wing sweep -> 0.40s rear golden wing -> live return
+    // Directly consumes rainSpirits.travel() so wing root, visual silhouette, and collision segment stay locked in phase (0ms desync!).
     function bird(s, still, low) {
       const age = s.age;
-      const v = clamp((age - .19) / .49);
-      const f = clamp(age / .15) * clamp((1.12 - age) / .30);
+      const f = clamp(age / .11) * clamp((1.12 - age) / .28);
       if (f <= 0) return;
       const b = s.angle, ux = cos(b), uy = sin(b), side = ux < 0 ? -1 : 1;
 
-      // 0 - 0.19s: Anticipation jade-ink unfurl at cast origin (zero impact sparks)
-      if (age < .22) {
+      // 0 - 0.19s: Hand-front wind gather & emerging wingtip ahead of forearm (never covers player face!)
+      if (age < .19) {
         const p0 = clamp(age / .19);
-        const r0 = 74 * (1 - p0 * 0.42);
-        plate("vfx_ink_dragon_slash", s.x, s.y - 12, r0 * 2.2, r0 * 1.25, b, 0.55 * (1 - p0 * 0.3), "source-over");
-        plate("spirit_crane", s.x + ux * 18 * p0, s.y - 34, 150 + 85 * p0, 96 + 52 * p0, 0, 0.82 * p0, "screen", side < 0);
+        const handDist = 30 + 26 * p0;
+        const hx = s.x + ux * handDist;
+        const hy = s.y + uy * handDist * 0.72 - 30;
+        const r0 = 56 + 44 * p0;
+        plate("vfx_crane_wing_gust", hx + ux * 16 * p0, hy + 4, r0 * 2.1, r0 * 1.12, b, 0.72 * p0, "source-over", false);
+        spiritPlate("spirit_crane", hx + ux * 12 * p0, hy - 14 * p0, 126 + 98 * p0, 86 + 66 * p0,
+          still ? 0 : sin(2 * b) * .10 - .05 * side, 0.88 * p0, side < 0, 0.30, low);
         return;
       }
 
-      const x = s.x + ux * s.distance * v;
-      const y = s.y + uy * s.distance * v;
-      const arcLift = still ? 26 : (38 + Math.sin(v * Math.PI) * 34);
+      const dist = rainSpirits.travel(s, age);
+      const v = clamp(dist / Math.max(1, s.distance));
+      const x = s.x + ux * dist;
+      const y = s.y + uy * dist;
+      const arcLift = still ? 26 : (34 + Math.sin(v * Math.PI) * 32);
       const belly = y - arcLift;
 
-      // Painted crane wind-blade gale sweeping at the real leading edge
-      const gustAlpha = f * clamp(1.3 - v * 0.55);
-      plate("vfx_crane_wing_gust", x - ux * 58, belly + 6, 300, 178, b, gustAlpha * 0.94, "source-over", false);
+      // Painted crane wind-blade gale sweeping at the exact leading collision edge
+      const gustAlpha = f * clamp(1.28 - v * 0.62);
+      plate("vfx_crane_wing_gust", x - ux * 42, belly + 8, 295, 174, b, gustAlpha * 0.94, "source-over", false);
       if (!low && !still) {
-        plate("vfx_crane_wing_gust", x - ux * 42, belly + 4, 270, 152, b, gustAlpha * 0.42, "lighter", false);
+        plate("vfx_crane_wing_gust", x - ux * 28, belly + 6, 255, 146, b, gustAlpha * 0.34, "lighter", false);
         // Trailing jade & ivory feathers (restrained count, zero clutter)
-        for (let n = 0; n < 7; n++) {
+        for (let n = 0; n < 6; n++) {
           const sign = n % 2 === 0 ? 1 : -1;
           const lag = 28 + n * 24;
-          const fx = x - ux * lag - uy * sign * (22 + n * 7);
-          const fy = belly - uy * lag * .58 + ux * sign * (16 + n * 5);
-          shard(fx, fy, b + sign * 0.18, 12 + (n % 3) * 3, n % 3 ? "azure" : "ivory", f * 0.72 * (1 - n / 9));
+          const fx = x - ux * lag - uy * sign * (20 + n * 7);
+          const fy = belly - uy * lag * .58 + ux * sign * (15 + n * 5);
+          shard(fx, fy, b + sign * 0.18, 11 + (n % 3) * 3, n % 3 ? "azure" : "ivory", f * 0.70 * (1 - n / 8));
         }
       }
 
-      // Heroic crane plate anchored to live sweep progress
-      plate("spirit_crane", x, belly, 248 + (still ? 0 : 76 * Math.sin(v * Math.PI)), 156 + (still ? 0 : 48 * Math.sin(v * Math.PI)),
-        still ? 0 : sin(2 * b) * .16 - .08 * side, f * 0.96, "screen", side < 0);
+      // True-RGBA crane body anchored to live sweep progress (zero black box on dark or bright ground!)
+      const craneW = 266 + (still ? 0 : 72 * Math.sin(v * Math.PI));
+      const craneH = 182 + (still ? 0 : 48 * Math.sin(v * Math.PI));
+      spiritPlate("spirit_crane", x, belly, craneW, craneH,
+        still ? 0 : sin(2 * b) * .15 - .07 * side, f * 0.98, side < 0, 0.34, low);
 
-      // 0.40 - 0.89s: Distinct 0.21s-delayed rear golden wing echo
-      const q = clamp((age - .40) / .49);
-      if (q > 0 && age < .94) {
-        const qFade = clamp(q * 6) * clamp((.94 - age) * 4.5);
-        const rx = s.x + ux * s.distance * q;
-        const ry = s.y + uy * s.distance * q;
-        plate("vfx_slash_heavy", rx - ux * 36, ry - 18, 250, 148, b, qFade * 0.82, "source-over", false);
+      // 0.40 - 0.89s: Distinct 0.21s-delayed rear golden wing echo using exact travel(s, age - 0.21)
+      const rearDist = rainSpirits.travel(s, age - .21);
+      const q = clamp(rearDist / Math.max(1, s.distance));
+      if (age >= .40 && age < .92 && q > 0) {
+        const qFade = clamp((age - .40) * 8) * clamp((.92 - age) * 4.8);
+        const rx = s.x + ux * rearDist;
+        const ry = s.y + uy * rearDist;
+        plate("vfx_slash_heavy", rx - ux * 28, ry - 18, 240, 140, b, qFade * 0.80, "source-over", false);
         if (!still) {
           for (const sgn of [-1, 1]) {
-            silk(rx - ux * 68 + uy * s.r * .78 * sgn, ry - uy * 68 - ux * s.r * .78 * sgn, rx, ry - 12, 26, "ivory", qFade * 0.75, true);
+            silk(rx - ux * 62 + uy * s.r * .74 * sgn, ry - uy * 62 - ux * s.r * .74 * sgn, rx, ry - 10, 22, "ivory", qFade * 0.70, true);
           }
         }
       }
@@ -282,7 +300,7 @@
           const aNext = a + 0.14;
           const nx = x + cos(aNext) * dist, ny = y + sin(aNext) * dist * 0.66;
           const ang = atan2(ny - py, nx - px);
-          plate("spirit_carp", px, py, 148, 96, ang, koiAlpha * 0.94, "screen");
+          spiritPlate("spirit_carp", px, py, 162, 110, ang, koiAlpha * 0.96, false, 0.30, low);
         }
       }
 
@@ -323,18 +341,16 @@
           seal(p.x, p.y - 22, 62 + 12 * lift(v * 2), still ? 0 : v * 1.4, "ivory", a * 0.82, 0.92, "vfx_switch_yin_yang");
           for (const side of [0, Math.PI]) {
             const angle = side + (still ? 0 : v * 4.2);
-            plate("spirit_carp", p.x + 58 * cos(angle), p.y - 34 + 44 * sin(angle), 94, 62, angle + 1.5, a * 0.92, "screen");
+            spiritPlate("spirit_carp", p.x + 58 * cos(angle), p.y - 34 + 44 * sin(angle), 104, 70, angle + 1.5, a * 0.94, false, 0.28, low);
           }
         } else {
-          // 回风: sleek narrower reverse-facing crane silhouette along locked return vector
+          // 回风: sleek narrower inward reverse-facing crane silhouette along locked return vector
+          // Never obstructs player footpoint or peril markers; zero fake endpoint clash sparks!
           const dx = q.tx - q.x, dy = q.ty - q.y;
           const retAng = atan2(dy, dx);
-          const x = q.x + v * dx, y = q.y + v * dy - (still ? 22 : 34 + 46 * sin(Math.PI * v));
-          plate("vfx_crane_wing_gust", x - cos(retAng) * 32, y + 6, 215, 114, retAng, a * 0.9, "source-over", false);
-          plate("spirit_crane", x, y, 186, 122, 0, a * 0.95, "screen", dx < 0);
-          if (v >= 0.96 && !still) {
-            plate("vfx_blade_clash_sparks", q.tx, q.ty - 24, 130, 130, 0, clamp((.65 - q.t) * 4.5), "lighter");
-          }
+          const x = q.x + v * dx, y = q.y + v * dy - (still ? 28 : 38 + 40 * sin(Math.PI * v));
+          plate("vfx_crane_wing_gust", x - cos(retAng) * 26, y + 4, 188, 92, retAng, a * 0.84, "source-over", false);
+          spiritPlate("spirit_crane", x, y, 182, 124, sin(2 * retAng) * 0.12, a * 0.96, dx < 0, 0.30, low);
         }
       }
       ctx.restore();
@@ -342,7 +358,7 @@
 
     return {
       tau, sin, cos, atan2, hypot, clamp, lift, hue, tint,
-      place, plate, glow, line, silk, curve, shard, sabre, spearSprite, chakramSprite,
+      place, plate, spiritPlate, glow, line, silk, curve, shard, sabre, spearSprite, chakramSprite,
       spray, glyph, seal, companion
     };
   })();

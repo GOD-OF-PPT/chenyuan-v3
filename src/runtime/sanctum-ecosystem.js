@@ -1422,8 +1422,10 @@
         return;
       }
       closeDrawer();
+      const departNow = typeof describeDeparture === "function" ? describeDeparture() : null;
       if (arena.sanctumMode || arena.stageIdx !== idx || arena.towerMode ||
-        arena.props.some(pr => (pr.id === "portal_act1_wilderness" || pr.id === "portal_gate_return") && pr.nextIdx === idx)) {
+        (departNow && departNow.context === "prologue_depart" && idx === 0)) {
+        if (game.prologueStage === "await_depart") game.prologueStage = "departed";
         focusBattlefield();
         initArenaStage(idx, false);
       }
@@ -1887,16 +1889,17 @@
     } else if (required && required.route.startsWith("stage_")) {
       const guide = VOLUME_CAMPAIGN_GUIDE[chapter.index - 1];
       const here = isNormalCampaignStage() && arena.stageIdx === guide.stageIdx;
-      const hasPostRescuePortals = arena.props.some(pr => pr.id === "portal_act1_wilderness") && arena.props.some(pr => pr.id === "portal_sanctum_prep");
-      const awaitingDeparture = hasPostRescuePortals || arena.props.some(pr => pr.id === "portal_act1_wilderness" || pr.id === "portal_gate_return");
+      const departSnap = typeof describeDeparture === "function" ? describeDeparture() : null;
+      const isPrologueDepart = Boolean(departSnap && departSnap.context === "prologue_depart");
+      const awaitingDeparture = isPrologueDepart || Boolean(departSnap && (departSnap.context === "volume_clear" || departSnap.context === "final_volume"));
       hint = required.id === "s1_open"
-        ? "击退妖狼，救下沈清禾"
-        : hasPostRescuePortals
-          ? "择阵启程：青岚山道（追击狼王）或 听雨洞府"
+        ? "击退妖狼，听沈清禾答谢"
+        : isPrologueDepart
+          ? "初缘已定：于下方【去向】追击狼王或先回洞府"
           : `击败${guide.enemyExam.bossName}`;
       if (peace && (!here || awaitingDeparture)) {
         action = `data-route-goal="${required.route}"`;
-        badge = hasPostRescuePortals ? "青岚山道" : "前往";
+        badge = isPrologueDepart ? "追击狼王" : "前往";
       } else if (here && getSelectableNextNodeIds().length) {
         action = 'data-route-goal="next_branch"';
         badge = "择路  9";
@@ -2057,18 +2060,18 @@
       }
     }
 
-    const hasAct1Portals = arena.props.some(pr => pr.id === "portal_act1_wilderness") && arena.props.some(pr => pr.id === "portal_sanctum_prep");
-    const awaitingDeparture = hasAct1Portals || arena.props.some(pr => pr.id === "portal_act1_wilderness");
-    const step = ONBOARDING_STEPS[game.openingChoice && !awaitingDeparture ? 3 : game.tutorialStep || 0];
+    const departCoach = typeof describeDeparture === "function" ? describeDeparture() : null;
+    const isPrologueDepartCoach = Boolean(departCoach && departCoach.context === "prologue_depart");
+    const step = ONBOARDING_STEPS[game.openingChoice && !isPrologueDepartCoach ? 3 : game.tutorialStep || 0];
     if (!step) { hideOnboardingBar(); return; }
     const pips = ONBOARDING_STEPS.map(s => `<span class="ob-pip ${s.idx < step.idx ? "done" : s.idx === step.idx ? "cur" : ""}"></span>`).join("");
     let dynamicHint = step.idx === 0
       ? `<b>WASD</b> 走位，<b>左键</b> 连斩，指向目标按 <b>${safeCrestKey}</b> 唤灵`
       : step.hint;
     let hintTitle = step.title;
-    if (hasAct1Portals) {
-      hintTitle = "择路启程";
-      dynamicHint = "双阵已启：入 <b>青岚山道</b> 追击雾隐狼王，或入 <b>听雨洞府</b> 休整炼丹";
+    if (isPrologueDepartCoach) {
+      hintTitle = "初缘已定";
+      dynamicHint = "于下方 <b>去向</b> 择路：<b>追击狼王</b> 入青岚秘境，或 <b>回洞府</b> 休整";
     } else if (!game.openingChoice && step.idx >= 2) {
       hintTitle = "剑反";
       dynamicHint = "金芒将尽时按 <b>空格</b> 迎击，反击后轻点 <b>右键</b> 爆印";

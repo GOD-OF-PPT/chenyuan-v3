@@ -158,6 +158,9 @@
         return;
       }
       const zone = bladeFootprint(p.x, p.y, angle, 305, Math.PI, "impact", 230, 100);
+      if (typeof playerAction !== "undefined") {
+        playerAction.commit({ moveId: "aspect_juque", moveName: "裂穹", form: "sword", posture: "xuanzhong", step: 3, aim: angle, duration: Math.max(0.24, p.slashCd) });
+      }
       emitBladeSwing(zone, 3, "sword", true, false, p.slashCd, "裂穹", false, "player");
       Sound.slash(true, 3, "sword", p.x);
       if (zone.contact) {
@@ -203,6 +206,18 @@
       p.comboWindow = BLADE_RESPONSE.respite + Math.max(p.slashCd + 0.14, beat.link / Math.sqrt(haste));
       p.facing = cos >= 0 ? 1 : -1;
       setPlayerAnimState("light" + (step + 1), p.slashCd);
+      if (typeof playerAction !== "undefined") {
+        const moveIds = ["light1_xieyue", "light2_shuanglong", "light3_jianlun", "light4_luoxing"];
+        playerAction.commit({
+          moveId: moveIds[step] || "light1_xieyue",
+          moveName: modId ? COMBO_SEQ_MODULES[modId].short : beat.name,
+          form: weapon,
+          posture: arena.weaponPosture || "qinglian",
+          step,
+          aim: angle,
+          duration: p.slashCd
+        });
+      }
       if (heavy) p.hyperArmorTimer = Math.max(p.hyperArmorTimer || 0, 0.36);
       if (playtestTelemetry.firstAttackMs === null) {
         playtestTelemetry.firstAttackMs = Math.max(0, Date.now() - playtestTelemetry.sessionStartedAt);
@@ -404,6 +419,16 @@
     p.vz = Math.max(p.vz || 0, 3.6);
     p.facing = Math.cos(angle) >= 0 ? 1 : -1;
     setPlayerAnimState("slash", 0.24);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({
+        moveId: ["aerial1", "aerial2", "aerial3"][step] || "aerial1",
+        moveName: ["踏云", "追月", "摘星"][step] || "踏云",
+        form: weapon,
+        step,
+        aim: angle,
+        duration: Math.max(0.20, p.slashCd)
+      });
+    }
     const zone = bladeFootprint(p.x, p.y, angle, 134 + 12 * step, step === 0 ? 1.42 : Math.PI);
     emitBladeSwing(zone, step, weapon, false, true, p.slashCd, ["踏云","追月","摘星"][step], false, "player");
     Sound.slash(true, step + 1, weapon, p.x);
@@ -460,6 +485,15 @@
     p.comboWindow = 0;
     p.slashCd = Math.max(p.slashCd, 0.21 / st.atkHaste);
     setPlayerAnimState("heavy", 0.32);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({
+        moveId: "volley_release",
+        moveName: powered ? "强化齐射" : "御剑齐射",
+        form: game.weaponForm || "sword",
+        aim: angle,
+        duration: 0.30
+      });
+    }
     arena.currentDmgBucket = "flying_swords";
     if (isSanctumDojoActive()) arena.dojoEngageTimer = 6;
     bladeShow.emit("volley", {x:p.x, y:p.y, angle, reach, arc, spread:arc, count:n, powered, contact});
@@ -505,6 +539,66 @@
     const p = arena.player;
     const {angle, target} = aim;
     const beat = BLADE_STEPS[step];
+    const followMoveIds = ["follow_tiaoyue", "follow_chuanyun", "follow_guichao", "follow_luoxing"];
+    const duration = [0.30, 0.25, 0.34, 0.39][step];
+
+    // V6.5 Free Spar Opt-In Prototype: 50ms (3rd fixed step) delayed-hit Piercing Cloud (`穿云`).
+    // Formal campaign NEVER enables this path (keeps immediate-hit baseline).
+    if (step === 1 && typeof playerAction !== "undefined" && playerAction.isDelayedChuanyunActive()) {
+      p.facing = Math.cos(angle) >= 0 ? 1 : -1;
+      p.slashCd = Math.max(p.slashCd, duration * 0.74 / st.atkHaste);
+      setPlayerAnimState("heavy", duration);
+      const cast = playerAction.commit({
+        moveId: "follow_chuanyun",
+        moveName: beat.follow,
+        form: "sword",
+        step,
+        aim: angle,
+        duration,
+        impactAt: 3 / 60,
+        isDelayedProto: true
+      });
+      Sound.slash(false, 0, "sword", p.x);
+      playerAction.scheduleDelayedImpact(cast, 3 / 60, () => {
+        if (!game || game.hp <= 0 || arena.paused) return;
+        const liveTarget = (target && target.hp > 0 && arena.enemies.includes(target)) ? target : null;
+        const distance = liveTarget ? Math.hypot(liveTarget.x - p.x, liveTarget.y - p.y) - (liveTarget.r || 30) - 16 : 64;
+        const sx = p.x, sy = p.y;
+        bladeAdvance(p, angle, Math.min(74, Math.max(0, distance)));
+        arena.blinkStreaks.push({ x1: sx, y1: sy - 12, x2: p.x, y2: p.y - 12, t: 0, color: "#baf8f1" });
+        const zone = bladeFootprint(p.x, p.y, angle, beat.heavyReach, 0, "thrust", 52);
+        emitBladeSwing(zone, 1, "sword", true, false, Math.max(0.18, duration - 3 / 60), beat.follow, true, "player");
+        Sound.slash(true, 1, "sword", p.x);
+        arena.currentDmgBucket = "combo_morph";
+        if (isSanctumDojoActive()) recordDojoDrillEvent("morph", beat.follow);
+        if (zone.contact) {
+          registerStyleAction("morph", 95);
+          pushTelemetryInput(beat.follow, false);
+          arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 12);
+          Sound.clang(1.12, 0.12);
+          bladeContactFeedback(zone, 2);
+        }
+        if (samadhiBonus > 1) {
+          arena.fireZones.push({ x: zone.endX, y: zone.endY, r: 96, life: 4.5, tickCd: 0.1 });
+        }
+        const power = st.atk * zenMult * samadhiBonus;
+        for (const pr of zone.props) damageBattleProp(pr, power * 2.1, null);
+        for (const e of zone.foes) {
+          if (e.hp <= 0) continue;
+          addBladeMarks(e, 2);
+          const postureVal = (e.frontShieldHp || 0) > 0 ? 78 : 54;
+          damageEnemy(e, Math.round(power * 2.45), true, postureVal, angle, 13, true);
+        }
+        if (typeof swordRoom !== "undefined" && swordRoom.report) {
+          swordRoom.report(zone.foes.length
+            ? `穿云原型(50ms·第3步)命中 ×${zone.foes.length} · 先压步蓄势再直刺`
+            : "穿云原型(50ms·第3步)挥空 · 判定帧时目标已脱出突刺线（零火花零顿帧）");
+        }
+        updateHud();
+      });
+      return;
+    }
+
     if (step === 1) {
       // A committed short thrust. Stop at the selected foe rather than crossing it.
       const distance = target ? Math.hypot(target.x - p.x, target.y - p.y) - (target.r || 30) - 16 : 64;
@@ -516,10 +610,21 @@
       : step === 1 ? bladeFootprint(p.x, p.y, angle, beat.heavyReach, 0, "thrust", 52)
       : step === 2 ? bladeFootprint(p.x, p.y, angle, beat.heavyReach, Math.PI)
       : bladeFootprint(p.x, p.y, angle, beat.heavyReach, Math.PI, "impact", 128, beat.heavyReach * 0.76);
-    const duration = [0.30,0.25,0.34,0.39][step];
     p.facing = Math.cos(angle) >= 0 ? 1 : -1;
     p.slashCd = Math.max(p.slashCd, duration * 0.74 / st.atkHaste);
     setPlayerAnimState("heavy", duration);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({
+        moveId: followMoveIds[step] || "follow_chuanyun",
+        moveName: beat.follow,
+        form: "sword",
+        step,
+        aim: angle,
+        duration,
+        impactAt: 0,
+        isDelayedProto: false
+      });
+    }
     emitBladeSwing(zone, step, "sword", true, false, duration, beat.follow, true, "player");
     Sound.slash(true, step, "sword", p.x);
     arena.currentDmgBucket = "combo_morph";
@@ -694,6 +799,9 @@
       bladeAdvance(p, execAngle, Math.min(118, dist - execTarget.r - 27));
       const zone = bladeFootprint(p.x, p.y, execAngle, 154, 0, "thrust", 32);
       setPlayerAnimState("heavy", 0.36);
+      if (typeof playerAction !== "undefined") {
+        playerAction.commit({ moveId: "execute_zhuxie", moveName: "诛邪", form: game.weaponForm || "sword", aim: execAngle, duration: 0.36 });
+      }
       p.slashCd = Math.max(p.slashCd, 0.22);
       p.recallCd = Math.max(p.recallCd, 0.62);
       arena.morphCd = BLADE_RESPONSE.morphRecovery;
@@ -768,6 +876,9 @@
     if (!marked.length) {
       // No seals: a short guard-breaking cut, with no screen flash on a miss.
       const weapon = game.weaponForm || "sword";
+      if (typeof playerAction !== "undefined") {
+        playerAction.commit({ moveId: "backswing", moveName: "回锋", form: weapon, aim: angle, duration: 0.26 });
+      }
       Sound.slash(true, 1, weapon, p.x);
       emitBladeSwing(zone, 1, weapon, true, false, 0.28, "回锋", false, "player");
       for (const e of zone.foes) {
@@ -778,6 +889,9 @@
       bladeContactFeedback(zone, 1);
       updateHud();
       return;
+    }
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "burst_marks", moveName: "爆印", form: game.weaponForm || "sword", aim: angle, duration: 0.28 });
     }
     let total = 0;
     for (const e of marked) {
@@ -990,6 +1104,15 @@
     p.vy = Math.sin(angle) * travel / ticks;
     p.facing = Math.cos(angle) >= 0 ? 1 : -1;
     setPlayerAnimState("dodge", ticks / 60 + 0.06);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({
+        moveId: parried ? "parry_gold" : perfectDodge ? "dodge_red" : "dash_step",
+        moveName: parried ? "识破金反" : perfectDodge ? "太虚凝时" : "一闪",
+        form: game.weaponForm || "sword",
+        aim: angle,
+        duration: parried ? 0.24 : ticks / 60 + (perfectDodge ? 0.08 : 0.04)
+      });
+    }
     if (parried || perfectDodge) {
       p.comboWindow = 0;
       p.slashCd = 0;
@@ -1132,6 +1255,9 @@
     const dPos = clampToPlaza((arena.player.x + rawTx) * 0.5, (arena.player.y + rawTy) * 0.5, w, h);
 
     const relicId = game.loadout.relic;
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "relic_cast", moveName: "剑域展开", form: game.weaponForm || "sword", aim: arena.player.facing < 0 ? Math.PI : 0, duration: 0.34 });
+    }
     arena.domain = {
       x: dPos.x, y: dPos.y, r: 240 + Math.max(0, stars - 1) * 18,
       life: 6.0 + Math.max(0, stars - 1) * 0.5, maxLife: 6.0 + Math.max(0, stars - 1) * 0.5,
@@ -1241,6 +1367,9 @@
     const allyCount = Math.max(1, countBondedAllies(game));
     Sound.fanfare();
     Sound.drum(0.20);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "relic_cast", moveName: "故人助阵", form: game.weaponForm || "sword", aim: p.facing < 0 ? Math.PI : 0, duration: 0.30 });
+    }
     arena.camZoom = Math.max(arena.camZoom || 1, 1.045);
 
     const hasPei = game.aids.pei || Object.keys(game.choices).some(k => k.startsWith("pei"));
@@ -1321,6 +1450,9 @@
     arena.shake = Math.max(arena.shake || 0, 10);
     Sound.fanfare();
     Sound.drum(0.22);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "relic_cast", moveName: "灵宠觉醒", form: game.weaponForm || "sword", aim: p.facing < 0 ? Math.PI : 0, duration: 0.30 });
+    }
     const prevPetBucket = arena.currentDmgBucket;
     arena.currentDmgBucket = "ally_pet";
 
@@ -1879,32 +2011,17 @@
     arena.tribulation = null;
 
     game.realm = tb.nextRealm;
-    if (game.realm !== "ascended") {
-      // The destination is determined after promotion. Do not leave a stale lock on the old portal.
-      let portal = arena.props.find(pr => pr.id === "portal_next");
-      if (tb.fromSanctum && !portal) {
-        const canvas = document.getElementById("fx-canvas");
-        const pos = clampToPlaza(canvas.width * 0.66, canvas.height * 0.48, canvas.width, canvas.height);
-        portal = { id: "portal_next", kind: "portal", toTower: false, r: 46, progress: 0, ...pos };
-        arena.props.push(portal);
-      }
-      if (portal) {
-        const rank = rankOf(game.realm);
-        portal.nextIdx = Math.min(STAGES.length - 1, rank);
-        portal.name = `${CHAPTERS[rank].vol} · ${STAGES[portal.nextIdx].name}`;
-        portal.badge = "点击或按 Enter 前往下一卷";
-      }
-    }
+    // V6.5 Departure Overhaul: Never spawn legacy floor portals (`portal_next` / `ascend_gate`) on breakthrough!
+    // In Sanctum the real Mountain Gate (`sanctum_gate`) launches expeditions; in cleared battlefields `#battle-clear-strip` updates live.
     if (game.realm === "spirit") {
       // Preserve earned V2 star rewards, but a Nascent kill cannot certify the finale.
       game.needsGateDuel = true;
-      const gate = arena.props.find(pr => pr.kind === "ascend_gate");
-      if (gate) {
-        Object.assign(gate, {
-          id: "portal_gate_return", kind: "portal", nextIdx: 4, toTower: false,
-          name: "重返星盘 · 九霄天门", badge: "点击/Enter 挑战天门道影本体"
-        });
-      }
+    }
+    if (arena.props && arena.props.length) {
+      arena.props = arena.props.filter(pr => pr.id !== "portal_next" && pr.kind !== "ascend_gate" && pr.kind !== "portal");
+    }
+    if (typeof sceneDirector !== "undefined" && typeof sceneDirector.refreshClearStrip === "function") {
+      sceneDirector.refreshClearStrip();
     }
     const newR = REALMS[game.realm];
     arena.lastTribulationSummary = {

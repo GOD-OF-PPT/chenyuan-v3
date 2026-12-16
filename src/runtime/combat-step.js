@@ -55,6 +55,9 @@
       const hitFront = faceDiff < 1.32; // ~75 deg frontal shield cone
       if (hitFront && !isHeavyBreak) {
         Sound.shieldAbsorb("enemy");
+        if (typeof playerAction !== "undefined" && playerAction.current) {
+          playerAction.recordContact(playerAction.currentCastId, { absorbed: true, shieldBroken: false, contactPoint: { x: e.x, y: e.y } });
+        }
         spawnSparks(e.x + Math.cos(atkFromAng) * 24, e.y - 8, 8, atkFromAng, 1.8, "#ffe28a");
         const shieldHint = isActionUnlockedByRealm(game, "posture")
           ? "🛡 正面玄盾格挡! 按`切巨阙破盾或绕背!"
@@ -67,6 +70,9 @@
         e.frontShieldHp = Math.max(0, e.frontShieldHp - Math.max(18, Math.round(postureDmg * 1.65)));
         if (e.frontShieldHp <= 0) {
           Sound.shieldBreakSub();
+          if (typeof playerAction !== "undefined" && playerAction.current) {
+            playerAction.recordContact(playerAction.currentCastId, { absorbed: false, shieldBroken: true, heavy: true, contactPoint: { x: e.x, y: e.y } });
+          }
           bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
           GamepadSystem.rumble(0.82, 0.72, 160);
           spawnDistortionRing(e.x, e.y, 155, "#ffb84d");
@@ -659,30 +665,34 @@
         game.mp = Math.min(st.maxMp, game.mp + Math.round(st.maxMp * 0.30));
         const towerGrade = computeModeGrade("demon_tower", { floor: game.towerBest });
         Sound.fanfare();
-        showToast(`★ 锁妖塔第 ${fl} 层破关（当前 ${towerGrade} 级）！气血恢复25%，点击/Enter 阵眼冲第 ${game.towerFloor} 层`);
-        const canvas = document.getElementById("fx-canvas");
-        const pPos = clampToPlaza((canvas.width || 1440) * 0.65, (canvas.height || 900) * 0.54, canvas.width || 1440, canvas.height || 900);
         arena.props = arena.props.filter(p => p.kind !== "tower_next");
-        arena.props.push({
-          id: "tower_next_" + game.towerFloor, kind: "tower_next",
-          name: `冲关 · 锁妖塔第 ${game.towerFloor} 层`, badge: "点击或按 Enter 开启下一层",
-          x: pPos.x, y: pPos.y, r: 48, progress: 0
-        });
+        arena.towerFloorCleared = true;
+        arena.departureCollapsed = false;
         arena.waveTransitioning = false;
+        showToast(`锁妖塔第 ${fl} 层破关（${towerGrade} 级）· 气血恢复 25%，可于下方【去向】冲第 ${game.towerFloor} 层`);
+        if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
       } else {
         const shenProp = arena.props.find(p => p.id === "shen_rescue" && !p.rescued);
         if (shenProp) {
           shenProp.rescued = true;
-          shenProp.kind = "shen_rescue_talk";
-          shenProp.name = "沈清禾 · 庙中负伤药师";
-          shenProp.badge = "点击或按 Enter 与沈清禾说话";
-          shenProp.bubble = "多谢道友解围……";
+          // Keep kind = "npc_ward" during settling so stray hazards finish before opening dialogue entry
+          shenProp.bubble = "";
+          if (game) game.prologueStage = "await_thanks";
           arena.waveTransitioning = true;
           Sound.fanfare();
           queueRoomClearSettle({
             delay: 0.35,
             onDone: () => {
+              if (!game || arena.sanctumMode) return;
+              if ((typeof hasHostileHazards === "function" && hasHostileHazards()) ||
+                  arena.enemies.some(e => e && e.hp > 0 && !e.isDummy && !e.isTreasure)) {
+                return;
+              }
               arena.waveTransitioning = false;
+              shenProp.kind = "shen_rescue_talk";
+              shenProp.name = "沈清禾";
+              shenProp.badge = "与沈清禾说话";
+              arena.departureCollapsed = false;
               vacuumArenaDrops(arena.player, getCombatStats(game));
               if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
               if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
@@ -1252,7 +1262,8 @@
     } else if (p.dashTimer > 0) {
       if (p.animState !== "dodge") setPlayerAnimState("dodge", 0.24);
     } else {
-      const timedActive = ["light1", "light2", "light3", "light4", "slash", "heavy", "dodge", "hit"].includes(p.animState) && p.animT < (p.animDur || 0.24);
+      const timelineActive = typeof playerAction !== "undefined" && Boolean(playerAction.current);
+      const timedActive = timelineActive || (["light1", "light2", "light3", "light4", "slash", "heavy", "dodge", "hit"].includes(p.animState) && p.animT < (p.animDur || 0.24));
       if (!timedActive) {
         const nextBase = moving ? "run" : "idle";
         if (p.animState !== nextBase) {
@@ -3141,6 +3152,7 @@
     Sound.playerHurt(Boolean(opts && opts.isHeavy));
     addFloat(`-${dmg}`, p.x, p.y - 40, "#ff6b6b", 17);
     if (game.hp <= 0) {
+      if (typeof playerAction !== "undefined") playerAction.interrupt("knockdown");
       setPlayerAnimState("knockdown", 99);
       if (arena.coop2P && arena.coop2P.active && !arena.coop2P.downed && triggerCoopQiTransferRescue("2p")) {
         setPlayerAnimState("idle", 0.25);
@@ -3152,6 +3164,9 @@
       return;
     }
     // Non-blocking visual recoil/stagger pose (never locks player input!)
+    if (!(p.hyperArmorTimer > 0) && typeof playerAction !== "undefined") {
+      playerAction.interrupt("stagger");
+    }
     setPlayerAnimState("hit", (opts && opts.isHeavy) ? 0.28 : 0.20, { recoilDir: -p.facing });
     updateHud();
   }
@@ -3185,33 +3200,26 @@
       addFloat("参透《惊鸿剑诀》· 飞剑+1 且获惊鸿剑！", arena.player.x, arena.player.y - 54, "#f8e3ac", 20, true);
     }
     Sound.fanfare();
-    arena.props = arena.props.filter(x => x.kind !== "pedestal" && x.id !== "shen_rescue");
-    const canvas = document.getElementById("fx-canvas");
-    const w = (canvas && canvas.width) || window.innerWidth || 1440;
-    const h = (canvas && canvas.height) || window.innerHeight || 900;
-    const act1Pos = clampToPlaza(w * 0.66, h * 0.45, w, h);
-    const hubPos = clampToPlaza(w * 0.66, h * 0.64, w, h);
-    arena.props.push({
-      id: "portal_act1_wilderness", kind: "portal",
-      name: "踏入青岚荒野 · 追击雾隐狼王",
-      badge: "点击/Enter 开启第一卷五层秘境",
-      nextIdx: 0, toTower: false, x: act1Pos.x, y: act1Pos.y, r: 46, progress: 0
-    });
-    arena.props.push({
-      id: "portal_sanctum_prep", kind: "sanctum_portal",
-      name: "先返听雨洞府 · 休整炼丹",
-      badge: "点击/Enter 熟悉洞府并满酿仙葫",
-      x: hubPos.x, y: hubPos.y, r: 42, progress: 0
-    });
+    // V6.5 Departure Overhaul: NEVER spawn portal_act1_wilderness / portal_sanctum_prep entities on the battlefield!
+    // Record minimal prologue progress and surface 「回洞府 / 追击狼王」 cleanly inside the single bottom departure bar.
+    game.prologueStage = "await_depart";
+    arena.props = arena.props.filter(x =>
+      x.kind !== "pedestal" && x.id !== "shen_rescue" && x.kind !== "shen_rescue_talk" &&
+      x.id !== "portal_act1_wilderness" && x.id !== "portal_sanctum_prep"
+    );
+    arena.nearbyProp = null;
+    arena.departureCollapsed = false;
+    arena.departureCommitLock = null;
+    pointer.moveTarget = null;
     if (!game.tutorialDismissed && (game.tutorialStep || 0) < 2) {
       game.tutorialStep = 2;
     }
     if (choice === "help") {
       queueNewUnlockCardsForState(game);
     }
-    if (!(opts && opts.suppressToast)) {
-      const msg = (opts && opts.toastMsg) || "✨ 破庙初缘已定！可择阵门【踏入青岚荒野】追击雾隐狼王，或【先返听雨洞府】整备炼丹！";
-      showToast(msg, { ttl: 4200 });
-    }
+    if (typeof renderPropInteractHud === "function") renderPropInteractHud();
+    if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
+    if (typeof renderQuestTrackerHud === "function") renderQuestTrackerHud();
+    if (typeof renderOnboardingCoach === "function") renderOnboardingCoach();
     saveGame(); updateHud();
   }

@@ -207,86 +207,229 @@ body.sanctum-defense #dojo-training-hud {
   display: none !important;
 }
 
-/* 2. Post-Combat Single Summary Strip (Matches v5-plan-battle.webp Panel C) */
+/* 2. Post-Combat Unified Departure Strip (Matches v6-guide-depart.webp — replaces bottom slot cleanly, zero overlap!) */
+body.departure-strip-open #action-skill-dock,
+body.departure-strip-open #blade-cue,
+body.departure-strip-open #bottom-nav {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(10px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
 #battle-clear-strip {
   position: fixed;
   left: 50%;
-  bottom: 92px;
+  bottom: 24px;
   transform: translateX(-50%);
-  z-index: 56;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  min-width: min(740px, calc(100vw - 40px));
-  max-width: min(920px, calc(100vw - 32px));
-  padding: 10px 16px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, rgba(9, 22, 33, 0.94), rgba(14, 42, 52, 0.92), rgba(9, 22, 33, 0.94));
-  border: 1px solid rgba(153, 229, 219, 0.34);
-  border-left: 3px solid #e2c393;
-  box-shadow: 0 12px 32px rgba(4, 11, 18, 0.65);
+  z-index: 58;
+  width: min(860px, calc(100vw - 32px));
+  max-width: 900px;
+  min-height: 64px;
+  padding: 0;
+  pointer-events: none;
   color: #fff5d6;
 }
 #battle-clear-strip[hidden] { display: none !important; }
-.bcs-left {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  min-width: 0;
-  flex-wrap: wrap;
+#battle-clear-strip .bcs-rule {
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(226, 195, 147, 0) 0%, rgba(226, 195, 147, 0.56) 14%, rgba(226, 195, 147, 0.56) 86%, rgba(226, 195, 147, 0) 100%);
 }
-.bcs-title {
-  font-family: var(--font-serif);
-  font-size: 16px;
-  letter-spacing: 1.5px;
-  color: #fff5d6;
-  white-space: nowrap;
-}
-.bcs-summary {
-  font-size: 13px;
-  color: #99e5db;
-  font-variant-numeric: tabular-nums;
-}
-.bcs-actions {
+#battle-clear-strip .bcs-inner {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 26px;
+  background: linear-gradient(90deg, rgba(9, 22, 33, 0) 0%, rgba(9, 24, 34, 0.86) 10%, rgba(12, 34, 44, 0.90) 50%, rgba(9, 24, 34, 0.86) 90%, rgba(9, 22, 33, 0) 100%);
+  pointer-events: none;
 }
-.bcs-btn {
-  padding: 6px 13px;
-  border-radius: 4px;
-  border: 1px solid rgba(226, 195, 147, 0.35);
-  background: rgba(11, 30, 42, 0.86);
+#battle-clear-strip .bcs-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  pointer-events: none;
+}
+#battle-clear-strip .bcs-title {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
   color: #fff5d6;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 140ms, background 140ms, transform 120ms;
+  white-space: nowrap;
+  padding-right: 12px;
+  border-right: 1px solid rgba(226, 195, 147, 0.34);
 }
-.bcs-btn:hover {
-  border-color: #99e5db;
-  background: rgba(24, 62, 74, 0.92);
-}
-.bcs-btn.accent {
-  border-color: rgba(153, 229, 219, 0.62);
+#battle-clear-strip .bcs-summary {
+  font-size: 16px;
   color: #99e5db;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.bcs-btn.primary {
-  border-color: rgba(226, 195, 147, 0.85);
-  background: linear-gradient(135deg, rgba(164, 57, 43, 0.85), rgba(118, 38, 28, 0.92));
-  color: #fff5d6;
+#battle-clear-strip .bcs-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  pointer-events: none;
 }
-.bcs-btn.primary kbd {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 5px;
+#battle-clear-strip .bcs-btn,
+#battle-clear-strip .bcs-dismiss,
+#battle-clear-strip .bcs-pill-expand {
+  pointer-events: auto;
+}
+#battle-clear-strip .bcs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 18px;
   border-radius: 3px;
-  background: rgba(9, 22, 33, 0.55);
-  border: 1px solid rgba(255, 245, 214, 0.35);
-  font-size: 11px;
+  border: 1px solid rgba(226, 195, 147, 0.48);
+  background: rgba(11, 30, 42, 0.88);
+  color: #fff5d6;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: border-color 140ms, background 140ms, transform 120ms, box-shadow 140ms;
+}
+#battle-clear-strip .bcs-btn:hover,
+#battle-clear-strip .bcs-btn:focus-visible {
+  border-color: #99e5db;
+  background: rgba(24, 62, 74, 0.94);
+  outline: 2px solid rgba(153, 229, 219, 0.65);
+  outline-offset: 2px;
+}
+#battle-clear-strip .bcs-btn.loot {
+  border-color: rgba(153, 229, 219, 0.42);
+  color: #99e5db;
+  background: rgba(9, 24, 34, 0.72);
   font-family: var(--font-sans);
+  font-size: 15.5px;
+}
+#battle-clear-strip .bcs-btn.accent {
+  border-color: rgba(153, 229, 219, 0.72);
+  color: #99e5db;
+  background: rgba(15, 48, 56, 0.90);
+}
+#battle-clear-strip .bcs-btn.primary {
+  border-color: #f3d59c;
+  background: linear-gradient(135deg, #e7c98f 0%, #d4ae6d 100%);
+  color: #101b24;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: 0 4px 16px rgba(226, 195, 147, 0.28);
+}
+#battle-clear-strip .bcs-btn.primary:hover,
+#battle-clear-strip .bcs-btn.primary:focus-visible {
+  background: linear-gradient(135deg, #f6dca6 0%, #e1bd7c 100%);
+  border-color: #fff5d6;
+  color: #091621;
+}
+#battle-clear-strip .bcs-btn kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(9, 22, 33, 0.24);
+  border: 1px solid currentColor;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  line-height: 1.2;
+}
+#battle-clear-strip .bcs-warn {
+  font-size: 12px;
+  font-family: var(--font-sans);
+  color: #8c281b;
+  font-weight: 700;
+}
+#battle-clear-strip .bcs-lbl-short { display: none; }
+#battle-clear-strip .bcs-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(226, 195, 147, 0.26);
+  background: rgba(9, 22, 33, 0.55);
+  color: #e2c393;
+  font-size: 18px;
+  cursor: pointer;
+}
+#battle-clear-strip .bcs-dismiss:hover,
+#battle-clear-strip .bcs-dismiss:focus-visible {
+  border-color: #99e5db;
+  color: #fff5d6;
+  outline: 2px solid rgba(153, 229, 219, 0.65);
+  outline-offset: 2px;
+}
+
+/* Collapsed compact edge pill (`◆ 去向 ▲`), never blocks skills or player feet */
+#battle-clear-strip.is-collapsed {
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  left: auto;
+  right: 26px;
+  bottom: 24px;
+  transform: none;
+}
+#battle-clear-strip.is-collapsed.side-left {
+  left: 26px;
+  right: auto;
+}
+#battle-clear-strip .bcs-pill-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 108px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(226, 195, 147, 0.58);
+  background: rgba(9, 24, 34, 0.90);
+  color: #fff5d6;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  letter-spacing: 2px;
+  box-shadow: 0 8px 24px rgba(4, 11, 18, 0.62);
+  cursor: pointer;
+}
+#battle-clear-strip .bcs-pill-expand:hover,
+#battle-clear-strip .bcs-pill-expand:focus-visible {
+  border-color: #99e5db;
+  background: rgba(18, 48, 58, 0.94);
+  outline: 2px solid rgba(153, 229, 219, 0.65);
+  outline-offset: 2px;
+}
+#battle-clear-strip .bcs-diamond { color: #e2c393; font-size: 12px; }
+#battle-clear-strip .bcs-chev { color: #99e5db; font-size: 12px; }
+#battle-clear-strip .bcs-pill-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(153, 229, 219, 0.18);
+  border: 1px solid rgba(153, 229, 219, 0.55);
+  color: #99e5db;
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+@media (max-width: 920px) {
+  #battle-clear-strip .bcs-inner { padding: 8px 14px; gap: 10px; }
+  #battle-clear-strip .bcs-title { font-size: 17px; padding-right: 8px; }
+  #battle-clear-strip .bcs-summary { display: none; }
+  #battle-clear-strip .bcs-lbl-full { display: none; }
+  #battle-clear-strip .bcs-lbl-short { display: inline; }
+  #battle-clear-strip .bcs-btn { padding: 8px 12px; font-size: 16px; }
 }
 .bcs-warn {
   margin-left: 4px;

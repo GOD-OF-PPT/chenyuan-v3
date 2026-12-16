@@ -436,11 +436,12 @@
     else if (arena.sanctumMode) subTag.textContent = "安全休整 · 聚灵养剑";
     else if (arena.domain) subTag.textContent = `☯ 太虚剑域 ${arena.domain.life.toFixed(1)}s`;
     else if (arena.player.meditating) subTag.textContent = lf.xpEfficiencyMult < 1 ? `☯ 周天吐纳 (${xpPct}% · 效率${Math.round(lf.xpEfficiencyMult * 100)}% · 每3秒耗1月寿元)` : `☯ 周天吐纳 (${xpPct}% · 每3秒耗1月寿元)`;
-    else if (arena.towerMode) subTag.textContent = hostiles > 0 ? `余妖 ×${hostiles}` : "点击/Enter 进下一层";
-    else if (arena.stageIdx === 0 && !game.openingChoice) subTag.textContent = hostiles > 0 ? `救沈清禾 (${hostiles})` : "妖狼既退";
-    else if (arena.props.some(x => x.kind === "ascend_gate")) subTag.textContent = game.realm === "spirit" ? "点击/Enter 叩九霄仙门" : "点击/Enter 登九霄化神台";
-    else if (arena.props.some(x => x.kind === "portal")) subTag.textContent = "点击/Enter 启下卷传送阵";
-    else if (selectableHud.length > 0) subTag.textContent = "本层已清 · 按 9 择路";
+    else if (arena.towerMode) subTag.textContent = hostiles > 0 ? `余妖 ×${hostiles}` : "本层已破 · 于下方【去向】冲关";
+    else if (arena.stageIdx === 0 && !game.openingChoice) subTag.textContent = hostiles > 0 ? `救沈清禾 (${hostiles})` : "妖狼既退 · 与沈清禾叙话";
+    else if (arena.stageClearDeparture && arena.stageClearDeparture.stageIdx === STAGES.length - 1) subTag.textContent = game.realm === "spirit" ? "天门已破 · 下方可叩仙门" : "先遣已破 · 下方可登化神台";
+    else if (arena.stageClearDeparture) subTag.textContent = "本卷已破 · 于下方【去向】择路";
+    else if (arena.stageIdx === 0 && game.prologueStage === "await_depart") subTag.textContent = "初缘已定 · 于下方【去向】启程";
+    else if (selectableHud.length > 0) subTag.textContent = "本层已清 · 按 9 或下方择路";
     else if (curRoomSpec) subTag.textContent = `${curRoomSpec.icon} ${curRoomSpec.name}`;
     else subTag.textContent = "秘境试剑";
 

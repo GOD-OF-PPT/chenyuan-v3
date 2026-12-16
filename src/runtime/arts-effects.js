@@ -1,7 +1,7 @@
   // Spirit & High-Tier Arts painterly renderer.
   // Large forms stay behind actors and respect dangerWeight overlap dimming.
   const artsEffects = (() => {
-    const { tau, sin, cos, atan2, hypot, clamp, lift, tint, place, plate, glow, line, silk, curve, shard, sabre, spearSprite, chakramSprite, spray, glyph, seal } = pigment;
+    const { tau, sin, cos, atan2, hypot, clamp, lift, tint, place, plate, spiritPlate, glow, line, silk, curve, shard, sabre, spearSprite, chakramSprite, spray, glyph, seal } = pigment;
     let still = false, low = false, clock = 0, dangerWeight = 0, w = 0, h = 0, state = {};
 
     function drawDomainRim(r, aspectY, color, alpha = 0.8) {
@@ -258,7 +258,7 @@
 
       if (state.ult.type === "shen") {
         seal(fx, fy, radius * lift(v * 3), v * .62, "azure", fade * 0.94, .64, "vfx_ink_dragon_slash");
-        plate("spirit_carp", fx, fy - 86, radius * 1.0, radius * .68, v * .55, fade * 0.9, "screen");
+        spiritPlate("spirit_carp", fx, fy - 86, radius * 1.06, radius * .72, v * .55, fade * 0.94, false, 0.32, low);
         return;
       }
       if (state.ult.type === "pei" || state.ult.type === "yan") {
@@ -269,7 +269,7 @@
           const u = lift((v - .025 * i) * 2.7), reach = radius * (1.16 - u);
           const x = fx + cos(theta) * reach, y = fy + sin(theta) * reach * .67;
           const k = mirror ? "iris" : i % 2 ? "blood" : "ivory";
-          if (mirror) plate("actor_yan", x, y - 60, 102, 150, 0, fade * .62, "screen", x > fx);
+          if (mirror) plate("actor_yan", x, y - 60, 102, 150, 0, fade * .66, "source-over", x > fx);
           else plate("vfx_thrust_lance", (fx + x) * .5, (fy + y) * .5, reach * 1.2, 86, theta + Math.PI, fade * .86, "source-over");
           if (mirror) sabre(x, y, theta + Math.PI, 122, k, fade);
           else spearSprite(x, y, theta + Math.PI, 210, k, fade);
@@ -300,7 +300,7 @@
       if (v > .26 && state.ult.type !== "lu") {
         const ratio = clamp((v - .26) * 1.51);
         const xx = still ? fx : -w * .22 + w * 1.49 * ratio, yy = fy - 118 * sin(Math.PI * ratio);
-        plate(state.ult.type === "companion" ? "spirit_crane" : "spirit_dragon", xx, yy, 520, 322, -.11, fade * .84, "screen");
+        spiritPlate(state.ult.type === "companion" ? "spirit_crane" : "spirit_dragon", xx, yy, 540, 370, -.11, fade * .92, false, 0.34, low);
       }
     }
 
@@ -309,8 +309,9 @@
       const key = flying ? "spirit_crane" : m.mountId === "baize" ? "mount_white" : "mount_ink_qilin";
       const dir = p.facing || 1;
       const y = p.y - z - 12 + (still ? 0 : sin(clock * 7) * 3.2);
-      plate("vfx_crane_wing_gust", p.x - dir * 82, y - 10, 195, 96, dir < 0 ? Math.PI : 0, .62, "lighter");
-      plate(key, p.x, y, 200, flying ? 112 : 130, 0, 1, flying ? "screen" : "source-over", dir < 0);
+      plate("vfx_crane_wing_gust", p.x - dir * 82, y - 10, 195, 96, dir < 0 ? Math.PI : 0, .56, "lighter");
+      if (flying) spiritPlate(key, p.x, y, 224, 154, 0, 1, dir < 0, 0.28, low);
+      else plate(key, p.x, y, 200, 130, 0, 1, "source-over", dir < 0);
     }
 
     // Zero per-frame ctx.filter("hue-rotate"): uses dedicated painted clone sprites + clean spirit bloom!
@@ -323,10 +324,9 @@
         silk(x, y, p.x, p.y - z, 18, color, .42, true);
         const cloneKey = i ? "clone_shangqing_violet" : "clone_yuqing_cyan";
         if (IMG_CACHE[cloneKey]?.complete && IMG_CACHE[cloneKey].naturalWidth > 0) {
-          plate(cloneKey, x, y - 34, 114, 146, (cl.lungeT > 0 ? .18 * (cl.facing || 1) : 0), f * 0.84, "screen", cl.facing < 0);
+          plate(cloneKey, x, y - 34, 114, 146, (cl.lungeT > 0 ? .18 * (cl.facing || 1) : 0), f * 0.86, "source-over", cl.facing < 0);
         } else {
-          place(x, y, 0, f * .72);
-          ctx.globalCompositeOperation = "screen";
+          place(x, y, 0, f * .74);
           actorMotion.companion("actor_player_battle", 0, 29, cl.facing < 0, 137, clock, cl.lungeT > 0 ? .4 : 0);
           ctx.restore();
         }

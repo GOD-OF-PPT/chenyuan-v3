@@ -117,6 +117,27 @@ for (const key of v6SanctumBattleKeys) {
     license: "Project artwork, no separate public licence",
   };
 }
+const v65SpiritRgbaKeys = [
+  "spirit_crane", "spirit_carp", "spirit_dragon",
+  "spirit_crane_glow", "spirit_carp_glow", "spirit_dragon_glow",
+];
+for (const key of v65SpiritRgbaKeys) {
+  PROVENANCE_OVERRIDES[key] = {
+    origin: "V6.5 · true-RGBA spirit body & additive glow separation with 14% rotation safety margin · scripts/v65-spirit-motion-pack.py",
+    license: "Project artwork, no separate public licence",
+  };
+}
+const v65HeroKeyframeKeys = [
+  "actor_player_twin_cross", "actor_player_thrust_lunge", "actor_player_slash_draw",
+  "actor_player_spin_wheel", "actor_player_heavy_cleave", "actor_player_spirit_cast",
+  "actor_player_spirit_recast", "actor_player_parry_guard",
+];
+for (const key of v65HeroKeyframeKeys) {
+  PROVENANCE_OVERRIDES[key] = {
+    origin: "V6.5 · Gu Changqing bespoke combat keyframe sprites (chroma-cut RGBA + calibrated foot/grip anchors) · scripts/v65-spirit-motion-pack.py",
+    license: "Project artwork, no separate public licence",
+  };
+}
 
 const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "item_rough_jade",
@@ -124,6 +145,20 @@ const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "pet_roc",
   "pet_sword",
   "pet_turtle",
+  "spirit_crane",
+  "spirit_carp",
+  "spirit_dragon",
+  "spirit_crane_glow",
+  "spirit_carp_glow",
+  "spirit_dragon_glow",
+  "actor_player_twin_cross",
+  "actor_player_thrust_lunge",
+  "actor_player_slash_draw",
+  "actor_player_spin_wheel",
+  "actor_player_heavy_cleave",
+  "actor_player_spirit_cast",
+  "actor_player_spirit_recast",
+  "actor_player_parry_guard",
 ]);
 
 function parseWebpHeader(buf, label = "webp") {

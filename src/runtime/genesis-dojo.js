@@ -292,6 +292,9 @@
       p.x = forwardPos.x;
       p.y = forwardPos.y;
       p.invuln = Math.max(p.invuln || 0, 0.65);
+      if (typeof playerAction !== "undefined") {
+        playerAction.commit({ moveId: "execute_zhuxie", moveName: "三清归元", form: game.weaponForm || "sword", aim: ang, duration: 0.34 });
+      }
       sq.swapCount = (sq.swapCount || 0) + 1;
 
       const cx = foe ? foe.x : p.x, cy = foe ? foe.y : p.y;
@@ -339,6 +342,9 @@
 
     Sound.fanfare();
     Sound.bianzhong(659.25, 0.12);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "ult_cast", moveName: "一气化三清", form: game.weaponForm || "sword", aim: p.facing < 0 ? Math.PI : 0, duration: 0.36 });
+    }
     spawnDistortionRing(p.x, p.y, 215, "#70ffe6");
     triggerRadialChromaticBurst(1.15, "#80ffea", p.x, p.y - 20);
     registerStyleAction("sanqing", 155);
@@ -417,6 +423,9 @@
     });
     Sound.fanfare();
     Sound.bianzhong(523.25, 0.14);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "ult_cast", moveName: "山河社稷图", form: game.weaponForm || "sword", aim: arena.player.facing < 0 ? Math.PI : 0, duration: 0.38 });
+    }
     spawnDistortionRing(arena.player.x, arena.player.y, 320, "#ffe28a");
     showBossCutIn("scroll_shanhe_sheji", "创世至宝 ·【山河社稷图】展开", "群妖已摄入太古青绿画中界（移速-42%·破防+30%）！挥剑烙印【临兵斗者皆阵列在前】九字破画！", { isPlayerUlt: true, cutInKey: "ult_shanhe" });
     addFloat("🏞 山河社稷图 ·【青绿山水画中界】展开 (10s)！", arena.player.x, arena.player.y - 78, "#ffe28a", 21, true);
@@ -614,6 +623,9 @@
     }
     if (!consumePlayerMp(42, "凌霄仙舟")) return false;
     arena.warshipCd = 35.0;
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "relic_cast", moveName: "凌霄仙舟", form: game.weaponForm || "sword", aim: arena.player.facing < 0 ? Math.PI : 0, duration: 0.34 });
+    }
     const cv = document.getElementById("fx-canvas");
     const w = (cv && cv.width) || 1440, h = (cv && cv.height) || 900;
     const chosen = duelControl.locked && duelControl.subject;
@@ -1517,6 +1529,10 @@
 
   function executeActionImmediate(act, fromBuffer = false) {
     if (!guardActionRealm(act)) return;
+    if (["slash", "recall", "dash", "jump", "spiritCrest", "ult", "finisher", "posture", "swordBlink"].includes(act) &&
+        typeof collapseDepartureStrip === "function" && arena && !arena.departureCollapsed) {
+      collapseDepartureStrip("combat_input");
+    }
     notifyUnlockCardTried(act);
     bladeShow.pulse(act);
     const respite = (typeof BLADE_RESPONSE !== "undefined" && BLADE_RESPONSE.respite) ? BLADE_RESPONSE.respite : 0.25;
@@ -2374,6 +2390,9 @@
     const p = arena.player;
     const st = getCombatStats(game);
     p.invuln = Math.max(p.invuln, 1.9);
+    if (typeof playerAction !== "undefined") {
+      playerAction.commit({ moveId: "ult_cast", moveName: "奥义绝学", form: game.weaponForm || "sword", aim: p.facing < 0 ? Math.PI : 0, duration: 0.45 });
+    }
 
     const arch = detectPrimaryBuildArchetype(game);
     const canvas = document.getElementById("fx-canvas");
@@ -2725,7 +2744,7 @@
       location: "wilderness",
       elapsedMonths: 0,
       startAgeMonths: 216,
-      openingChoice: null, raincrest:null, firstCrest:null,
+      openingChoice: null, prologueStage: "rescue", raincrest:null, firstCrest:null,
       school: "sword",
       learned: ["sword_mind", "sword_build", "sword_release", "talisman_mind", "talisman_build", "talisman_release"],
       loadout: { mind: "sword_mind", builder: "sword_build", finisher: "sword_release", relic: null },
@@ -2830,6 +2849,22 @@
     const g = safeAssignPlain({}, base, raw);
     g.raincrest=["crane","carp"].includes(raw.raincrest)?raw.raincrest:(g.openingChoice?"crane":null);
     g.firstCrest=["crane","carp"].includes(raw.firstCrest)?raw.firstCrest:g.raincrest;
+    // Normalize minimal prologue stage cleanly; legacy saves without prologueStage NEVER return progressed players to temple!
+    const validPrologueStages = ["rescue", "await_thanks", "await_depart", "departed"];
+    if (validPrologueStages.includes(raw.prologueStage)) {
+      g.prologueStage = raw.prologueStage;
+    } else {
+      g.prologueStage = (g.openingChoice || rankOf(g.realm) > 0) ? "departed" : "rescue";
+    }
+    if (g.openingChoice && (g.prologueStage === "rescue" || g.prologueStage === "await_thanks")) {
+      g.prologueStage = "departed";
+    }
+    if (!g.openingChoice && (g.prologueStage === "await_depart" || g.prologueStage === "departed")) {
+      g.prologueStage = rankOf(g.realm) > 0 ? "departed" : "rescue";
+    }
+    if (g.prologueStage === "await_depart" && (rankOf(g.realm) > 0 || (Array.isArray(raw.stageStars) && raw.stageStars[0] > 0))) {
+      g.prologueStage = "departed";
+    }
     g.name = safeText(raw.name, "顾长青").replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, "").trim() || "顾长青";
     if (typeof g.perk !== "string" || !PERKS.some(p => p.id === g.perk)) g.perk = base.perk;
     if (typeof g.titleUnlocked !== "string" && typeof g.titleUnlocked !== "boolean") g.titleUnlocked = null;
