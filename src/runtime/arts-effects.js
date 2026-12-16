@@ -197,14 +197,7 @@
         line(dx, -h * .49, dx, h * .56, 8, "#2e1d11", .82);
         line(dx - 3, -h * .49, dx - 3, h * .56, 2, "ivory");
       }
-      const text = "临兵斗者皆阵列在前";
-      for (let n = 0; n < 9; n++) {
-        const cx = (n - 4) * w * .071, cy = -h * .183 + Math.cos(n * .79) * h * .036;
-        const active = count > n;
-        if (active) plate("splash_ink", cx, cy, 86, 80, n, .78);
-        glyph(cx, cy, text[n], active ? 40 : 28, active ? "ivory" : "#f5f3da", active ? 1 : .48);
-        if (count === n + 1) plate("vfx_blade_clash_sparks", cx, cy, 78, 78, 0, .62, "lighter");
-      }
+      // Subtle ink-ring glow instead of giant 40px full-screen text characters
       ctx.restore();
     }
 
@@ -344,7 +337,7 @@
         const a = -Math.PI / 2 + i * .46;
         sabre(x + cos(a) * size * .50, y - size * .38 + sin(a) * size * .44, a, size * .34, color, f * .84);
       }
-      if (af.title) glyph(x - dir * size * .32, y - size * .52, dark ? "煞" : "道", 48, color, f);
+      // Pure visual dharma silhouette without giant floating Chinese character stamp
     }
 
     function field(width, height, now, reduced, degrade, dWeight = 0) {

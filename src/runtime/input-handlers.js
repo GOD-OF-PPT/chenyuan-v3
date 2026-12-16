@@ -357,7 +357,11 @@
       return;
     }
 
-    if ((ev.code === "Enter" || ev.code === "NumpadEnter") && (arena.nearbyProp || typeof pickInteractiveProp === "function" || typeof describeDeparture === "function")) {
+    const isSanctumInteractKey = Boolean(
+      typeof isSanctumRest === "function" && isSanctumRest() &&
+      (ev.code === "KeyE" || ev.code === "KeyF")
+    );
+    if ((ev.code === "Enter" || ev.code === "NumpadEnter" || isSanctumInteractKey) && (arena.nearbyProp || typeof pickInteractiveProp === "function" || typeof describeDeparture === "function")) {
       if (!aeIsRoleButton && (!aeTag || !/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/i.test(aeTag))) {
         const heldPostOverlay = Boolean(
           (cutscene.heldKeysUntilRelease && cutscene.heldKeysUntilRelease.has(ev.code)) ||
@@ -645,6 +649,19 @@
       syncPhotoStudioUi();
     }
   }, { passive: false });
+
+  document.addEventListener("pointerover", (ev) => {
+    const hoverBtn = ev.target && ev.target.closest ? ev.target.closest("[data-sanctum-hover-prop]") : null;
+    if (hoverBtn && typeof arena !== "undefined" && arena) {
+      arena._v7HoverPropKind = hoverBtn.getAttribute("data-sanctum-hover-prop") || null;
+    }
+  });
+  document.addEventListener("pointerout", (ev) => {
+    const hoverBtn = ev.target && ev.target.closest ? ev.target.closest("[data-sanctum-hover-prop]") : null;
+    if (hoverBtn && typeof arena !== "undefined" && arena) {
+      arena._v7HoverPropKind = null;
+    }
+  });
 
   document.addEventListener("input", (ev) => {
     if (ev.target && ev.target.id === "photo-zoom-range") {
@@ -3982,6 +3999,19 @@
   });
 
   // Rescued delegated DOM listeners (audio stems, workshop, a11y sliders, cultivate details toggle, combo/temper/expedition change)
+  document.addEventListener("pointerover", (ev) => {
+    const hoverBtn = ev.target && ev.target.closest ? ev.target.closest("[data-sanctum-hover-prop]") : null;
+    if (hoverBtn && typeof arena !== "undefined" && arena) {
+      arena._v7HoverPropKind = hoverBtn.getAttribute("data-sanctum-hover-prop") || null;
+    }
+  });
+  document.addEventListener("pointerout", (ev) => {
+    const hoverBtn = ev.target && ev.target.closest ? ev.target.closest("[data-sanctum-hover-prop]") : null;
+    if (hoverBtn && typeof arena !== "undefined" && arena) {
+      arena._v7HoverPropKind = null;
+    }
+  });
+
   document.addEventListener("input", (ev) => {
     const t = ev.target;
     if (!t) return;

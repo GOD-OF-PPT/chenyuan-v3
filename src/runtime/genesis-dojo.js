@@ -2398,34 +2398,25 @@
     const canvas = document.getElementById("fx-canvas");
     const w = canvas.width || 1440, h = canvas.height || 900;
 
-    // Engage 2.35:1 Cinema Letterbox + Low-Pass Sidechain Ducking + Camera Zoom + Max Dual-Rumble!
-    document.body.classList.add("letterbox-active");
-    const cutEl = document.getElementById("style-ult-cutin");
-    const portEl = document.getElementById("style-ult-portrait");
-    const schEl = document.getElementById("style-ult-school");
-    const titEl = document.getElementById("style-ult-title");
-    const subEl = document.getElementById("style-ult-sub");
-
-    Sound.triggerDucking(340, 0.22, 1650);
+    // V7.0.1: Pure battlefield GPU impact — NO giant full-screen calligraphy overlay or cinema black bars!
+    Sound.triggerDucking(340, 0.22, 1450);
     Sound.deflectClang();
     Sound.fanfare();
     GamepadSystem.rumble(1.0, 1.0, 340);
-    arena.camZoom = 1.15;
-    arena.hitStop = 0.11;
-    arena.shake = 18;
+    arena.camZoom = 1.13;
+    arena.hitStop = 0.095;
+    arena.shake = 16;
+    if (typeof V7GL !== "undefined" && V7GL.ready && !isReducedMotionActive()) {
+      V7GL.triggerShockwave(p.x, p.y - 24, 1.35, 0.56);
+    }
 
+    let ultTitle = "太虚万剑朝宗";
     if (arch === "thunder") {
-      if (portEl) portEl.src = ART.portrait_player;
-      if (schEl) schEl.textContent = "紫霄雷体真传";
-      if (titEl) titEl.textContent = "九霄紫雷神罚";
-      if (subEl) subEl.textContent = "九柱紫金神雷轰顶 · 灵泉尽化雷池麻痹";
-      arena.flash = 0.42; arena.flashColor = "#e5c8ff";
+      ultTitle = "九霄紫雷神罚";
+      arena.flash = 0.28; arena.flashColor = "#e5c8ff";
     } else if (arch === "companion") {
-      if (portEl) portEl.src = ART.portrait_shen;
-      if (schEl) schEl.textContent = "红尘同心真传";
-      if (titEl) titEl.textContent = "三才诛仙合璧阵";
-      if (subEl) subEl.textContent = "故人三角结阵 · 万花青莲剑芒贯天";
-      arena.flash = 0.42; arena.flashColor = "#a8ffef";
+      ultTitle = "三才诛仙合璧阵";
+      arena.flash = 0.28; arena.flashColor = "#a8ffef";
       if (arena.activeAllies.length < 2) {
         const prevMp = game.mp || 0;
         arena.player.allyCd = 0;
@@ -2435,13 +2426,14 @@
         arena.player.allyCd = 0;
       }
     } else {
-      if (portEl) portEl.src = ART.portrait_player;
-      if (schEl) schEl.textContent = "万剑归宗真传";
-      if (titEl) titEl.textContent = "太虚万剑朝宗";
-      if (subEl) subEl.textContent = "三十六天罡剑雨破界 · 瞬碎万妖护阵";
-      arena.flash = 0.42; arena.flashColor = "#fff2be";
+      arena.flash = 0.28; arena.flashColor = "#fff2be";
     }
-    if (cutEl) cutEl.classList.add("active");
+    if (typeof duelControl !== "undefined" && typeof duelControl.speak === "function") {
+      duelControl.speak(ultTitle, 1.0);
+    }
+    const cutEl = document.getElementById("style-ult-cutin");
+    if (cutEl) cutEl.classList.remove("active", "dual-bond");
+    document.body.classList.remove("letterbox-active");
     if (ultCineHideTimer) clearTimeout(ultCineHideTimer);
     ultCineHideTimer = setTimeout(() => {
       document.body.classList.remove("letterbox-active");

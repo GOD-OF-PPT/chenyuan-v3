@@ -265,34 +265,73 @@ const V7Renderer = (() => {
     ].sort((a, b) => a.y - b.y);
 
     const sanctumOverlays = [];
+    const inSanctumRest = Boolean(typeof isSanctumRest === "function" && isSanctumRest());
+    const dockHoverKind = (arena && arena._v7HoverPropKind) || null;
+    const hoveredInteractive = (inSanctumRest && typeof pickInteractiveProp === "function") ? pickInteractiveProp("hover") : null;
+
+    // Dynamic Sanctum cursor: calm default in peaceful courtyard, crisp pointer over buildings/companions!
+    const stageEl = document.getElementById("visual-stage");
+    if (stageEl) {
+      const nextCur = inSanctumRest ? (hoveredInteractive ? "pointer" : "default") : "crosshair";
+      if (stageEl.style.cursor !== nextCur) stageEl.style.cursor = nextCur;
+    }
 
     for (const ac of actors) {
       if (ac.kind === "prop") {
         const pr = ac.obj;
-        const isSanctumZone = Boolean(typeof isSanctumRest === "function" && isSanctumRest() && typeof V6_SANCTUM_BUILDING_KINDS !== "undefined" && V6_SANCTUM_BUILDING_KINDS.has(pr.kind));
-        const isHovered = typeof pointer !== "undefined" && hypot(pointer.x - pr.x, (pointer.y - pr.y + 14) * 0.78) <= (pr.r || 36) + 22;
-        drawContactShadowGL(pr.x, pr.y + 22, (pr.r || 34) * 1.05, (pr.r || 34) * 0.44, 0.45);
+        const isSanctumZone = Boolean(inSanctumRest && typeof V6_SANCTUM_BUILDING_KINDS !== "undefined" && V6_SANCTUM_BUILDING_KINDS.has(pr.kind));
+        const isHovered = Boolean(
+          hoveredInteractive === pr ||
+          (dockHoverKind && pr.kind === dockHoverKind) ||
+          (typeof pointer !== "undefined" && hypot(pointer.x - pr.x, (pointer.y - pr.y + (isSanctumZone ? 54 : 16)) * 0.72) <= (pr.r || 36) + (isSanctumZone ? 46 : 22))
+        );
+        drawContactShadowGL(pr.x, pr.y + 22, (pr.r || 34) * 1.08, (pr.r || 34) * 0.44, 0.50);
 
         let artKey = pr.art;
         let sz = 92;
         if (isSanctumZone) {
           sz = pr.kind === "sanctum_mountain_gate" ? 162 : pr.kind === "sanctum_spirit_eye" ? 140 : (pr.kind === "sanctum_craft_wing" || pr.kind === "sanctum_council_hall") ? 154 : 132;
           artKey = (pr.art && V7GL.getTexture(pr.art)) ? pr.art : "world_library";
-          if (pr.nearby || isHovered || (typeof sanctumGuideOpen !== "undefined" && sanctumGuideOpen)) {
-            sanctumOverlays.push({ pr, yOff: -sz * 0.56, focus: pr.nearby || isHovered });
+          const focusNow = Boolean(pr.nearby || isHovered);
+          // Ground selection halo & warm illumination when hovered or approached in Sanctum!
+          if (focusNow) {
+            V7GL.drawDiegeticFloor({
+              mode: 2, x: pr.x, y: pr.y + 22, rx: (pr.r || 50) + 22, ry: ((pr.r || 50) + 22) * 0.50,
+              progress: 0.85, readyFlag: 1.0, isSweep: 1.0, liveRatio: 0.90,
+              r: 0.52, g: 0.96, b: 0.88, a: 0.88
+            });
+            V7GL.pushLight(pr.x, pr.y - 30, 210, 0.96, 0.84, 0.52, 0.62, 1.3);
+          } else {
+            // Subtle calm golden ground plinth shimmer so all 6 courtyard facilities read as interactive!
+            V7GL.drawDiegeticFloor({
+              mode: 2, x: pr.x, y: pr.y + 22, rx: (pr.r || 48) + 8, ry: ((pr.r || 48) + 8) * 0.48,
+              progress: 0.35, readyFlag: 0.0, isSweep: 1.0, liveRatio: 0.92,
+              r: 0.88, g: 0.76, b: 0.52, a: 0.30
+            });
           }
+          // Always show sleek architectural plaque in Sanctum rest (expands with subtitle & [点击/E] on hover/nearby!)
+          sanctumOverlays.push({ pr, yOff: -sz * 0.92 - 6, focus: focusNow, isSanctumZone: true });
         } else if (pr.art && pr.art.startsWith("actor_")) {
           const facing = (game && arena.player && arena.player.x < pr.x) ? -1 : 1;
           const comp = V7Anim.sampleCompanion(pr.art, pr.x, pr.y + 24, facing, arena.sanctumMode ? 128 : 146, nowSec, false, false, pr.kind === "npc_ward" && !pr.rescued);
           const cw = cellWidth(comp.sheet, comp.cols, comp.rows, comp.height);
+          const focusNpc = Boolean(pr.nearby || isHovered);
+          if (inSanctumRest && focusNpc) {
+            V7GL.drawDiegeticFloor({
+              mode: 2, x: pr.x, y: pr.y + 24, rx: 46, ry: 22,
+              progress: 0.85, readyFlag: 1.0, isSweep: 1.0, liveRatio: 0.90,
+              r: 0.56, g: 0.96, b: 0.88, a: 0.82
+            });
+          }
           V7GL.drawSprite(comp.sheet, {
             cols: comp.cols, rows: comp.rows, frame: comp.frame,
             x: comp.x, y: comp.y, w: cw, h: comp.height, px: comp.ax, py: comp.ay,
             flipX: comp.flipX,
-            rimR: 0.70, rimG: 0.94, rimB: 0.92, rimA: pr.kind === "shen_rescue_talk" ? 0.72 : 0.42
+            rimR: focusNpc ? 0.96 : 0.70, rimG: focusNpc ? 0.92 : 0.94, rimB: focusNpc ? 0.68 : 0.92,
+            rimA: (pr.kind === "shen_rescue_talk" || focusNpc) ? 0.82 : 0.42
           });
-          if (pr.kind === "shen_rescue_talk" || pr.nearby || isHovered) {
-            sanctumOverlays.push({ pr, yOff: -124, focus: pr.nearby || isHovered, diamondOnly: pr.kind === "shen_rescue_talk" });
+          if (pr.kind === "shen_rescue_talk" || inSanctumRest || focusNpc) {
+            sanctumOverlays.push({ pr, yOff: -124, focus: focusNpc, diamondOnly: pr.kind === "shen_rescue_talk", isNpc: true });
           }
           continue;
         } else if (pr.kind === "branch_portal") {
@@ -507,23 +546,90 @@ const V7Renderer = (() => {
         ctx2d.restore();
       }
     }
-    // Sanctum / Portal / Shen minimal hover & interaction labels
-    for (const ov of sanctumOverlays) {
-      const pr = ov.pr;
-      if (ov.diamondOnly) {
-        const sy = pr.y + ov.yOff + (rm ? 0 : sin(nowSec * 3.1) * 3.5);
-        ctx2d.save();
-        ctx2d.translate(pr.x, sy);
-        ctx2d.fillStyle = "rgba(6, 20, 29, 0.78)";
-        ctx2d.beginPath(); ctx2d.moveTo(0, -10); ctx2d.lineTo(8, 0); ctx2d.lineTo(0, 10); ctx2d.lineTo(-8, 0); ctx2d.closePath(); ctx2d.fill();
-        ctx2d.fillStyle = ov.focus ? "#fff5d6" : "#e2c393";
-        ctx2d.beginPath(); ctx2d.moveTo(0, -6.5); ctx2d.lineTo(5.2, 0); ctx2d.lineTo(0, 6.5); ctx2d.lineTo(-5.2, 0); ctx2d.closePath(); ctx2d.fill();
-        ctx2d.restore();
-      } else if (typeof drawNameplatePill === "function" && pr.name) {
-        drawNameplatePill(pr.name, pr.nearby ? "" : (pr.badge || ""), pr.x, pr.y + ov.yOff, ov.focus ? "#99e5db" : "#e2c393", ov.focus && !pr.nearby);
-      }
-    }
+    // Sanctum / Portal / Shen crisp architectural plaques (drawn directly in screen space — never dropped!)
     ctx2d.restore();
+    if (typeof frameNameplates !== "undefined" && Array.isArray(frameNameplates)) frameNameplates.length = 0;
+
+    if (sanctumOverlays.length && !(inPhoto && photoMode.uiHidden)) {
+      ctx2d.save();
+      ctx2d.textAlign = "center";
+      ctx2d.textBaseline = "middle";
+      // Draw unfocused plaques first, focused plaque on top so hover label is never occluded
+      sanctumOverlays.sort((a, b) => Number(Boolean(a.focus)) - Number(Boolean(b.focus)));
+      for (const ov of sanctumOverlays) {
+        const pr = ov.pr;
+        const pt = stableTransform.transformPoint({ x: pr.x, y: pr.y + ov.yOff });
+        if (ov.diamondOnly) {
+          const sy = pt.y + (rm ? 0 : sin(nowSec * 3.1) * 3.5);
+          ctx2d.save();
+          ctx2d.translate(pt.x, sy);
+          ctx2d.fillStyle = "rgba(6, 20, 29, 0.80)";
+          ctx2d.beginPath(); ctx2d.moveTo(0, -10); ctx2d.lineTo(8, 0); ctx2d.lineTo(0, 10); ctx2d.lineTo(-8, 0); ctx2d.closePath(); ctx2d.fill();
+          ctx2d.fillStyle = ov.focus ? "#fff5d6" : "#e2c393";
+          ctx2d.beginPath(); ctx2d.moveTo(0, -6.5); ctx2d.lineTo(5.2, 0); ctx2d.lineTo(0, 6.5); ctx2d.lineTo(-5.2, 0); ctx2d.closePath(); ctx2d.fill();
+          ctx2d.restore();
+          continue;
+        }
+        if (!pr.name) continue;
+        const title = ov.focus ? pr.name : pr.name.replace(/\s*·\s*.*$/, "");
+        const showSub = Boolean(ov.focus && pr.badge);
+        const subText = showSub ? pr.badge : "";
+        const hintTag = ov.focus ? "点击 / E" : "";
+
+        ctx2d.font = `${ov.focus ? "700 13.5px" : "600 12.5px"} "Noto Serif SC", "Songti SC", Georgia, serif`;
+        const titleW = ctx2d.measureText(title).width;
+        let subW = 0;
+        if (showSub) {
+          ctx2d.font = '500 10.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+          subW = ctx2d.measureText(subText).width;
+        }
+        const hintW = hintTag ? 52 : 0;
+        const boxW = Math.max(titleW + hintW + 24, subW + 22);
+        const boxH = showSub ? 40 : 25;
+        const bx = clamp(pt.x, boxW * 0.5 + 10, w - boxW * 0.5 - 10);
+        const by = clamp(pt.y - (ov.focus ? 6 : 0), boxH * 0.5 + 56, h - 98);
+
+        ctx2d.fillStyle = ov.focus ? "rgba(8, 24, 34, 0.92)" : "rgba(7, 17, 25, 0.76)";
+        ctx2d.strokeStyle = ov.focus ? "rgba(130, 244, 226, 0.85)" : "rgba(224, 194, 138, 0.44)";
+        ctx2d.lineWidth = ov.focus ? 1.5 : 1.0;
+        ctx2d.beginPath();
+        if (ctx2d.roundRect) ctx2d.roundRect(bx - boxW * 0.5, by - boxH * 0.5, boxW, boxH, 5);
+        else ctx2d.rect(bx - boxW * 0.5, by - boxH * 0.5, boxW, boxH);
+        ctx2d.fill();
+        ctx2d.stroke();
+
+        // Title line
+        const titleY = showSub ? by - 8 : by + 0.5;
+        const titleX = hintTag ? bx - hintW * 0.5 + 2 : bx;
+        ctx2d.font = `${ov.focus ? "700 13.5px" : "600 12.5px"} "Noto Serif SC", "Songti SC", Georgia, serif`;
+        ctx2d.fillStyle = ov.focus ? "#fff6dc" : "#ead7b0";
+        ctx2d.fillText(title, titleX, titleY);
+
+        // Crisp [点击 / E] key pill on focused plaque
+        if (hintTag) {
+          const hx = bx + boxW * 0.5 - 29;
+          ctx2d.fillStyle = "rgba(74, 210, 184, 0.22)";
+          ctx2d.strokeStyle = "rgba(130, 244, 226, 0.65)";
+          ctx2d.lineWidth = 0.9;
+          ctx2d.beginPath();
+          if (ctx2d.roundRect) ctx2d.roundRect(hx - 23, titleY - 8.5, 46, 17, 3);
+          else ctx2d.rect(hx - 23, titleY - 8.5, 46, 17);
+          ctx2d.fill();
+          ctx2d.stroke();
+          ctx2d.font = '600 9.5px "PingFang SC", sans-serif';
+          ctx2d.fillStyle = "#9effec";
+          ctx2d.fillText(hintTag, hx, titleY + 0.5);
+        }
+
+        // Subtitle line when focused
+        if (showSub) {
+          ctx2d.font = '500 10.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx2d.fillStyle = "#9ee8dc";
+          ctx2d.fillText(subText, bx, by + 10);
+        }
+      }
+      ctx2d.restore();
+    }
 
     // Screen-space crisp typography: minimal enemy life threads, quiet serif floats, optional Assist whisper!
     V7Hud.drawEnemyLifeThreads2D(ctx2d, arena.enemies, stableTransform, w, h);

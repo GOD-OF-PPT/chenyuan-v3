@@ -1344,26 +1344,17 @@
     p.invuln = 2.1;
     arena.ultCineTimer = 1.65;
 
-    // Show Dual-Hero Side-by-Side Portraits in 2.35:1 Letterbox Cut-In!
-    document.body.classList.add("letterbox-active");
+    // V7.0.1: Pure battlefield GPU impact — NO full-screen letterbox bars or giant text cut-in!
     const cutEl = document.getElementById("style-ult-cutin");
-    const port1 = document.getElementById("style-ult-portrait");
-    const port2 = document.getElementById("style-ult-portrait-pair");
-    const schEl = document.getElementById("style-ult-school");
-    const titEl = document.getElementById("style-ult-title");
-    const subEl = document.getElementById("style-ult-sub");
-    if (port1) port1.src = ART.portrait_player;
-    if (port2) port2.src = ART["portrait_"+spec.partner] || ART[spec.portrait];
-    if (schEl) schEl.textContent = spec.seal;
-    if (titEl) titEl.textContent = spec.title;
-    if (subEl) subEl.textContent = spec.sub;
-    if (cutEl) {cutEl.dataset.partner=partnerId;cutEl.classList.add("active", "dual-bond");}
-
+    if (cutEl) { cutEl.dataset.partner = partnerId; cutEl.classList.remove("active", "dual-bond"); }
+    document.body.classList.remove("letterbox-active");
     if (ultCineHideTimer) clearTimeout(ultCineHideTimer);
-    ultCineHideTimer = setTimeout(() => {
-      document.body.classList.remove("letterbox-active");
-      if (cutEl) cutEl.classList.remove("active", "dual-bond");
-    }, 1680);
+    if (typeof V7GL !== "undefined" && V7GL.ready && !isReducedMotionActive()) {
+      V7GL.triggerShockwave(p.x, p.y - 24, 1.38, 0.56);
+    }
+    if (typeof duelControl !== "undefined" && typeof duelControl.speak === "function") {
+      duelControl.speak(spec.title || "红尘合璧", 1.0);
+    }
 
     Sound.triggerDucking(320, 0.22, 1650);
     Sound.soulManifestRoar();

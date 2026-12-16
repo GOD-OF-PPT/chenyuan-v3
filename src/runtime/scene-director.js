@@ -208,11 +208,24 @@
       const candidates = arena.props
         .filter(pr => pr && !pr.destructible && canInteractPropNow(pr, mode))
         .map(pr => {
-          const yOff = pr.art && pr.art.startsWith("actor_") ? 32 : (pr.kind && pr.kind.startsWith("sanctum_") ? 16 : 10);
-          const d = Math.hypot(pointer.x - pr.x, (pointer.y - pr.y + yOff) * 0.78);
-          return { pr, d };
+          // Generous full-silhouette hit testing for tall Sanctum pavilions & companions!
+          if (pr.kind && V6_SANCTUM_BUILDING_KINDS.has(pr.kind)) {
+            const halfW = pr.kind === "sanctum_mountain_gate" ? 96 : 86;
+            const topY = pr.y - 156;
+            const botY = pr.y + 34;
+            const inBox = Math.abs(pointer.x - pr.x) <= halfW && pointer.y >= topY && pointer.y <= botY;
+            const d = inBox ? Math.hypot(pointer.x - pr.x, (pointer.y - (pr.y - 54)) * 0.72) : 9999;
+            return { pr, d, hit: inBox };
+          }
+          if (pr.art && pr.art.startsWith("actor_")) {
+            const inNpc = Math.abs(pointer.x - pr.x) <= 54 && pointer.y >= pr.y - 134 && pointer.y <= pr.y + 32;
+            const d = inNpc ? Math.hypot(pointer.x - pr.x, (pointer.y - (pr.y - 48)) * 0.75) : 9999;
+            return { pr, d, hit: inNpc };
+          }
+          const d = Math.hypot(pointer.x - pr.x, (pointer.y - pr.y + 12) * 0.78);
+          return { pr, d, hit: d < (pr.r || 36) + 28 };
         })
-        .filter(o => o.d < (o.pr.r || 36) + 26)
+        .filter(o => o.hit)
         .sort((a, b) => a.d - b.d);
       return candidates.length ? candidates[0].pr : null;
     }
@@ -343,60 +356,56 @@
     const departureIdx = Math.min(STAGES.length - 1, Math.max(0, rankOf(game.realm)));
     const departureName = (STAGES[departureIdx] && STAGES[departureIdx].name) || "青岚";
     const whisper = sanctumWhisperDismissedEpoch === arena.stageEpoch ? null : getSanctumPreDepartureWhisper();
-    const sig = `${bagBadge}|${sanctumGuideOpen ? 1 : 0}|${departureName}|${whisper ? whisper.tag + whisper.text : ""}|${game.realm}`;
+    const r = REALMS[game.realm];
+    const bossGate = typeof getBreakthroughBossGate === "function" ? getBreakthroughBossGate(game) : null;
+    const eyeReady = Boolean(
+      (r && r.xpCap > 0 && game.xp >= r.xpCap && (!bossGate || !bossGate.locked)) ||
+      (typeof SANCTUM_BUILDINGS !== "undefined" && typeof canAffordSanctumUpgrade === "function" && SANCTUM_BUILDINGS.some(b => canAffordSanctumUpgrade(game, b.id)))
+    );
+    const craftReady = Boolean((game.inventory?.herb || 0) >= 2 || (game.inventory?.rough_jade || 0) >= 1);
+    const councilReady = Boolean(
+      (Array.isArray(game.bounties) && game.bounties.some(b => b && !b.claimed && b.progress >= b.target)) ||
+      (Array.isArray(game.expeditions) && game.expeditions.some(ex => ex && ex.done && !ex.claimed))
+    );
+    const sig = `${bagBadge}|${eyeReady ? 1 : 0}|${craftReady ? 1 : 0}|${councilReady ? 1 : 0}|${departureName}|${whisper ? whisper.tag + whisper.text : ""}|${game.realm}`;
     if (sig === lastSanctumNavSig && cornerEl && !cornerEl.hidden) return;
     lastSanctumNavSig = sig;
 
     if (cornerEl) {
       cornerEl.hidden = false;
+      cornerEl.classList.add("sanctum-unified-dock");
+      const readyMap = { spirit_eye: eyeReady, craft_wing: craftReady, council_hall: councilReady };
       cornerEl.innerHTML = `
-        <button type="button" class="sanctum-chip-btn" data-action="open-loot-triage">
-          <span>行囊</span>${bagBadge > 0 ? `<b class="sanctum-badge-num">${bagBadge}</b>` : ""}
-        </button>
-        <button type="button" class="sanctum-chip-btn ${sanctumGuideOpen ? "active" : ""}" data-action="toggle-sanctum-guide">
-          <span>${sanctumGuideOpen ? "收起导览" : "院落导览"}</span>
-        </button>
-        <button type="button" class="sanctum-chip-btn primary" data-action="depart-from-sanctum">
-          <span>出征 · ${escapeHtml(departureName.replace(/·.*/, "").trim())}</span>
-        </button>
+        <div class="sanctum-dock-zones">
+          ${V6_SANCTUM_ZONES.filter(z => z.workbench !== "mountain_gate").map(z => `
+            <button type="button" class="sanctum-dock-btn" data-sanctum-zone="${z.workbench}" data-sanctum-hover-prop="${z.id}" title="${escapeHtml(z.title)} · ${escapeHtml(z.sub)}">
+              <span>${escapeHtml(z.title)}</span>${readyMap[z.workbench] ? `<i class="sanctum-ready-dot" aria-hidden="true"></i>` : ""}
+            </button>
+          `).join("")}
+        </div>
+        <span class="sanctum-dock-sep" aria-hidden="true"></span>
+        <div class="sanctum-dock-actions">
+          <button type="button" class="sanctum-chip-btn" data-action="open-loot-triage">
+            <span>行囊</span>${bagBadge > 0 ? `<b class="sanctum-badge-num">${bagBadge}</b>` : ""}
+          </button>
+          <button type="button" class="sanctum-chip-btn primary" data-action="depart-from-sanctum" data-sanctum-hover-prop="sanctum_mountain_gate">
+            <span>出征 · ${escapeHtml(departureName.replace(/·.*/, "").trim())}</span>
+          </button>
+        </div>
       `;
     }
     if (guideEl) {
-      guideEl.hidden = !sanctumGuideOpen;
-      if (sanctumGuideOpen) {
-        const rank = rankOf(game.realm);
-        const unlockHints = [
-          rank < 1 ? "炼气启：太虚丹剑 · 灵宠 · 锁妖塔" : "",
-          rank < 2 ? "筑基启：护山夜战 · 镇妖魂印 · 三兵双姿" : "",
-          rank < 4 ? "元婴启：九州远征 · 登仙台 · 万剑冢" : ""
-        ].filter(Boolean);
-        guideEl.innerHTML = `
-          <div class="sg-head">
-            <strong>听雨洞府 · 六景直达</strong>
-            <span>点选直入工作台，无需往返跑路</span>
-            <button type="button" class="sg-close" data-action="toggle-sanctum-guide">收起 ×</button>
-          </div>
-          <div class="sg-grid">
-            ${V6_SANCTUM_ZONES.map(z => `
-              <button type="button" class="sg-zone-btn" data-sanctum-zone="${z.workbench}">
-                <strong>${escapeHtml(z.title)}</strong>
-                <small>${escapeHtml(z.sub)}</small>
-              </button>
-            `).join("")}
-          </div>
-          ${unlockHints.length ? `<div class="sg-unlock-note">后续解封：${escapeHtml(unlockHints.join("　·　"))}</div>` : ""}
-        `;
-      }
+      guideEl.hidden = true;
     }
     if (whisperEl) {
-      if (!whisper || sanctumGuideOpen) {
+      if (!whisper) {
         whisperEl.hidden = true;
       } else {
         whisperEl.hidden = false;
         whisperEl.innerHTML = `
           <span class="sw-tag">${escapeHtml(whisper.tag)}</span>
           <span class="sw-text">${escapeHtml(whisper.text)}</span>
-          <button type="button" class="sw-go" data-whisper-act="${escapeHtml(whisper.act)}">查看</button>
+          <button type="button" class="sw-go" data-whisper-act="${escapeHtml(whisper.act)}">前往</button>
           <button type="button" class="sw-close" data-action="dismiss-sanctum-whisper" aria-label="忽略提示">×</button>
         `;
       }

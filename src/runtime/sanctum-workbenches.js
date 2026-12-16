@@ -150,6 +150,7 @@
 
     openModal(`
       <div class="wb-shell">
+        ${typeof renderSanctumZoneSwitcher === "function" ? renderSanctumZoneSwitcher("loot_triage") : ""}
         <div class="wb-header">
           <div>
             <span class="cinnabar-seal">行囊整理 · 战获归置</span>
@@ -410,6 +411,26 @@
   }
 
   // ==================== 3. SIX SANCTUM SPATIAL ZONE WORKBENCHES ====================
+  function renderSanctumZoneSwitcher(activeKey) {
+    if (!arena || !arena.sanctumMode) return "";
+    const pendingCnt = (Array.isArray(game?.pendingRewards) ? game.pendingRewards.length : 0) +
+      ((typeof pendingCompareQueue !== "undefined" && Array.isArray(pendingCompareQueue))
+        ? pendingCompareQueue.filter(it => game?.gearBag && game.gearBag.includes(it)).length
+        : 0);
+    const items = [
+      { key: "spirit_eye", label: "聚气灵眼", attr: `data-sanctum-zone="spirit_eye"` },
+      { key: "craft_wing", label: "百工院", attr: `data-sanctum-zone="craft_wing"` },
+      { key: "council_hall", label: "议事堂", attr: `data-sanctum-zone="council_hall"` },
+      { key: "friends_veranda", label: "故人廊", attr: `data-sanctum-zone="friends_veranda"` },
+      { key: "dojo_terrace", label: "试剑坪", attr: `data-sanctum-zone="dojo_terrace"` },
+      { key: "loot_triage", label: pendingCnt > 0 ? `行囊(${pendingCnt})` : "行囊", attr: `data-action="open-loot-triage"` },
+      { key: "mountain_gate", label: "出征山门", attr: `data-sanctum-zone="mountain_gate"` }
+    ];
+    return `<nav class="wb-zone-switcher" aria-label="洞府各殿快速切换">
+      ${items.map(it => `<button type="button" class="wb-zone-pill ${activeKey === it.key ? "active" : ""}" ${it.attr}>${it.label}</button>`).join("")}
+    </nav>`;
+  }
+
   function openSanctumWorkbench(zoneKey, subTab = null) {
     if (!game) return;
     if (!guardNotInTribulation("洞府设施")) return;
@@ -454,6 +475,7 @@
 
     openModal(`
       <div class="wb-shell">
+        ${renderSanctumZoneSwitcher("spirit_eye")}
         <div class="wb-header">
           <div>
             <span class="cinnabar-seal">庭心 · 聚气灵眼</span>
@@ -692,6 +714,7 @@
 
     openModal(`
       <div class="wb-shell">
+        ${renderSanctumZoneSwitcher("craft_wing")}
         <div class="wb-header">
           <div>
             <span class="cinnabar-seal">左廊 · 百工院</span>
@@ -934,6 +957,7 @@
 
     openModal(`
       <div class="wb-shell">
+        ${renderSanctumZoneSwitcher("council_hall")}
         <div class="wb-header">
           <div>
             <span class="cinnabar-seal">右阁 · 议事堂</span>
@@ -996,6 +1020,7 @@
 
     openModal(`
       <div class="wb-shell">
+        ${renderSanctumZoneSwitcher("friends_veranda")}
         <div class="wb-header">
           <div>
             <span class="cinnabar-seal">下廊 · 故人廊</span>
@@ -1115,6 +1140,7 @@
     ];
     openModal(`
       <div class="wb-shell">
+        ${renderSanctumZoneSwitcher("dojo_terrace")}
         <div class="wb-header">
           <div>
             <span class="cinnabar-seal">东侧 · 试剑坪</span>
@@ -1145,6 +1171,7 @@
     const maxCh = computeMaxGourdCharges(game);
     openModal(`
       <div class="wb-shell">
+        ${renderSanctumZoneSwitcher("mountain_gate")}
         <div class="wb-header">
           <div>
             <span class="cinnabar-seal">北端 · 出征山门</span>

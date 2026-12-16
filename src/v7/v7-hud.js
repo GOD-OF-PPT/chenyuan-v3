@@ -98,16 +98,18 @@ const V7Hud = (() => {
     ctx2d.textBaseline = "middle";
 
     for (const f of active) {
-      if (!f || f.alpha <= 0.02 || !f.txt) continue;
-      // Suppress noisy tutorial/system text spam during active combat (keep damage numbers & short 2-6 char impact words)
-      const txt = String(f.txt).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF⚠💥🛡🗡⚡☄⛰★✦🤜🌊🕊👥]+\s*/u, "").trim();
+      const rawTxt = f ? (f.text ?? f.txt) : "";
+      if (!f || f.alpha <= 0.02 || !rawTxt) continue;
+      // Suppress noisy skill slogans / banner walls during combat — show ONLY crisp damage numerals & short 2-5 char cues!
+      if (f.isBannerFloat && bodyModeApplied === "combat") continue;
+      const txt = String(rawTxt).replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF⚠💥🛡🗡⚡☄⛰★✦🤜🌊🕊👥🖌🏞]+\s*/u, "").trim();
       if (!txt) continue;
-      const isNumeric = /^[-+]?\d+[!?]?$/.test(txt) || /^\d+\s*暴击/.test(txt);
-      const isShortCallout = txt.length <= 10;
-      if (!isNumeric && !isShortCallout && !f.banner && bodyModeApplied === "combat") continue;
+      const isNumeric = /^[-+]?\d+[!?]?$/.test(txt) || /^暴\s*-?\d+/.test(txt) || /^\d+\s*暴击/.test(txt);
+      const isShortCallout = txt.length <= 5;
+      if (!isNumeric && !isShortCallout && bodyModeApplied === "combat") continue;
 
       const pt = worldTransform ? worldTransform.transformPoint({ x: f.x, y: f.y }) : { x: f.x, y: f.y };
-      const sz = isNumeric ? Math.min(24, Math.max(13, Math.round((f.size || 16) * 0.96))) : Math.min(18, Math.max(12, Math.round((f.size || 14) * 0.86)));
+      const sz = isNumeric ? Math.min(22, Math.max(13, Math.round((f.size || 16) * 0.94))) : Math.min(16, Math.max(12, Math.round((f.size || 13) * 0.85)));
       ctx2d.globalAlpha = clamp(f.alpha, 0, 1);
       ctx2d.font = `${(f.bold || isNumeric) ? "700" : "600"} ${sz}px "Noto Serif SC", "Songti SC", Georgia, serif`;
       ctx2d.lineWidth = 3.0;

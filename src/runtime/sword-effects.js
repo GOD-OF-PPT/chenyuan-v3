@@ -233,7 +233,7 @@
           plate("vfx_blade_clash_sparks", ex, ey - 10, 195 * grow, 195 * grow, a * .4, fade * 0.9, "lighter");
         }
         trace(u => to(-24 + u * r * 1.45, 0, 8), 86, isExec ? "blood" : "ivory");
-        if (isExec && t < .78) glyph(ex + 30, ey - 48, "斩", 46, "cinnabar", fade);
+      // Pure blade impact VFX without giant 46px floating character stamps
         return;
       }
 
@@ -475,8 +475,7 @@
           silk(x - d * cos(a), y - d * sin(a), x + d * cos(a), y + d * sin(a), 18, color, fade * 0.92, true);
         }
         if (!still) spray(x, y, t, a, r, low ? 3 : big ? 16 : 7, color);
-        if (big && t < .76) glyph(x + 36, y - 44, e.kind === "finish" ? "斩" : "破", 48, color, fade);
-        if (shield && t < .72) glyph(x + 28, y - 36, "碎", 36, "ivory", fade);
+        // Pure visual sparks/shockwave without giant 42-48px floating characters
         return;
       }
 
@@ -486,7 +485,7 @@
         plate("splash_ink", x, y, sz * 0.92, sz * 0.85, a, fade * 0.56);
         plate("vfx_blade_clash_sparks", x, y, sz, sz, a * .35, fade, "lighter");
         if (!still && !low) spray(x, y, t, a, 125 * sc, 12, "ivory");
-        if (e.kind === "parry" && t < .68) glyph(x + 34, y - 46, "反", 42, "ivory", fade);
+        // Crisp gold parry clash spark only (no giant floating character)
         return;
       }
 

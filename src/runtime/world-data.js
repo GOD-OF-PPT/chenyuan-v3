@@ -1298,19 +1298,20 @@
     const now = performance.now();
     if (now - lastKillCamStampAt < 3000) return;
     lastKillCamStampAt = now;
-    const level = (a11ySettings && a11ySettings.combatNoticeLevel) || "lite";
     if (!isReducedMotionActive()) {
       arena.camZoom = 1.11;
       arena.hitStop = 0.085;
+      if (typeof V7GL !== "undefined" && V7GL.ready && arena.player) {
+        V7GL.triggerShockwave(arena.player.x, arena.player.y - 16, 1.15, 0.48);
+      }
     }
     Sound.bianzhong(523.25, 0.12);
-    if (level === "minimal") return;
+    // V7.0.1: Never slam giant red text stamps across center battlefield; keep feedback pure visual + subtle corner cue!
     const el = document.getElementById("execution-stamp-overlay");
-    if (!el) return;
-    el.textContent = label;
-    el.classList.add("slam");
-    if (execStampTimer) clearTimeout(execStampTimer);
-    execStampTimer = setTimeout(() => el.classList.remove("slam"), 1250);
+    if (el) el.classList.remove("slam");
+    if (label && typeof duelControl !== "undefined" && typeof duelControl.speak === "function") {
+      duelControl.speak(label, 0.72);
+    }
   }
 
 
@@ -1444,12 +1445,16 @@
   let relicToastTimer = null;
 
   function showRelicDharmaToast(txt) {
+    // V7.0.1: Abolish full-width top-center skill banner; route cleanly to subtle corner cue + GPU shockwave!
     const el = document.getElementById("relic-dharma-toast");
-    if (!el) return;
-    el.textContent = txt;
-    el.classList.add("active");
-    if (relicToastTimer) clearTimeout(relicToastTimer);
-    relicToastTimer = setTimeout(() => el.classList.remove("active"), 2100);
+    if (el) el.classList.remove("active");
+    if (typeof V7GL !== "undefined" && V7GL.ready && arena.player && !isReducedMotionActive()) {
+      V7GL.triggerShockwave(arena.player.x, arena.player.y - 20, 0.92, 0.42);
+    }
+    const clean = String(txt || "").replace(/^[☯✦⚡💥\s]+/, "").trim();
+    if (clean && typeof duelControl !== "undefined" && typeof duelControl.speak === "function") {
+      duelControl.speak(clean.slice(0, 16), 0.95);
+    }
   }
 
   function isWanJianBuild(g) {

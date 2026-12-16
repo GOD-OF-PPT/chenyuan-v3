@@ -84,3 +84,156 @@ body.v7-hud-active #crest-dock {
 #v7-gl-canvas {
   image-rendering: auto;
 }
+
+/* ==================== V7.0.1 ZERO FULLSCREEN SKILL TEXT HARD-GUARD ==================== */
+#execution-stamp-overlay,
+#style-ult-cutin,
+#relic-dharma-toast {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ==================== V7.0.1 UNIFIED TINGYU SANCTUM INTERACTION DOCK ==================== */
+/* Hide redundant generic #bottom-nav in peaceful Sanctum rest so ONLY the unified courtyard dock appears */
+body.sanctum-rest #bottom-nav,
+body.sanctum-rest #sanctum-guide-bar {
+  display: none !important;
+}
+
+/* Unified Centered Guofeng Courtyard Quick-Dock */
+body.sanctum-rest #sanctum-corner-nav.sanctum-unified-dock {
+  left: 50% !important;
+  right: auto !important;
+  bottom: 18px !important;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  padding: 6px 10px;
+  gap: 8px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(9, 23, 33, 0.90) 0%, rgba(6, 15, 22, 0.94) 100%);
+  border: 1px solid rgba(226, 195, 147, 0.42);
+  box-shadow: 0 12px 34px rgba(2, 8, 14, 0.68), inset 0 1px 0 rgba(255, 245, 214, 0.12);
+  backdrop-filter: blur(8px);
+  flex-wrap: nowrap;
+}
+
+.sanctum-dock-zones,
+.sanctum-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sanctum-dock-sep {
+  width: 1px;
+  height: 24px;
+  background: linear-gradient(180deg, transparent, rgba(226, 195, 147, 0.42), transparent);
+  flex-shrink: 0;
+}
+
+.sanctum-dock-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: rgba(13, 33, 44, 0.72);
+  border: 1px solid rgba(226, 195, 147, 0.24);
+  color: #f3e4c2;
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease, color 140ms ease;
+}
+
+.sanctum-dock-btn:hover,
+.sanctum-dock-btn:focus-visible {
+  background: rgba(20, 56, 68, 0.92);
+  border-color: rgba(130, 244, 226, 0.72);
+  color: #fff8e4;
+  transform: translateY(-2px);
+}
+
+.sanctum-ready-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6cf5dc;
+  box-shadow: 0 0 8px rgba(108, 245, 220, 0.85);
+}
+
+body.sanctum-rest #sanctum-corner-nav.sanctum-unified-dock .sanctum-chip-btn {
+  padding: 7px 13px;
+  font-size: 13.5px;
+  box-shadow: none;
+}
+
+/* Keep whisper bar & nearby prop prompt neatly stacked ABOVE the unified Sanctum dock without overlap */
+body.sanctum-rest #sanctum-whisper-note {
+  left: 50% !important;
+  right: auto !important;
+  bottom: 78px !important;
+  transform: translateX(-50%);
+  max-width: min(640px, calc(100vw - 32px));
+}
+body.sanctum-rest:has(#modal-backdrop.open) #sanctum-whisper-note,
+body.sanctum-rest:has(#modal-backdrop.open) #prop-interact-hud,
+body.sanctum-rest:has(#modal-backdrop.open) #sanctum-corner-nav {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body.sanctum-rest #prop-interact-hud {
+  bottom: 124px !important;
+}
+
+/* One-Click Top Zone Switcher Inside Every Sanctum Workbench Modal */
+.wb-zone-switcher {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 0 0 9px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(226, 195, 147, 0.22);
+}
+
+.wb-zone-pill {
+  padding: 5px 11px;
+  border-radius: 5px;
+  background: rgba(10, 24, 34, 0.72);
+  border: 1px solid rgba(226, 195, 147, 0.24);
+  color: #cbbba0;
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  transition: all 130ms ease;
+}
+
+.wb-zone-pill:hover {
+  border-color: rgba(130, 244, 226, 0.55);
+  color: #f8ecd0;
+  background: rgba(16, 44, 56, 0.86);
+}
+
+.wb-zone-pill.active {
+  background: linear-gradient(135deg, rgba(32, 86, 94, 0.92), rgba(18, 52, 62, 0.95));
+  border-color: #88f4e2;
+  color: #fff6dc;
+  font-weight: 700;
+  box-shadow: 0 0 12px rgba(112, 240, 220, 0.22);
+}
+
+@media (max-width: 960px) {
+  body.sanctum-rest #sanctum-corner-nav.sanctum-unified-dock {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 6px 8px;
+  }
+  .sanctum-dock-sep { display: none; }
+}

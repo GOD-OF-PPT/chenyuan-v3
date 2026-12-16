@@ -2621,13 +2621,14 @@
     el.dataset.propSig = sig;
     el.classList.toggle("danger-prop", isDanger);
     el.style.display = "flex";
+    const keyHintText = (typeof isSanctumRest === "function" && isSanctumRest()) ? "E / 点击" : "Enter / 点击";
     el.innerHTML = `
-      <span class="prop-interact-key">Enter / 点击</span>
+      <span class="prop-interact-key">${keyHintText}</span>
       <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
         <strong style="font-size:12px;color:#fff2c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pr.name)}</strong>
         <span style="font-size:10.5px;color:${isDanger ? "#ffb4ae" : "var(--jade)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(subTxt)}</span>
       </div>
-      <button type="button" id="btn-prop-interact" class="${isDanger ? "btn-gold" : "btn-jade"}" style="padding:4px 11px;font-size:11px;white-space:nowrap;" data-action="interact-nearby-prop">确认</button>
+      <button type="button" id="btn-prop-interact" class="${isDanger ? "btn-gold" : "btn-jade"}" style="padding:4px 11px;font-size:11px;white-space:nowrap;" data-action="interact-nearby-prop">进入</button>
     `;
     if (hadFocus) {
       const btn = document.getElementById("btn-prop-interact");
