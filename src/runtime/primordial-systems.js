@@ -1524,7 +1524,23 @@
     perfectCount: 0,
     flareT: 0,
     lastJudge: "盯准中央【鸿蒙金芒温区 / 星火靶心】按空格或点击凝练！",
-    sparks: []
+    sparks: [],
+    thermalRunning: false,
+    thermalDone: false,
+    thermalElapsed: 0,
+    temp: 24,
+    tempVel: 0,
+    heatHeld: false,
+    heatToggle: false,
+    phaseInBand: [0, 0, 0],
+    tempHistory: [],
+    billet: [1, 2, 2],
+    forgeSelSeg: 0,
+    forgePower: "heavy",
+    forgeSpreadDir: -1,
+    forgeDone: false,
+    hammerAnim: 0,
+    hammerSeg: 1
   };
 
   function ensurePrimordialCrafts(g) {
@@ -1939,9 +1955,9 @@
         numEl.innerHTML = `
           <span>当前：<b>${ph.name} (${ph.min}–${ph.max}°)</b></span>
           <span style="color:${inBand ? "#70ffe6" : "#ffd166"};">炉温：<b>${Math.round(craftMinigame.temp)}°</b>${inBand ? " ✓稳温" : ""}</span>
-          <span>温鼎：<b>${craftMinigame.phaseInBand[0].toFixed(1)}/1.8s</b></span>
-          <span>凝液：<b>${craftMinigame.phaseInBand[1].toFixed(1)}/1.8s</b></span>
-          <span>收火：<b>${craftMinigame.phaseInBand[2].toFixed(1)}/1.8s</b></span>
+          <span>温鼎：<b>${((craftMinigame.phaseInBand && craftMinigame.phaseInBand[0]) || 0).toFixed(1)}/1.8s</b></span>
+          <span>凝液：<b>${((craftMinigame.phaseInBand && craftMinigame.phaseInBand[1]) || 0).toFixed(1)}/1.8s</b></span>
+          <span>收火：<b>${((craftMinigame.phaseInBand && craftMinigame.phaseInBand[2]) || 0).toFixed(1)}/1.8s</b></span>
         `;
       }
       if (craftMinigame.thermalElapsed >= 12.0) {
@@ -1987,7 +2003,7 @@
         const pw = gw / 3;
         const bandTop = gy + (1 - ph.max / 100) * gh;
         const bandBot = gy + (1 - ph.min / 100) * gh;
-        const passed = (craftMinigame.phaseInBand[idx] || 0) >= ph.req;
+        const passed = ((craftMinigame.phaseInBand && craftMinigame.phaseInBand[idx]) || 0) >= ph.req;
         c.fillStyle = passed ? "rgba(74, 210, 184, 0.28)" : "rgba(248, 227, 172, 0.18)";
         c.fillRect(px0 + 2, bandTop, pw - 4, bandBot - bandTop);
         c.strokeStyle = passed ? "rgba(112, 255, 230, 0.75)" : "rgba(248, 227, 172, 0.55)";

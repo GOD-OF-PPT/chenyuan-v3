@@ -104,7 +104,7 @@
         </div>
       `;
     } else if (selItem) {
-      const rarCol = (GEAR_RARITIES[rarityNum(selItem.rarity)] || GEAR_RARITIES[0]).color;
+      const rarCol = (RARITIES[rarityNum(selItem.rarity)] || RARITIES[0]).color;
       rightPaneHtml = `
         <div class="jade-card" style="padding:12px;gap:9px;border-color:${rarCol};">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
@@ -172,7 +172,7 @@
             ` : listItems.length === 0 ? `
               <div style="font-size:11.5px;color:#9cc2ba;padding:12px;">当前分类为空。</div>
             ` : listItems.map(it => {
-              const rCol = (GEAR_RARITIES[rarityNum(it.rarity)] || GEAR_RARITIES[0]).color;
+              const rCol = (RARITIES[rarityNum(it.rarity)] || RARITIES[0]).color;
               const isNew = newUids.has(it.uid);
               return `<button type="button" class="triage-item-btn ${it.uid === v6LootSelectedUid ? "selected" : ""}" data-triage-select="${escapeHtml(it.uid)}">
                 <div>
@@ -211,7 +211,11 @@
     game.gearBag.splice(idx, 1);
     if (oldEq) game.gearBag.unshift(oldEq);
     game.equippedGear[item.slot] = item;
-    pendingCompareQueue = (pendingCompareQueue || []).filter(x => x && x.uid !== uid);
+    if (Array.isArray(pendingCompareQueue)) {
+      for (let qi = pendingCompareQueue.length - 1; qi >= 0; qi--) {
+        if (!pendingCompareQueue[qi] || pendingCompareQueue[qi].uid === uid) pendingCompareQueue.splice(qi, 1);
+      }
+    }
     syncFlyingSwords();
     Sound.clang(1.3, 0.10);
     showToast(`已换装【${item.name}】${withTransfer ? "（已无损继承淬炼）" : ""}`);
@@ -232,7 +236,11 @@
     const gain = Math.max(5, Math.floor(num(it.sell, 10)));
     game.gearBag.splice(idx, 1);
     game.stones = (game.stones || 0) + gain;
-    pendingCompareQueue = (pendingCompareQueue || []).filter(x => x && x.uid !== uid);
+    if (Array.isArray(pendingCompareQueue)) {
+      for (let qi = pendingCompareQueue.length - 1; qi >= 0; qi--) {
+        if (!pendingCompareQueue[qi] || pendingCompareQueue[qi].uid === uid) pendingCompareQueue.splice(qi, 1);
+      }
+    }
     Sound.pluck(587.33, 0.11, 0.05, "triangle");
     showToast(`已熔炼【${it.name}】，得灵石 +${gain}`);
     saveGame();
@@ -261,7 +269,11 @@
     if (count === 0) return false;
     game.gearBag = keep;
     game.stones = (game.stones || 0) + stones;
-    pendingCompareQueue = (pendingCompareQueue || []).filter(x => x && !removedUids.has(x.uid));
+    if (Array.isArray(pendingCompareQueue)) {
+      for (let qi = pendingCompareQueue.length - 1; qi >= 0; qi--) {
+        if (!pendingCompareQueue[qi] || removedUids.has(pendingCompareQueue[qi].uid)) pendingCompareQueue.splice(qi, 1);
+      }
+    }
     Sound.fanfare();
     showToast(`批量熔炼完成：清理 ${count} 件凡/灵品，入账灵石 +${stones}`);
     saveGame();
@@ -817,7 +829,7 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:7px;">
             ${(game.marketStock || []).map((it, i) => {
               const p = Math.round((it.price || 60) * fairDisc);
-              const rCol = (GEAR_RARITIES[rarityNum(it.rarity)] || GEAR_RARITIES[0]).color;
+              const rCol = (RARITIES[rarityNum(it.rarity)] || RARITIES[0]).color;
               return `<div class="jade-card" style="padding:8px 10px;gap:4px;">
                 <strong style="font-size:12px;color:${rCol};">${escapeHtml(it.name)}</strong>
                 <div style="font-size:10.5px;color:var(--text-sub);">攻${it.atk || 0} 血${it.hp || 0} 减${it.dr || 0}</div>

@@ -1,5 +1,10 @@
   // ==================== V6.0 SCENE DIRECTOR, INTERRUPTION GOVERNANCE & SANCTUM 3-STATE ====================
   // Single authoritative decision point queried by Canvas, DOM, Mouse, Keyboard, and Gamepad.
+  const SCHOOLS = Object.freeze({
+    sword: Object.freeze({ id: "sword", name: "青霜御剑" }),
+    talisman: Object.freeze({ id: "talisman", name: "紫霄雷符" })
+  });
+
   const V6_SANCTUM_ZONES = [
     { id: "sanctum_spirit_eye",      key: "spirit_eye",      title: "聚气灵眼", sub: "吐纳 · 渡劫 · 洞府营造",     xFrac: 0.48, yFrac: 0.50, art: "world_sanctum_spirit_eye",      workbench: "spirit_eye" },
     { id: "sanctum_craft_wing",      key: "craft_wing",      title: "百工院",   sub: "丹鼎 · 控温 · 剑炉 · 仙葫 · 切玉", xFrac: 0.24, yFrac: 0.49, art: "world_sanctum_craft_wing",      workbench: "craft_wing" },

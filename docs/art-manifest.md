@@ -7,7 +7,7 @@
 - **Inline `const ART` assets (`web/public/playable-v3.html`)**: **194** entries (all `image/webp`, **16,371,602** decoded bytes total; **151** RGBA transparent, **43** RGB opaque; **174** actively referenced in code/tables, **20** preload-only via `Object.entries(ART)` in `preloadSprites()`).
 - **Disk source files (`src/assets/`)**: **194** files (**16,371,602** bytes total) — **194** byte-identical `MATCH`, **0** `DIFFERS`, **0** `UNMAPPED`; **0** inline assets have no disk source file currently in `src/assets/`.
 - **WebP binary QA & RGBA protection**: All **194** inline WebP payloads verified via RIFF/WEBP header parser (`width >= 16`, `height >= 16`); all **5** transparent sprites verified against their source exports.
-- **Other inline `data:image/` assets**: **1** (inline SVG favicon).
+- **Other inline `data:image/` assets**: **2** (inline SVG favicon).
 
 ## 月照青岚 · Art production
 
@@ -455,3 +455,4 @@ Original plates and sprites are built in scripts/ and stored under src/assets. S
 | Asset Key | Context | MIME | Encoding | Bytes | SHA-256 | Origin | License |
 |---|---|---|---|---:|---|---|---|
 | `favicon_svg` | HTML `<link rel="icon">` inline SVG favicon | `image/svg+xml` | url-encoded | 235 | `24a3db8ecc719012acc6499a8e667825ff4ac14c386a9387ba5df2bbcae6c568` | V3 · jade and rising sun, src/template.html | Project artwork, no separate public licence |
+| `other:ef1955ae757c` | Inline data URI | `image/gif` | base64 | 42 | `ef1955ae757c8b966c83248350331bd3a30f658ced11f387f8ebf05ab3368629` | V3 retained project art · see docs/美术需求.md | Project artwork, no separate public licence |

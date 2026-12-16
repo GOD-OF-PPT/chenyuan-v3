@@ -865,6 +865,11 @@
     if (caret) caret.textContent = "▾";
   }
 
+  function showDojoControlBar() {
+    const db = document.getElementById("dojo-control-bar");
+    if (db) db.classList.add("active");
+  }
+
   function isWelcomeScreenVisible() {
     const ws = document.getElementById("welcome-screen");
     return Boolean(ws && ws.style.display !== "none");
@@ -1124,7 +1129,7 @@
   }
   function closeModal() {
     clearTransientInputs();
-    clearSmeltAllGearConfirm();
+    if (typeof clearSmeltAllConfirm === "function") clearSmeltAllConfirm();
     modalInputGuard.guardUntil = 0;
     modalInputGuard.clickGuardUntil = 0;
     modalInputGuard.guardedKind = "";
@@ -1253,7 +1258,7 @@
 
   function closeDrawer() {
     if (typeof stopHoldProgression === "function") stopHoldProgression("ui_closed");
-    clearSmeltAllGearConfirm();
+    if (typeof clearSmeltAllConfirm === "function") clearSmeltAllConfirm();
     clearTransientInputs();
     if (activeMatSourceJump && !activeMatSourceJump.inModal) {
       activeMatSourceJump = null;

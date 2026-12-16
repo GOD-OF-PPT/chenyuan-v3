@@ -1,6 +1,119 @@
 /* ==================== V6.0 BATTLE CLARITY, SANCTUM COURTYARD & WORKBENCH SYSTEM ==================== */
 /* Palette anchored to Moon-Lit Qinglan: #091621 ink, #0B1E2A deep teal, #FFF5D6 paper, #E2C393 aged gold, #99E5DB celadon, #A4392B cinnabar */
 
+/* 0. Instant First-Paint Guofeng Loading Curtain */
+#boot-loading-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(28, 70, 82, 0.56) 0%, rgba(11, 30, 42, 0.94) 55%, #07111a 100%);
+  color: #fff5d6;
+  padding: 24px;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+#boot-loading-veil.boot-done {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.boot-veil-card {
+  position: relative;
+  width: min(460px, 92vw);
+  padding: 34px 28px 28px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(11, 30, 42, 0.94) 0%, rgba(7, 17, 26, 0.98) 100%);
+  border: 1px solid rgba(226, 195, 147, 0.42);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 4px rgba(11, 30, 42, 0.85),
+    inset 0 0 0 5px rgba(226, 195, 147, 0.18);
+  text-align: center;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
+}
+.boot-veil-seal {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #fff5d6;
+  background: radial-gradient(circle at 35% 30%, #c84b38 0%, #8f2d21 100%);
+  border: 1.5px solid rgba(255, 224, 172, 0.55);
+  box-shadow: 0 0 22px rgba(164, 57, 43, 0.42);
+  animation: bootSealPulse 2.4s ease-in-out infinite;
+}
+.boot-veil-title {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: #f8e3ac;
+  text-shadow: 0 2px 12px rgba(226, 195, 147, 0.25);
+}
+.boot-veil-sub {
+  margin: 10px auto 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  letter-spacing: 3px;
+  color: #99e5db;
+}
+.boot-veil-sub i {
+  display: inline-block;
+  width: 18px;
+  height: 1px;
+  background: rgba(226, 195, 147, 0.45);
+}
+.boot-veil-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 245, 214, 0.09);
+  border: 1px solid rgba(226, 195, 147, 0.24);
+  margin: 0 auto 16px;
+}
+.boot-veil-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -38%;
+  width: 38%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(153, 229, 219, 0.15) 0%, #99e5db 45%, #f8e3ac 80%, rgba(248, 227, 172, 0.15) 100%);
+  animation: bootShimmer 1.8s ease-in-out infinite;
+}
+.boot-veil-hint {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #e8dec2;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.boot-veil-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: #8eb3ae;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+@keyframes bootSealPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(164, 57, 43, 0.36); }
+  50% { transform: scale(1.05); box-shadow: 0 0 28px rgba(226, 195, 147, 0.42); }
+}
+@keyframes bootShimmer {
+  0% { left: -38%; }
+  100% { left: 108%; }
+}
+
 /* 1. Combat-Hot Clean Battlefield HUD (70%W x 60%H unobstructed center) */
 body.combat-hot #quest-tracker-hud,
 body.combat-hot #hud-build-strip,
