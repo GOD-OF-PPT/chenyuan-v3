@@ -5522,6 +5522,119 @@ html.reduced-motion #story-dialogue-bar .drama-atmosphere:before {display:none}
 /* ==================== V6.0 BATTLE CLARITY, SANCTUM COURTYARD & WORKBENCH SYSTEM ==================== */
 /* Palette anchored to Moon-Lit Qinglan: #091621 ink, #0B1E2A deep teal, #FFF5D6 paper, #E2C393 aged gold, #99E5DB celadon, #A4392B cinnabar */
 
+/* 0. Instant First-Paint Guofeng Loading Curtain */
+#boot-loading-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(28, 70, 82, 0.56) 0%, rgba(11, 30, 42, 0.94) 55%, #07111a 100%);
+  color: #fff5d6;
+  padding: 24px;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+#boot-loading-veil.boot-done {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.boot-veil-card {
+  position: relative;
+  width: min(460px, 92vw);
+  padding: 34px 28px 28px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(11, 30, 42, 0.94) 0%, rgba(7, 17, 26, 0.98) 100%);
+  border: 1px solid rgba(226, 195, 147, 0.42);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 4px rgba(11, 30, 42, 0.85),
+    inset 0 0 0 5px rgba(226, 195, 147, 0.18);
+  text-align: center;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
+}
+.boot-veil-seal {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #fff5d6;
+  background: radial-gradient(circle at 35% 30%, #c84b38 0%, #8f2d21 100%);
+  border: 1.5px solid rgba(255, 224, 172, 0.55);
+  box-shadow: 0 0 22px rgba(164, 57, 43, 0.42);
+  animation: bootSealPulse 2.4s ease-in-out infinite;
+}
+.boot-veil-title {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: #f8e3ac;
+  text-shadow: 0 2px 12px rgba(226, 195, 147, 0.25);
+}
+.boot-veil-sub {
+  margin: 10px auto 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  letter-spacing: 3px;
+  color: #99e5db;
+}
+.boot-veil-sub i {
+  display: inline-block;
+  width: 18px;
+  height: 1px;
+  background: rgba(226, 195, 147, 0.45);
+}
+.boot-veil-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 245, 214, 0.09);
+  border: 1px solid rgba(226, 195, 147, 0.24);
+  margin: 0 auto 16px;
+}
+.boot-veil-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -38%;
+  width: 38%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(153, 229, 219, 0.15) 0%, #99e5db 45%, #f8e3ac 80%, rgba(248, 227, 172, 0.15) 100%);
+  animation: bootShimmer 1.8s ease-in-out infinite;
+}
+.boot-veil-hint {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #e8dec2;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.boot-veil-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: #8eb3ae;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+@keyframes bootSealPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(164, 57, 43, 0.36); }
+  50% { transform: scale(1.05); box-shadow: 0 0 28px rgba(226, 195, 147, 0.42); }
+}
+@keyframes bootShimmer {
+  0% { left: -38%; }
+  100% { left: 108%; }
+}
+
 /* 1. Combat-Hot Clean Battlefield HUD (70%W x 60%H unobstructed center) */
 body.combat-hot #quest-tracker-hud,
 body.combat-hot #hud-build-strip,
@@ -6180,12 +6293,23 @@ body.sanctum-defense #dojo-training-hud {
 </head>
 <body>
 <div id="app-root">
+  <!-- INSTANT FIRST-PAINT GUOFENG LOADING CURTAIN (streams in first ~30KB before 17MB inline bundle finishes) -->
+  <div id="boot-loading-veil" role="status" aria-live="polite">
+    <div class="boot-veil-card">
+      <div class="boot-veil-seal" aria-hidden="true">听雨</div>
+      <div class="boot-veil-title">尘缘问道 · 剑阵万象</div>
+      <div class="boot-veil-sub"><span>听 雨 剑 心</span><i></i><span>V6.0</span></div>
+      <div class="boot-veil-bar" aria-hidden="true"><span class="boot-veil-bar-fill"></span></div>
+      <p class="boot-veil-hint">正在展开水墨长卷与 194 项内联国风美术资源（约 17 MB）…</p>
+      <p class="boot-veil-note">首次在线加载约需 15–60 秒，画卷就绪后将自动揭幕，请勿关闭页面</p>
+    </div>
+  </div>
   <!-- PURE VISUAL ONE-CLICK TITLE OVERLAY -->
   <section id="welcome-screen">
     <div id="title-embers" aria-hidden="true"></div>
     <div class="title-inn">
       <h1 class="ink-title">
-        <img id="title-lettering" alt="尘缘问道">
+        <img id="title-lettering" alt="尘缘问道" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
         <span class="seal-script" aria-hidden="true">问心</span>
       </h1>
       <div class="title-sub"><i></i><span>剑 阵 万 象</span><i></i></div>
@@ -15643,6 +15767,11 @@ const ART = {
   // --- [runtime] src/runtime/scene-director.js ---
   // ==================== V6.0 SCENE DIRECTOR, INTERRUPTION GOVERNANCE & SANCTUM 3-STATE ====================
   // Single authoritative decision point queried by Canvas, DOM, Mouse, Keyboard, and Gamepad.
+  const SCHOOLS = Object.freeze({
+    sword: Object.freeze({ id: "sword", name: "青霜御剑" }),
+    talisman: Object.freeze({ id: "talisman", name: "紫霄雷符" })
+  });
+
   const V6_SANCTUM_ZONES = [
     { id: "sanctum_spirit_eye",      key: "spirit_eye",      title: "聚气灵眼", sub: "吐纳 · 渡劫 · 洞府营造",     xFrac: 0.48, yFrac: 0.50, art: "world_sanctum_spirit_eye",      workbench: "spirit_eye" },
     { id: "sanctum_craft_wing",      key: "craft_wing",      title: "百工院",   sub: "丹鼎 · 控温 · 剑炉 · 仙葫 · 切玉", xFrac: 0.24, yFrac: 0.49, art: "world_sanctum_craft_wing",      workbench: "craft_wing" },
@@ -23209,7 +23338,23 @@ const ART = {
     perfectCount: 0,
     flareT: 0,
     lastJudge: "盯准中央【鸿蒙金芒温区 / 星火靶心】按空格或点击凝练！",
-    sparks: []
+    sparks: [],
+    thermalRunning: false,
+    thermalDone: false,
+    thermalElapsed: 0,
+    temp: 24,
+    tempVel: 0,
+    heatHeld: false,
+    heatToggle: false,
+    phaseInBand: [0, 0, 0],
+    tempHistory: [],
+    billet: [1, 2, 2],
+    forgeSelSeg: 0,
+    forgePower: "heavy",
+    forgeSpreadDir: -1,
+    forgeDone: false,
+    hammerAnim: 0,
+    hammerSeg: 1
   };
 
   function ensurePrimordialCrafts(g) {
@@ -23624,9 +23769,9 @@ const ART = {
         numEl.innerHTML = `
           <span>当前：<b>${ph.name} (${ph.min}–${ph.max}°)</b></span>
           <span style="color:${inBand ? "#70ffe6" : "#ffd166"};">炉温：<b>${Math.round(craftMinigame.temp)}°</b>${inBand ? " ✓稳温" : ""}</span>
-          <span>温鼎：<b>${craftMinigame.phaseInBand[0].toFixed(1)}/1.8s</b></span>
-          <span>凝液：<b>${craftMinigame.phaseInBand[1].toFixed(1)}/1.8s</b></span>
-          <span>收火：<b>${craftMinigame.phaseInBand[2].toFixed(1)}/1.8s</b></span>
+          <span>温鼎：<b>${((craftMinigame.phaseInBand && craftMinigame.phaseInBand[0]) || 0).toFixed(1)}/1.8s</b></span>
+          <span>凝液：<b>${((craftMinigame.phaseInBand && craftMinigame.phaseInBand[1]) || 0).toFixed(1)}/1.8s</b></span>
+          <span>收火：<b>${((craftMinigame.phaseInBand && craftMinigame.phaseInBand[2]) || 0).toFixed(1)}/1.8s</b></span>
         `;
       }
       if (craftMinigame.thermalElapsed >= 12.0) {
@@ -23672,7 +23817,7 @@ const ART = {
         const pw = gw / 3;
         const bandTop = gy + (1 - ph.max / 100) * gh;
         const bandBot = gy + (1 - ph.min / 100) * gh;
-        const passed = (craftMinigame.phaseInBand[idx] || 0) >= ph.req;
+        const passed = ((craftMinigame.phaseInBand && craftMinigame.phaseInBand[idx]) || 0) >= ph.req;
         c.fillStyle = passed ? "rgba(74, 210, 184, 0.28)" : "rgba(248, 227, 172, 0.18)";
         c.fillRect(px0 + 2, bandTop, pw - 4, bandBot - bandTop);
         c.strokeStyle = passed ? "rgba(112, 255, 230, 0.75)" : "rgba(248, 227, 172, 0.55)";
@@ -32573,7 +32718,7 @@ const ART = {
         </div>
       `;
     } else if (selItem) {
-      const rarCol = (GEAR_RARITIES[rarityNum(selItem.rarity)] || GEAR_RARITIES[0]).color;
+      const rarCol = (RARITIES[rarityNum(selItem.rarity)] || RARITIES[0]).color;
       rightPaneHtml = `
         <div class="jade-card" style="padding:12px;gap:9px;border-color:${rarCol};">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
@@ -32641,7 +32786,7 @@ const ART = {
             ` : listItems.length === 0 ? `
               <div style="font-size:11.5px;color:#9cc2ba;padding:12px;">当前分类为空。</div>
             ` : listItems.map(it => {
-              const rCol = (GEAR_RARITIES[rarityNum(it.rarity)] || GEAR_RARITIES[0]).color;
+              const rCol = (RARITIES[rarityNum(it.rarity)] || RARITIES[0]).color;
               const isNew = newUids.has(it.uid);
               return `<button type="button" class="triage-item-btn ${it.uid === v6LootSelectedUid ? "selected" : ""}" data-triage-select="${escapeHtml(it.uid)}">
                 <div>
@@ -32680,7 +32825,11 @@ const ART = {
     game.gearBag.splice(idx, 1);
     if (oldEq) game.gearBag.unshift(oldEq);
     game.equippedGear[item.slot] = item;
-    pendingCompareQueue = (pendingCompareQueue || []).filter(x => x && x.uid !== uid);
+    if (Array.isArray(pendingCompareQueue)) {
+      for (let qi = pendingCompareQueue.length - 1; qi >= 0; qi--) {
+        if (!pendingCompareQueue[qi] || pendingCompareQueue[qi].uid === uid) pendingCompareQueue.splice(qi, 1);
+      }
+    }
     syncFlyingSwords();
     Sound.clang(1.3, 0.10);
     showToast(`已换装【${item.name}】${withTransfer ? "（已无损继承淬炼）" : ""}`);
@@ -32701,7 +32850,11 @@ const ART = {
     const gain = Math.max(5, Math.floor(num(it.sell, 10)));
     game.gearBag.splice(idx, 1);
     game.stones = (game.stones || 0) + gain;
-    pendingCompareQueue = (pendingCompareQueue || []).filter(x => x && x.uid !== uid);
+    if (Array.isArray(pendingCompareQueue)) {
+      for (let qi = pendingCompareQueue.length - 1; qi >= 0; qi--) {
+        if (!pendingCompareQueue[qi] || pendingCompareQueue[qi].uid === uid) pendingCompareQueue.splice(qi, 1);
+      }
+    }
     Sound.pluck(587.33, 0.11, 0.05, "triangle");
     showToast(`已熔炼【${it.name}】，得灵石 +${gain}`);
     saveGame();
@@ -32730,7 +32883,11 @@ const ART = {
     if (count === 0) return false;
     game.gearBag = keep;
     game.stones = (game.stones || 0) + stones;
-    pendingCompareQueue = (pendingCompareQueue || []).filter(x => x && !removedUids.has(x.uid));
+    if (Array.isArray(pendingCompareQueue)) {
+      for (let qi = pendingCompareQueue.length - 1; qi >= 0; qi--) {
+        if (!pendingCompareQueue[qi] || removedUids.has(pendingCompareQueue[qi].uid)) pendingCompareQueue.splice(qi, 1);
+      }
+    }
     Sound.fanfare();
     showToast(`批量熔炼完成：清理 ${count} 件凡/灵品，入账灵石 +${stones}`);
     saveGame();
@@ -33286,7 +33443,7 @@ const ART = {
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:7px;">
             ${(game.marketStock || []).map((it, i) => {
               const p = Math.round((it.price || 60) * fairDisc);
-              const rCol = (GEAR_RARITIES[rarityNum(it.rarity)] || GEAR_RARITIES[0]).color;
+              const rCol = (RARITIES[rarityNum(it.rarity)] || RARITIES[0]).color;
               return `<div class="jade-card" style="padding:8px 10px;gap:4px;">
                 <strong style="font-size:12px;color:${rCol};">${escapeHtml(it.name)}</strong>
                 <div style="font-size:10.5px;color:var(--text-sub);">攻${it.atk || 0} 血${it.hp || 0} 减${it.dr || 0}</div>
@@ -46386,6 +46543,11 @@ const worldArt = (() => {
     if (caret) caret.textContent = "▾";
   }
 
+  function showDojoControlBar() {
+    const db = document.getElementById("dojo-control-bar");
+    if (db) db.classList.add("active");
+  }
+
   function isWelcomeScreenVisible() {
     const ws = document.getElementById("welcome-screen");
     return Boolean(ws && ws.style.display !== "none");
@@ -46645,7 +46807,7 @@ const worldArt = (() => {
   }
   function closeModal() {
     clearTransientInputs();
-    clearSmeltAllGearConfirm();
+    if (typeof clearSmeltAllConfirm === "function") clearSmeltAllConfirm();
     modalInputGuard.guardUntil = 0;
     modalInputGuard.clickGuardUntil = 0;
     modalInputGuard.guardedKind = "";
@@ -46774,7 +46936,7 @@ const worldArt = (() => {
 
   function closeDrawer() {
     if (typeof stopHoldProgression === "function") stopHoldProgression("ui_closed");
-    clearSmeltAllGearConfirm();
+    if (typeof clearSmeltAllConfirm === "function") clearSmeltAllConfirm();
     clearTransientInputs();
     if (activeMatSourceJump && !activeMatSourceJump.inModal) {
       activeMatSourceJump = null;
@@ -55065,15 +55227,34 @@ const worldArt = (() => {
     enterSanctumDojoScene,
     exitSanctumDojoScene
   };
-  window.addEventListener("load", () => {
+  let __playableV6Booted = false;
+  function dismissBootLoadingVeil() {
+    const veil = document.getElementById("boot-loading-veil");
+    if (!veil) return;
+    veil.classList.add("boot-done");
+    veil.setAttribute("aria-hidden", "true");
+    setTimeout(() => {
+      if (veil && veil.parentElement) veil.style.display = "none";
+    }, 380);
+  }
+  function bootPlayableV6() {
+    if (__playableV6Booted) return;
+    __playableV6Booted = true;
     preloadSprites();
     if (typeof syncAudioToggleUi === "function") syncAudioToggleUi();
     document.body.setAttribute('data-celestial-phase', getCurrentCelestialPhase().id);
     resizeCanvas();
     initAmbientEcosystem();
     renderWelcomeScreen();
+    dismissBootLoadingVeil();
     requestAnimationFrame(mainLoop);
-  });
+  }
+  if (document.readyState !== "loading") {
+    bootPlayableV6();
+  } else {
+    document.addEventListener("DOMContentLoaded", bootPlayableV6, { once: true });
+    window.addEventListener("load", bootPlayableV6, { once: true });
+  }
 })();
 </script>
 </body>
