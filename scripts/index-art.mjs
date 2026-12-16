@@ -23,11 +23,14 @@ const protectedRgbaKeys = [
   "item_rough_jade", "pet_fox", "pet_roc", "pet_sword", "pet_turtle",
   "spirit_crane", "spirit_carp", "spirit_dragon",
   "spirit_crane_glow", "spirit_carp_glow", "spirit_dragon_glow",
-  "actor_player_twin_cross", "actor_player_thrust_lunge", "actor_player_slash_draw",
-  "actor_player_spin_wheel", "actor_player_heavy_cleave", "actor_player_spirit_cast",
-  "actor_player_spirit_recast", "actor_player_parry_guard",
-  "actor_player_gather_wrist", "actor_player_charge_coil", "actor_player_recover_elbow",
-  "actor_player_settle_poise", "actor_player_slash_follow", "actor_player_step_stride"
+  "v7_hero_idle", "v7_hero_run", "v7_hero_combo_a", "v7_hero_combo_b",
+  "v7_hero_thrust_parry", "v7_hero_spirit_cast", "v7_hero_react_air",
+  "v7_wolf_run", "v7_wolf_attack", "v7_wolf_react",
+  "v7_warden_anim", "v7_serpent_anim", "v7_puppet_anim",
+  "v7_shadow_anim", "v7_sentinel_anim",
+  "v7_boss_roc_anim", "v7_boss_zhulong_anim",
+  "v7_shen_anim", "v7_pei_anim",
+  "v7_crane_flight", "v7_carp_swim"
 ];
 const payload = JSON.stringify({ schemaVersion: 1, protectedRgbaKeys, assets }, null, 2) + "\n";
 if (process.argv.includes("--check")) {

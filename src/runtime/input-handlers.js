@@ -2525,6 +2525,16 @@
       startSectDefenseSiege();
       return;
     }
+    if (t.getAttribute("data-action") === "toggle-a11y-assist-telegraph") {
+      a11ySettings.assistTelegraph = !a11ySettings.assistTelegraph;
+      saveA11ySettings(); openSettingsModal();
+      return;
+    }
+    if (t.getAttribute("data-action") === "toggle-a11y-high-contrast") {
+      a11ySettings.highContrast = !a11ySettings.highContrast;
+      saveA11ySettings(); openSettingsModal();
+      return;
+    }
     if (t.getAttribute("data-action") === "toggle-a11y-cb") {
       a11ySettings.colorblindGlyphs = !a11ySettings.colorblindGlyphs;
       saveA11ySettings(); openSettingsModal();

@@ -53,6 +53,26 @@
     const arcAngle = Math.atan2(Math.sin(angle) / 0.71, Math.cos(angle));
     bladeShow.emit("swing", {x, y: y - z, angle:arcAngle, step, weapon, heavy, air, reach, duration,
       move, endX, endY: endY - z, contact, arc, shape, width, isFollowup: Boolean(isFollowup), source});
+    if (typeof V7Vfx !== "undefined") {
+      const smearColor = heavy ? "#ffb84d"
+        : (weapon === "chakram") ? "#d69eff"
+        : (weapon === "spear") ? "#ffe89e"
+        : (arena.stageElement === "frost") ? "#80ecff"
+        : (arena.stageElement === "thunder") ? "#c792ff"
+        : "#52ead2";
+      V7Vfx.pushSmear({
+        x, y: y - 20 - z,
+        ang: angle,
+        radius: Math.max(72, reach * 0.78),
+        span: shape === "impact" || step === 2 ? Math.PI * 1.65 : Math.min(2.5, Math.max(1.65, (arc || 1.1) * 2.1)),
+        dir: step % 2 === 1 ? -1 : 1,
+        width: heavy || step === 3 ? 52 : 34,
+        shape: shape === "thrust" ? "thrust" : (step === 2 ? "spin" : "arc"),
+        color: smearColor,
+        dur: Math.max(0.16, Math.min(0.32, (duration || 0.22) * 1.05)),
+        heavy: Boolean(heavy || step === 3)
+      });
+    }
   }
 
   function bladeContactFeedback(zone, weight) {
@@ -67,6 +87,9 @@
     }
     p.lean = p.facing * (large ? 0.17 : 0.08);
     GamepadSystem.rumble(large ? 0.54 : 0.21, large ? 0.40 : 0.12, large ? 86 : 42);
+    if (typeof V7CombatFeel !== "undefined") {
+      V7CombatFeel.triggerImpactFeedback({ weight: large ? 3 : (weight >= 2 ? 2 : 1), x: zone.endX, y: zone.endY });
+    }
   }
 
   function addBladeMarks(e, amount) {
@@ -1103,6 +1126,8 @@
     p.vx = Math.cos(angle) * travel / ticks;
     p.vy = Math.sin(angle) * travel / ticks;
     p.facing = Math.cos(angle) >= 0 ? 1 : -1;
+    if (typeof V7CombatFeel !== "undefined") V7CombatFeel.cancelPending("dash");
+    if (parried) p.parryPoseTimer = 0.28;
     setPlayerAnimState("dodge", ticks / 60 + 0.06);
     if (typeof playerAction !== "undefined") {
       playerAction.commit({
@@ -1170,6 +1195,9 @@
       arena.shake = Math.max(arena.shake || 0, 7);
       arena.flash = 0.16;
       arena.flashColor = "#fff3be";
+      if (typeof V7CombatFeel !== "undefined") {
+        V7CombatFeel.triggerImpactFeedback({ weight: 3, x: p.x + Math.cos(angle) * 28, y: p.y + Math.sin(angle) * 14, counterSuccess: true });
+      }
       Sound.deflectClang();
       const parryMeteorLv = getCurioStacks(game, "curio_parry_meteor");
       if (parryMeteorLv > 0) {

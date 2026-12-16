@@ -532,9 +532,21 @@
   function renderArenaCanvas(renderDt = 1 / 60) {
     const safeDt = Math.max(0.001, Math.min(0.05, Number(renderDt) || 1 / 60));
     const w = canvas.width, h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
     const rm = isReducedMotionActive();
     const nowSec = worldArt.artTime(performance.now() * .001, rm);
+
+    // V7.0 Master WebGL2 Scene Pipeline (active for all combat, Sanctum, exploration, Boss Rush, Tower & Dojo;
+    // falls back seamlessly ONLY for rare 2D-only minigame cinematics or WebGL2-absent environments).
+    const useLegacy2DOnly = Boolean(
+      arena.cloudFlight?.active || arena.ravineGlide || arena.titanClimbCine || arena.bladeClash || arena.showHitboxes
+    );
+    if (!useLegacy2DOnly && typeof V7Renderer !== "undefined" && V7Renderer.render(ctx, w, h, nowSec)) {
+      return;
+    }
+    const bgDomFallback = document.getElementById("stage-bg-img");
+    if (bgDomFallback && bgDomFallback.style.opacity === "0") bgDomFallback.style.opacity = "1";
+
+    ctx.clearRect(0, 0, w, h);
     const degLvl = getEffectivePerfDegradeLevel();
     const layersOn = Boolean(a11ySettings && a11ySettings.enhancedVisualLayers) && degLvl < 2;
     const isDepthScene = Boolean(arena.sanctumMode || arena.towerMode || (arena.stageIdx >= 0 && arena.stageIdx < STAGES.length));

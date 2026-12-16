@@ -127,16 +127,19 @@ for (const key of v65SpiritRgbaKeys) {
     license: "Project artwork, no separate public licence",
   };
 }
-const v65HeroKeyframeKeys = [
-  "actor_player_twin_cross", "actor_player_thrust_lunge", "actor_player_slash_draw",
-  "actor_player_spin_wheel", "actor_player_heavy_cleave", "actor_player_spirit_cast",
-  "actor_player_spirit_recast", "actor_player_parry_guard",
-  "actor_player_gather_wrist", "actor_player_charge_coil", "actor_player_recover_elbow",
-  "actor_player_settle_poise", "actor_player_slash_follow", "actor_player_step_stride",
+const v7CombatAtlasKeys = [
+  "v7_hero_idle", "v7_hero_run", "v7_hero_combo_a", "v7_hero_combo_b",
+  "v7_hero_thrust_parry", "v7_hero_spirit_cast", "v7_hero_react_air",
+  "v7_wolf_run", "v7_wolf_attack", "v7_wolf_react",
+  "v7_warden_anim", "v7_serpent_anim", "v7_puppet_anim",
+  "v7_shadow_anim", "v7_sentinel_anim",
+  "v7_boss_roc_anim", "v7_boss_zhulong_anim",
+  "v7_shen_anim", "v7_pei_anim",
+  "v7_crane_flight", "v7_carp_swim",
 ];
-for (const key of v65HeroKeyframeKeys) {
+for (const key of v7CombatAtlasKeys) {
   PROVENANCE_OVERRIDES[key] = {
-    origin: "V6.5/V6.6 · Gu Changqing continuous combat keyframe sprites (chroma-cut RGBA + calibrated anatomical anchors) · scripts/v65-spirit-motion-pack.py & artwork/hero-motion-recipe.json",
+    origin: "V7.0 · multi-frame combat animation sprite atlas (chroma-cut VP8X RGBA + shared-scale foot-baseline alignment) · scripts/v7-atlas-pack.py",
     license: "Project artwork, no separate public licence",
   };
 }
@@ -153,20 +156,7 @@ const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "spirit_crane_glow",
   "spirit_carp_glow",
   "spirit_dragon_glow",
-  "actor_player_twin_cross",
-  "actor_player_thrust_lunge",
-  "actor_player_slash_draw",
-  "actor_player_spin_wheel",
-  "actor_player_heavy_cleave",
-  "actor_player_spirit_cast",
-  "actor_player_spirit_recast",
-  "actor_player_parry_guard",
-  "actor_player_gather_wrist",
-  "actor_player_charge_coil",
-  "actor_player_recover_elbow",
-  "actor_player_settle_poise",
-  "actor_player_slash_follow",
-  "actor_player_step_stride",
+  ...v7CombatAtlasKeys,
 ]);
 
 function parseWebpHeader(buf, label = "webp") {

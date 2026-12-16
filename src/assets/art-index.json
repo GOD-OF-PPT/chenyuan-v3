@@ -12,20 +12,27 @@
     "spirit_crane_glow",
     "spirit_carp_glow",
     "spirit_dragon_glow",
-    "actor_player_twin_cross",
-    "actor_player_thrust_lunge",
-    "actor_player_slash_draw",
-    "actor_player_spin_wheel",
-    "actor_player_heavy_cleave",
-    "actor_player_spirit_cast",
-    "actor_player_spirit_recast",
-    "actor_player_parry_guard",
-    "actor_player_gather_wrist",
-    "actor_player_charge_coil",
-    "actor_player_recover_elbow",
-    "actor_player_settle_poise",
-    "actor_player_slash_follow",
-    "actor_player_step_stride"
+    "v7_hero_idle",
+    "v7_hero_run",
+    "v7_hero_combo_a",
+    "v7_hero_combo_b",
+    "v7_hero_thrust_parry",
+    "v7_hero_spirit_cast",
+    "v7_hero_react_air",
+    "v7_wolf_run",
+    "v7_wolf_attack",
+    "v7_wolf_react",
+    "v7_warden_anim",
+    "v7_serpent_anim",
+    "v7_puppet_anim",
+    "v7_shadow_anim",
+    "v7_sentinel_anim",
+    "v7_boss_roc_anim",
+    "v7_boss_zhulong_anim",
+    "v7_shen_anim",
+    "v7_pei_anim",
+    "v7_crane_flight",
+    "v7_carp_swim"
   ],
   "assets": [
     {
@@ -64,13 +71,6 @@
       "sha256": "db2d0201b68dabc590fc9d880db7226004ac59643eba88a58aa0f5c469f28390"
     },
     {
-      "key": "actor_player_charge_coil",
-      "file": "src/assets/actors/actor_player_charge_coil.webp",
-      "mime": "image/webp",
-      "bytes": 78986,
-      "sha256": "8ecb22efbc2b68f587001d65cf7659a62a4f342f335ef8264f81c5fd16804524"
-    },
-    {
       "key": "actor_player_dash",
       "file": "src/assets/actors/actor_player_dash.webp",
       "mime": "image/webp",
@@ -83,97 +83,6 @@
       "mime": "image/webp",
       "bytes": 101510,
       "sha256": "5684313c5ab0d6b94a67ed364dca80a38555fab18b92d057ca788263c450a9a9"
-    },
-    {
-      "key": "actor_player_gather_wrist",
-      "file": "src/assets/actors/actor_player_gather_wrist.webp",
-      "mime": "image/webp",
-      "bytes": 63560,
-      "sha256": "aab930efd94bc6c505cef164cec8b2f04b8d92102dbc020be5e239fa53a3d02c"
-    },
-    {
-      "key": "actor_player_heavy_cleave",
-      "file": "src/assets/actors/actor_player_heavy_cleave.webp",
-      "mime": "image/webp",
-      "bytes": 86044,
-      "sha256": "ff95d4a9ab7bfa0e71eb00c01c40fb371ab4c8684bf1cb0ee7ad1b73b4329a0d"
-    },
-    {
-      "key": "actor_player_parry_guard",
-      "file": "src/assets/actors/actor_player_parry_guard.webp",
-      "mime": "image/webp",
-      "bytes": 93722,
-      "sha256": "c5b41b0d87d944135412eaa11b8ea0845c5491684baa2487c2379798b22630a6"
-    },
-    {
-      "key": "actor_player_recover_elbow",
-      "file": "src/assets/actors/actor_player_recover_elbow.webp",
-      "mime": "image/webp",
-      "bytes": 73346,
-      "sha256": "aae6d941d14041b5ce59e5dd5ae2fbd99bcc40b4d5de0ff1cf8405be0b382e86"
-    },
-    {
-      "key": "actor_player_settle_poise",
-      "file": "src/assets/actors/actor_player_settle_poise.webp",
-      "mime": "image/webp",
-      "bytes": 61480,
-      "sha256": "d2cc8ab9c6d03bb29d4b513abf13366fd9695e41489e58cbd1e6e6104afbfea4"
-    },
-    {
-      "key": "actor_player_slash_draw",
-      "file": "src/assets/actors/actor_player_slash_draw.webp",
-      "mime": "image/webp",
-      "bytes": 87304,
-      "sha256": "79f12f0258d440814177b74e8c37bce494ed245d4f45d7cb60ce4ca28b68fedd"
-    },
-    {
-      "key": "actor_player_slash_follow",
-      "file": "src/assets/actors/actor_player_slash_follow.webp",
-      "mime": "image/webp",
-      "bytes": 74852,
-      "sha256": "4d736883e767a93315241a6129e04fc28c2255f2f6e6b4b4170d39ac0d0bb344"
-    },
-    {
-      "key": "actor_player_spin_wheel",
-      "file": "src/assets/actors/actor_player_spin_wheel.webp",
-      "mime": "image/webp",
-      "bytes": 79578,
-      "sha256": "3f1731c7e84c4bd0f994e581b22b3f4543a868a93f854af7941265ab5e459b53"
-    },
-    {
-      "key": "actor_player_spirit_cast",
-      "file": "src/assets/actors/actor_player_spirit_cast.webp",
-      "mime": "image/webp",
-      "bytes": 79882,
-      "sha256": "02a2b67ff72a40e4b06365c8d867b4e1863ba8f2d563458e9dd44c400e829fc3"
-    },
-    {
-      "key": "actor_player_spirit_recast",
-      "file": "src/assets/actors/actor_player_spirit_recast.webp",
-      "mime": "image/webp",
-      "bytes": 77800,
-      "sha256": "8459912bef20aee8dd34a82bca610dacf6f00867e8e6f681cfd1060c7e05cb48"
-    },
-    {
-      "key": "actor_player_step_stride",
-      "file": "src/assets/actors/actor_player_step_stride.webp",
-      "mime": "image/webp",
-      "bytes": 74066,
-      "sha256": "182cce50cc224ed60c8f40f9b911320c0c9df096219ab5785f60a243769f7d06"
-    },
-    {
-      "key": "actor_player_thrust_lunge",
-      "file": "src/assets/actors/actor_player_thrust_lunge.webp",
-      "mime": "image/webp",
-      "bytes": 101012,
-      "sha256": "811793430312944aecad9f131d6460fe63222910fea7bddb84dca117a2ea2a07"
-    },
-    {
-      "key": "actor_player_twin_cross",
-      "file": "src/assets/actors/actor_player_twin_cross.webp",
-      "mime": "image/webp",
-      "bytes": 83178,
-      "sha256": "6ae1c1e3c45051169808a882886b585708f4ebe75b40851adc0bf65b55e5af21"
     },
     {
       "key": "actor_shen",
@@ -391,6 +300,153 @@
       "mime": "image/webp",
       "bytes": 203928,
       "sha256": "5a2ab8b631fa7f0d1fca1fc652bbdee419a29993b441bfb2381e16b5ecaa45ea"
+    },
+    {
+      "key": "v7_boss_roc_anim",
+      "file": "src/assets/actors/v7_boss_roc_anim.webp",
+      "mime": "image/webp",
+      "bytes": 101046,
+      "sha256": "ee14cb7277529a8a998ffa7c5148df143704d906b4675f84a18727168c852e1e"
+    },
+    {
+      "key": "v7_boss_zhulong_anim",
+      "file": "src/assets/actors/v7_boss_zhulong_anim.webp",
+      "mime": "image/webp",
+      "bytes": 162018,
+      "sha256": "8a6e32b39ae0468732fb8c4c421881c0b484a9b4bd28ca696a8ad41b0db18df1"
+    },
+    {
+      "key": "v7_carp_swim",
+      "file": "src/assets/actors/v7_carp_swim.webp",
+      "mime": "image/webp",
+      "bytes": 116452,
+      "sha256": "501064775f369a2fa66b240b6783a7e9fcc02bcace34a9ec58ea63dd5858c315"
+    },
+    {
+      "key": "v7_crane_flight",
+      "file": "src/assets/actors/v7_crane_flight.webp",
+      "mime": "image/webp",
+      "bytes": 115322,
+      "sha256": "9af87545f12b6e260006f612e60e9393b61514e98be7f69d6629e82bcc2b53f9"
+    },
+    {
+      "key": "v7_hero_combo_a",
+      "file": "src/assets/actors/v7_hero_combo_a.webp",
+      "mime": "image/webp",
+      "bytes": 120626,
+      "sha256": "a7fc68df65c52a974d13c9d68f4646d3456fad65bae9781c09d5787bcda5a77d"
+    },
+    {
+      "key": "v7_hero_combo_b",
+      "file": "src/assets/actors/v7_hero_combo_b.webp",
+      "mime": "image/webp",
+      "bytes": 92904,
+      "sha256": "464ff38fe420cfde8b1ab7d8c4f7d070905748fdc1a4efcf7a8a1e72f8f7dda6"
+    },
+    {
+      "key": "v7_hero_idle",
+      "file": "src/assets/actors/v7_hero_idle.webp",
+      "mime": "image/webp",
+      "bytes": 94612,
+      "sha256": "9b5e93b60e4368d2223889778c7a02bc50565032dfba685dcb4a5ec7cf2081d5"
+    },
+    {
+      "key": "v7_hero_react_air",
+      "file": "src/assets/actors/v7_hero_react_air.webp",
+      "mime": "image/webp",
+      "bytes": 81404,
+      "sha256": "f335e247e49cf2542967eac06161b66a7174391c966a0c75d9c45d23507b692c"
+    },
+    {
+      "key": "v7_hero_run",
+      "file": "src/assets/actors/v7_hero_run.webp",
+      "mime": "image/webp",
+      "bytes": 126994,
+      "sha256": "4f417aed8393a93ea99c797ab269c773ceb9d6beb5b028e8727e8466c228a38b"
+    },
+    {
+      "key": "v7_hero_spirit_cast",
+      "file": "src/assets/actors/v7_hero_spirit_cast.webp",
+      "mime": "image/webp",
+      "bytes": 128816,
+      "sha256": "8b1817d0f321cd5aa9a16ed5f19852a2c8795e5bf2efaa30440051317abf8a52"
+    },
+    {
+      "key": "v7_hero_thrust_parry",
+      "file": "src/assets/actors/v7_hero_thrust_parry.webp",
+      "mime": "image/webp",
+      "bytes": 110160,
+      "sha256": "1ad1064a2d1f585c1660115de097990a7364abc6f426f7b0abeefd272b4f9504"
+    },
+    {
+      "key": "v7_pei_anim",
+      "file": "src/assets/actors/v7_pei_anim.webp",
+      "mime": "image/webp",
+      "bytes": 80672,
+      "sha256": "7286f2068429e5acb24726776d6f62bbd66612058344e9ce1d9945d0a71881a9"
+    },
+    {
+      "key": "v7_puppet_anim",
+      "file": "src/assets/actors/v7_puppet_anim.webp",
+      "mime": "image/webp",
+      "bytes": 103880,
+      "sha256": "d0e60e27d6b8a4f94b9b1f4939eb26bae35c694a528dae456575bebf29058bdd"
+    },
+    {
+      "key": "v7_sentinel_anim",
+      "file": "src/assets/actors/v7_sentinel_anim.webp",
+      "mime": "image/webp",
+      "bytes": 146564,
+      "sha256": "c77e34d446d5fc40cf39128aa63441b48882d066e9a446d4ccf437e371bf4b58"
+    },
+    {
+      "key": "v7_serpent_anim",
+      "file": "src/assets/actors/v7_serpent_anim.webp",
+      "mime": "image/webp",
+      "bytes": 114490,
+      "sha256": "865d8c8b370ac59284c195cacf5d9a0d9e569ce9604a10d0c8474290cf25a0da"
+    },
+    {
+      "key": "v7_shadow_anim",
+      "file": "src/assets/actors/v7_shadow_anim.webp",
+      "mime": "image/webp",
+      "bytes": 99112,
+      "sha256": "0919c42ba1f6bcfbf36fbce8fc04653eef1c0cfd18c580243694c92f71840343"
+    },
+    {
+      "key": "v7_shen_anim",
+      "file": "src/assets/actors/v7_shen_anim.webp",
+      "mime": "image/webp",
+      "bytes": 78722,
+      "sha256": "0052056f7d4e87be67a3a7ccb20ee9785dc70311c026d39c2992ca79364c37d5"
+    },
+    {
+      "key": "v7_warden_anim",
+      "file": "src/assets/actors/v7_warden_anim.webp",
+      "mime": "image/webp",
+      "bytes": 122248,
+      "sha256": "dea8de44a7846bd991a486eb479ba2fc6e8ea17a2a66047f86fc7de66ab56953"
+    },
+    {
+      "key": "v7_wolf_attack",
+      "file": "src/assets/actors/v7_wolf_attack.webp",
+      "mime": "image/webp",
+      "bytes": 96746,
+      "sha256": "0d924af5b97f734bf08959815bd359153320fe7b435bd59142af5c19ad9ddc6f"
+    },
+    {
+      "key": "v7_wolf_react",
+      "file": "src/assets/actors/v7_wolf_react.webp",
+      "mime": "image/webp",
+      "bytes": 65722,
+      "sha256": "1d4284eacdbf3a44c5457eea75e82654ca0711171b58f9db3ca4ae7c6e4a8a18"
+    },
+    {
+      "key": "v7_wolf_run",
+      "file": "src/assets/actors/v7_wolf_run.webp",
+      "mime": "image/webp",
+      "bytes": 87852,
+      "sha256": "3b6de081c2df272663f069e8d0b89256d1a60c0f3d8554a7df21501b1361f97a"
     },
     {
       "key": "weapon_arsenal_trio",

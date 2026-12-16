@@ -638,6 +638,8 @@
     shakeScale: 1.0,      // 0.0 (0%) ~ 1.5 (150%)
     hitStopScale: 1.0,    // 0.0 (0%) ~ 1.5 (150%)
     colorblindGlyphs: true,
+    assistTelegraph: false,
+    highContrast: false,
     autoComboAssist: false,
     reducedMotion: false,
     enhancedVisualLayers: true,
@@ -685,6 +687,12 @@
       }
       if (hasOwn(p, "colorblindGlyphs") && typeof p.colorblindGlyphs === "boolean") {
         a11ySettings.colorblindGlyphs = p.colorblindGlyphs;
+      }
+      if (hasOwn(p, "assistTelegraph") && typeof p.assistTelegraph === "boolean") {
+        a11ySettings.assistTelegraph = p.assistTelegraph;
+      }
+      if (hasOwn(p, "highContrast") && typeof p.highContrast === "boolean") {
+        a11ySettings.highContrast = p.highContrast;
       }
       if (hasOwn(p, "autoComboAssist") && typeof p.autoComboAssist === "boolean") {
         a11ySettings.autoComboAssist = p.autoComboAssist;

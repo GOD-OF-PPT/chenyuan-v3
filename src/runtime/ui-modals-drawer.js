@@ -3890,6 +3890,20 @@
           </div>
           <div class="a11y-row">
             <div>
+              <strong style="font-size:12px;color:#e6f4f1;">辅助预警模式 (Assist Telegraph Mode)</strong>
+              <div style="font-size:10px;color:var(--text-sub);">默认关闭（自然沉浸：依靠妖兽蓄势动作、眼神闪光与地面风压判断）；开启后强化地面边界轮廓并显示反制提示</div>
+            </div>
+            <button type="button" id="btn-a11y-assist-telegraph" class="btn-ghost ${a11ySettings.assistTelegraph ? "active-pill" : ""}" style="padding:5px 14px;font-size:11.5px;" data-action="toggle-a11y-assist-telegraph">${a11ySettings.assistTelegraph ? "已开启 ✓" : "自然沉浸"}</button>
+          </div>
+          <div class="a11y-row">
+            <div>
+              <strong style="font-size:12px;color:#e6f4f1;">高对比清晰模式 (High Contrast)</strong>
+              <div style="font-size:10px;color:var(--text-sub);">提高危险范围与反制提示的明暗对比度，方便高节奏群战辨识</div>
+            </div>
+            <button type="button" id="btn-a11y-high-contrast" class="btn-ghost ${a11ySettings.highContrast ? "active-pill" : ""}" style="padding:5px 14px;font-size:11.5px;" data-action="toggle-a11y-high-contrast">${a11ySettings.highContrast ? "已开启 ✓" : "已关闭"}</button>
+          </div>
+          <div class="a11y-row">
+            <div>
               <strong style="font-size:12px;color:#e6f4f1;">四色危招色盲高对比几何符文 (Colorblind Perilous Symbols)</strong>
               <div style="font-size:10px;color:var(--text-sub);">在敌方蓄力头顶附加高对比几何符文框：◆【金·反】 / ▲【红·闪】 / 〰【青·跃】 / ⬢【擒·拼】</div>
             </div>

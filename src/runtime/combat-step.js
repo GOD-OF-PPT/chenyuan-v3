@@ -1052,6 +1052,9 @@
       }
     }
     flushInputBuffer(dt);
+    if (typeof V7CombatFeel !== "undefined") V7CombatFeel.step(dt);
+    if (typeof V7AIDirector !== "undefined") V7AIDirector.step(dt, w, h);
+    if (p && (p.parryPoseTimer || 0) > 0) p.parryPoseTimer = Math.max(0, p.parryPoseTimer - dt);
     stepElementalHazards(dt, st);
     stepSectDefenseSiege(dt);
     stepCloudSeaFlight(dt, w, h);
@@ -2129,18 +2132,28 @@
       } else if (e.state === "chase") {
         if (Math.abs(dx) > 6) e.facing = dx >= 0 ? 1 : -1;
         const moveSpd = (e.isBoss ? 2.15 : 2.35) * slowMult;
+        const v7Goal = (typeof V7AIDirector !== "undefined") ? V7AIDirector.getChaseTarget(e, p) : { x: p.x, y: p.y, stalking: false };
+        const gdx = v7Goal.x - e.x, gdy = v7Goal.y - e.y;
+        const gdist = Math.hypot(gdx, gdy) || 1;
         if (e.tacticalRole === "hex_chanter" && dist < 225) {
           e.x -= (dx / dist) * moveSpd * 0.85;
           e.y -= (dy / dist) * moveSpd * 0.85;
+        } else if (v7Goal.stalking) {
+          if (gdist > 22) {
+            e.x += (gdx / gdist) * moveSpd * 0.88;
+            e.y += (gdy / gdist) * moveSpd * 0.88;
+          }
         } else if (dist > e.r + (e.tacticalRole === "hex_chanter" ? 265 : 34)) {
           e.x += (dx / dist) * moveSpd;
           e.y += (dy / dist) * moveSpd;
         }
         e.timer -= dt * slowMult;
-        const packBusy = e.rescueWolf && arena.enemies.some(other =>
-          other !== e && other.rescueWolf && (other.state === "windup" || other.state === "lunge"));
+        const packBusy = (typeof V7AIDirector !== "undefined" && !V7AIDirector.canEnterWindup(e)) ||
+          (e.rescueWolf && arena.enemies.some(other =>
+            other !== e && other.rescueWolf && (other.state === "windup" || other.state === "lunge")));
         if (!packBusy && e.timer <= 0 && dist < (e.attackType === "shot" || e.vanguard ? 420 : 285)) {
           e.state = "windup";
+          if (typeof V7AIDirector !== "undefined") V7AIDirector.onWindupStarted(e);
           e.atkSeq = (e.atkSeq || 0) + 1;
           // Lock facing once on windup entry; never snap backward mid-attack!
           e.aimX = p.x; e.aimY = p.y;

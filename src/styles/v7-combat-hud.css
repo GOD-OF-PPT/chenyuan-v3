@@ -1,0 +1,86 @@
+/* ==================== V7.0 COMMERCIAL ORIENTAL-FANTASY COMBAT HUD ==================== */
+/* Sleek obsidian-ink, jade-celadon, and brushed-gold minimalism targeting real DOM nodes.
+   Automatically clears non-combat clutter during active combat (`data-v7-stage-mode="combat"`)
+   while restoring full Sanctum & exploration controls seamlessly after clearing a room. */
+
+body.v7-hud-active #top-hud {
+  padding: 2px 4px;
+}
+
+body.v7-hud-active .hud-left {
+  background: linear-gradient(135deg, rgba(6, 15, 22, 0.78), rgba(10, 24, 33, 0.56)) !important;
+  border: 1px solid rgba(218, 190, 134, 0.30) !important;
+  border-radius: 7px !important;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.42) !important;
+  backdrop-filter: blur(7px);
+}
+
+body.v7-hud-active #hud-hp-bar {
+  background: linear-gradient(90deg, #8b1e25 0%, #d23c42 64%, #f2816b 100%) !important;
+  box-shadow: 0 0 10px rgba(218, 66, 66, 0.44);
+}
+
+body.v7-hud-active #hud-mp-bar {
+  background: linear-gradient(90deg, #1b7e78 0%, #44d0bc 68%, #9cfff0 100%) !important;
+  box-shadow: 0 0 10px rgba(72, 214, 194, 0.40);
+}
+
+/* Active Combat Minimalism: clear away non-combat tracker & system buttons so battlefield breathes! */
+body.v7-hud-active[data-v7-stage-mode="combat"] #quest-tracker-hud,
+body.v7-hud-active[data-v7-stage-mode="combat"] #btn-omen-banner,
+body.v7-hud-active[data-v7-stage-mode="combat"] #btn-goals-modal,
+body.v7-hud-active[data-v7-stage-mode="combat"] #btn-world-map,
+body.v7-hud-active[data-v7-stage-mode="combat"] #btn-sanctum-hub,
+body.v7-hud-active[data-v7-stage-mode="combat"] #btn-pavilion-menu,
+body.v7-hud-active[data-v7-stage-mode="combat"] #hud-build-strip,
+body.v7-hud-active[data-v7-stage-mode="combat"] .hud-stones-chip {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(-6px);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+body.v7-hud-active[data-v7-stage-mode="combat"] #btn-open-settings {
+  opacity: 0.62;
+  background: rgba(7, 16, 22, 0.62) !important;
+  border-color: rgba(216, 188, 132, 0.24) !important;
+  transition: opacity 0.18s ease;
+}
+body.v7-hud-active[data-v7-stage-mode="combat"] #btn-open-settings:hover {
+  opacity: 1;
+}
+
+/* Ornate Minimal Boss Top-Center Ink Banner */
+body.v7-hud-active #boss-hud-banner {
+  background: linear-gradient(90deg, rgba(7, 14, 20, 0), rgba(7, 14, 20, 0.80) 14%, rgba(7, 14, 20, 0.80) 86%, rgba(7, 14, 20, 0)) !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 6px 26px 9px !important;
+}
+
+body.v7-hud-active #boss-banner-name {
+  font-family: "Noto Serif SC", "Songti SC", Georgia, serif !important;
+  letter-spacing: 0.16em;
+  color: #f8e8c6 !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.88);
+}
+
+body.v7-hud-active #boss-hp-fill {
+  background: linear-gradient(90deg, #8e1e26, #d93f44 72%, #f48b6c) !important;
+}
+
+body.v7-hud-active #boss-posture-fill {
+  background: linear-gradient(90deg, #c69138, #f8d87a 75%, #fff5cc) !important;
+}
+
+/* Refined Spirit Crest Dock */
+body.v7-hud-active #crest-dock {
+  background: radial-gradient(circle at 50% 40%, rgba(11, 28, 36, 0.84), rgba(6, 14, 20, 0.88)) !important;
+  border: 1px solid rgba(152, 232, 220, 0.36) !important;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.48) !important;
+}
+
+/* Clean WebGL2 viewport layer */
+#v7-gl-canvas {
+  image-rendering: auto;
+}
