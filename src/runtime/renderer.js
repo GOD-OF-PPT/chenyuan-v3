@@ -1654,7 +1654,7 @@
         ctx.restore();
       } else {
         const p = ac.obj;
-        const perilDimSw = dangerWeight > 0.4;
+        const perilDimSw = dWeight > 0.4;
         if (!(curStance === "giant" && !chargingVolley && !stunnedBoss)) {
           for (const sw of arena.swords) {
             if (sw.state === "orbit" && (sw.zDepth ?? 1) < 0) {
