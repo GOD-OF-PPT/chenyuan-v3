@@ -55,21 +55,29 @@ export function getSanctumBonuses(g) {
   const forgeLv = getSanctumLevel(g, "sword_forge");
   const scLv = getSanctumLevel(g, "scripture_hall");
   const grdLv = getSanctumLevel(g, "guard_array");
+  const ley = (g && typeof g.sanctumLeylineFocus === "string") ? g.sanctumLeylineFocus : "cauldron";
+  const baseCoreBonus = (grdLv - 1) * 350;
+  const leyCoreBonus = ley === "guard_array" ? Math.round((1200 + baseCoreBonus) * 0.25) : 0;
   return {
-    medMult: Number((1 + (eyeLv - 1) * 0.22).toFixed(2)),
+    leylineFocus: ley,
+    medMult: Number(((1 + (eyeLv - 1) * 0.22) * (ley === "scripture_hall" ? 1.15 : 1.0)).toFixed(2)),
     bonusGourdCharges: (eyeLv >= 3 ? 1 : 0) + (eyeLv >= 5 ? 1 : 0),
-    alchemySweetBonus: (caulLv - 1) * 0.035,
+    alchemySweetBonus: (caulLv - 1) * 0.035 + (ley === "cauldron" ? 0.06 : 0),
+    cauldronFreeFee: ley === "cauldron",
+    cauldronBandBonus: ley === "cauldron" ? 6 : 0,
     maxSoaks: caulLv >= 5 ? 5 : caulLv >= 3 ? 4 : 3,
     longevityUnlocked: caulLv >= 2,
     forgeAtk: (forgeLv - 1) * 8,
-    quenchDiscMult: Math.max(0.60, 1 - (forgeLv - 1) * 0.10),
+    quenchDiscMult: Number(Math.max(0.52, (1 - (forgeLv - 1) * 0.10) * (ley === "sword_forge" ? 0.90 : 1.0)).toFixed(3)),
+    forgeExtraBlow: ley === "sword_forge" ? 1 : 0,
     seqDmgBonus: forgeLv >= 5 ? 0.25 : forgeLv >= 3 ? 0.12 : 0,
-    expMult: Number((1 + (scLv - 1) * 0.20).toFixed(2)),
+    expMult: Number(((1 + (scLv - 1) * 0.20) * (ley === "scripture_hall" ? 1.20 : 1.0)).toFixed(2)),
     sourceMult: Number((1 + (scLv - 1) * 0.15).toFixed(2)),
     bonusBoonRerolls: scLv >= 2 ? 1 : 0,
     bonusLawRerolls: scLv >= 4 ? 1 : 0,
     guardDr: (grdLv - 1) * 4,
-    coreHpBonus: (grdLv - 1) * 350,
+    coreHpBonus: baseCoreBonus + leyCoreBonus,
+    tribArrayMitigation: Number(Math.min(0.35, grdLv * 0.05 + (ley === "guard_array" ? 0.08 : 0)).toFixed(2)),
     towerDmgMult: Number((0.92 + (grdLv - 1) * 0.22).toFixed(2)),
     towerCd: Number(Math.max(0.36, 0.68 - (grdLv - 1) * 0.07).toFixed(2)),
     hasThirdTower: grdLv >= 3
@@ -158,7 +166,8 @@ export function getGearEnhanceCost(g, eq) {
   if (!eq) return 0;
   const base = 25 + (eq.lvl || 0) * 20;
   const fLv = getSanctumLevel(g, "sword_forge");
-  const mult = Math.max(0.60, 1 - (fLv - 1) * 0.10);
+  const leyMult = (g && g.sanctumLeylineFocus === "sword_forge") ? 0.90 : 1.0;
+  const mult = Math.max(0.52, (1 - (fLv - 1) * 0.10) * leyMult);
   return Math.max(12, Math.round(base * mult));
 }
 

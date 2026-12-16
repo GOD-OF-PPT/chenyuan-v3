@@ -32,7 +32,9 @@
     "v7_shen_anim",
     "v7_pei_anim",
     "v7_crane_flight",
-    "v7_carp_swim"
+    "v7_carp_swim",
+    "ui_jade_boulders_sheet",
+    "ui_forge_blades_sheet"
   ],
   "assets": [
     {
@@ -1079,11 +1081,25 @@
       "sha256": "8783516d48cd33d04950264be5c25b9568a6d88144b9ee8bc265dc4d80725a2e"
     },
     {
+      "key": "ui_forge_blades_sheet",
+      "file": "src/assets/interface/ui_forge_blades_sheet.webp",
+      "mime": "image/webp",
+      "bytes": 62806,
+      "sha256": "6752f030d63b5198846fefe40b14ef117d7c37bedd07db664ef0e23dd8e8900d"
+    },
+    {
       "key": "ui_forge_hammer_head",
       "file": "src/assets/interface/ui_forge_hammer_head.webp",
       "mime": "image/webp",
       "bytes": 7704,
       "sha256": "702b18f1aeb1acc5cd1d4f5bafbc71ad39a48bcb4ffe8e521fb1e54258a86a9c"
+    },
+    {
+      "key": "ui_jade_boulders_sheet",
+      "file": "src/assets/interface/ui_jade_boulders_sheet.webp",
+      "mime": "image/webp",
+      "bytes": 136256,
+      "sha256": "571d5c8b4f27d2da432409b4bc6c6a1e6369c54d0fb4aa02d4a229e6e17ff12f"
     },
     {
       "key": "ui_meditation_ink",
@@ -1112,6 +1128,13 @@
       "mime": "image/webp",
       "bytes": 35192,
       "sha256": "cd455cccab547bd50213450ac82f01a1c8237708982146c72c1e9ab4e5d99f6d"
+    },
+    {
+      "key": "ui_workbench_jade_desk_clean",
+      "file": "src/assets/interface/ui_workbench_jade_desk_clean.webp",
+      "mime": "image/webp",
+      "bytes": 61336,
+      "sha256": "92d57fbdf2a8b784dbb6f47a6295d2af7de8f17f5d4d3ab10fcfea00191b491f"
     },
     {
       "key": "ui_workbench_taixu_furnace",
@@ -1334,8 +1357,8 @@
       "key": "world_defense_sword_tower",
       "file": "src/assets/world/world_defense_sword_tower.webp",
       "mime": "image/webp",
-      "bytes": 8836,
-      "sha256": "3bf36bf0d571d7ff859a4ccd46e6f376fd1bea96e34a36008e73473fd9a484cc"
+      "bytes": 10718,
+      "sha256": "2854e48cea91423fc3502627434257968556b042cb1b2fda0b3aa5a7f4a71775"
     },
     {
       "key": "world_furnace",
@@ -1481,36 +1504,36 @@
       "key": "world_sanctum_dojo_rack",
       "file": "src/assets/world/world_sanctum_dojo_rack.webp",
       "mime": "image/webp",
-      "bytes": 19720,
-      "sha256": "5fb81db1b52701dcd9207ed41d34424338cd573ca256c31e52f45b25ae7cfe1d"
+      "bytes": 21192,
+      "sha256": "d85f53a0a12502be218850bbb471165d3e5aa45e4a16fe418ee7ebd1c5180cff"
     },
     {
       "key": "world_sanctum_fg_eaves",
       "file": "src/assets/world/world_sanctum_fg_eaves.webp",
       "mime": "image/webp",
-      "bytes": 35834,
-      "sha256": "edd5193c201d11d2063c97219a676ad672fa6828ab418640e8d4b40745e74e2d"
+      "bytes": 39512,
+      "sha256": "55e66ea6e958b6ce2a5874c2ba87effcf7366e0805ceb742f4541d618c92cf83"
     },
     {
       "key": "world_sanctum_friends_veranda",
       "file": "src/assets/world/world_sanctum_friends_veranda.webp",
       "mime": "image/webp",
-      "bytes": 16526,
-      "sha256": "b4347eea34361270a1ac2591610ec77280b435c506f2d887b9cb989483a9b533"
+      "bytes": 19018,
+      "sha256": "c0786a88285222eafb49d44caf4a5144b6921e0c3f2530577d57effc7254ab67"
     },
     {
       "key": "world_sanctum_mountain_gate",
       "file": "src/assets/world/world_sanctum_mountain_gate.webp",
       "mime": "image/webp",
-      "bytes": 26492,
-      "sha256": "cafd5d23a840910001d7749adb38444248065ddb547775458c9570d9d8295a34"
+      "bytes": 33784,
+      "sha256": "efe4cd3f81f2a7df7e79a48667321c0fe4944d8a0616243f26498db5bde6f512"
     },
     {
       "key": "world_sanctum_spirit_eye",
       "file": "src/assets/world/world_sanctum_spirit_eye.webp",
       "mime": "image/webp",
-      "bytes": 29768,
-      "sha256": "5abb879bc2291d88ac41f6c14326599ef85306c10fe862349541f1785d7338d5"
+      "bytes": 34448,
+      "sha256": "32182e5dc2ffbadadb1625e1e792d6e8b2238a8599cc7bafb6caa91936b57ed6"
     },
     {
       "key": "world_vfx_blade_clash_sparks",

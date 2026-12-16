@@ -1847,11 +1847,17 @@
 
   function getTribulationAid(g) {
     const ch = g.choices || {};
+    const sb = typeof getSanctumBonuses === "function" ? getSanctumBonuses(g) : { tribArrayMitigation: 0 };
+    const guardId = (g && typeof g.tribulationGuardianNpcId === "string") ? g.tribulationGuardianNpcId : "";
     const shen = ch.shen_pact ? 25 : g.aids.shen ? 12 : 0;
-    const pei = ch.pei_pact ? 20 : g.aids.pei ? 10 : 0;
+    const pei = (ch.pei_pact ? 20 : g.aids.pei ? 10 : 0) + (guardId === "pei" ? 12 : 0);
+    const arrayMitPct = Math.round((sb.tribArrayMitigation || 0) * 100);
+    const totalMit = Math.min(0.62, (shen + pei + arrayMitPct) / 100);
     return {
-      shen, pei, mitigation: (shen + pei) / 100,
-      counterAt: ch.yan_mirror ? 0.30 : 0.42,
+      shen, pei, arrayMitPct, guardianId: guardId,
+      mitigation: totalMit,
+      slowTelegraph: guardId === "yan",
+      counterAt: (ch.yan_mirror || guardId === "yan") ? 0.28 : 0.42,
       ember: !!ch.lu_farewell
     };
   }
@@ -1910,13 +1916,28 @@
     const pillCount = pillId ? Math.max(0, Math.floor(num(game.inventory[pillId], 0))) : 0;
     const pillRecipe = pillId ? Object.values(RECIPES).find(rc => rc.output === pillId) : null;
     const aid = getTribulationAid(game);
+    const guardNames = {
+      shen: "沈清禾护坛(每波回春18%)",
+      pei: "裴照护坛(-12%雷伤)",
+      lu: "陆玄松护坛(+1层金钟丹障)",
+      yan: "砚尘护坛(雷圈放缓15%·提前弹反)"
+    };
     const aidsTxt = [
+      aid.arrayMitPct > 0 ? `护山大阵抗雷(-${aid.arrayMitPct}%雷伤)` : null,
+      aid.guardianId && guardNames[aid.guardianId] ? guardNames[aid.guardianId] : null,
       aid.shen ? `沈清禾·${aid.shen === 25 ? "灵枢药阵" : "护脉"}(-${aid.shen}%雷伤)` : null,
-      aid.pei ? `裴照·${aid.pei === 20 ? "云台剑痕" : "护剑"}(-${aid.pei}%雷伤)` : null,
+      aid.pei ? `裴照·护剑(-${aid.pei}%雷伤)` : null,
       game.aids.lu ? "陆玄松·满态入场" : null,
       aid.ember ? "山门薪火·半血以下弹雷恢复18%气血一次" : null,
-      game.choices.yan_mirror ? "古镜澄明·雷圈蓄至30%即可弹反" : null
+      game.choices.yan_mirror ? "古镜澄明·雷圈蓄至28%即可弹反" : null
     ].filter(Boolean).join(" · ") || "暂无故人护阵";
+    const bondedGuards = ["shen", "pei", "lu", "yan"].filter(nid => getCompanionBondTier(game, nid) >= 1);
+    const guardPickerHtml = bondedGuards.length > 0 ? `
+      <div class="trial-aid" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <b>入坛护法</b>
+        ${bondedGuards.map(nid => `<button type="button" class="wb-tab-btn ${game.tribulationGuardianNpcId === nid ? "active" : ""}" style="padding:3px 9px;font-size:11px;" data-wb-trib-guardian="${nid}" data-trib-reopen="1">${NPC_META[nid].name}</button>`).join("")}
+      </div>
+    ` : "";
 
     if (arena.player.meditating) toggleMeditation(false);
 
@@ -1977,7 +1998,8 @@
         <div id="trib-rule-comparison">
           <b>道基</b>　天道一品以下，平安渡过得地道上品，服丹续命得人品。三品皆可晋升。
         </div>
-        <div class="trial-aid"><b>护阵</b>　${aidsTxt}</div>
+        <div class="trial-aid"><b>护阵</b>　${aidsTxt}（总抗雷减免 ${Math.round((aid.mitigation || 0) * 100)}%）</div>
+        ${guardPickerHtml}
         ${game.realm === "nascent" ? '<div id="trib-vol5-bridge-note">化神后重返九霄星盘，以山河图与仙舟迎战天门道影本体。</div>' : ""}
       </section>
     `, true);
@@ -2040,9 +2062,14 @@
     resetEncounterTelemetry();
     flushAndEndMeditation();
 
-    if (game.aids.lu) {
+    const activeAid = getTribulationAid(game);
+    if (game.aids.lu || activeAid.guardianId === "lu") {
       const st = getCombatStats(game);
       game.hp = st.maxHp; game.mp = st.maxMp;
+    }
+    if (activeAid.guardianId === "lu" && !hardcore) {
+      game.tribShield = (game.tribShield || 0) + 1;
+      addFloat("陆玄松护坛 · 金钟护脉 +1 层！", arena.player.x, arena.player.y - 92, "#ffe28a", 15, true);
     }
 
     Sound.fanfare();
@@ -2053,7 +2080,7 @@
     arena.tribulation = {
       nextRealm: nextRealmId,
       fromSanctum: wasSanctum,
-      aid: getTribulationAid(game),
+      aid: activeAid,
       totalBolts: totalWaves,
       boltsLeft: totalWaves,
       cooldown: 0.25,
@@ -2481,7 +2508,11 @@
     if (!game) return;
     if (opts && opts.eventId) activePendingRewardId = opts.eventId;
     const draftSource = (opts && opts.source) || (isReroll && activeDraftMeta && activeDraftMeta.source) || "default";
-    if (!isReroll) { activeDraftRerolls = 1 + getSanctumBonuses(game).bonusLawRerolls; activeDraftMeta = { titleText, lastIds: [], source: draftSource }; }
+    if (!isReroll) {
+      const extraRerolls = Math.max(0, Math.floor(num(opts && opts.extraRerolls, 0)));
+      activeDraftRerolls = 1 + getSanctumBonuses(game).bonusLawRerolls + extraRerolls;
+      activeDraftMeta = { titleText, lastIds: [], source: draftSource };
+    }
     const petCandidates = [];
     if (!game.pet.id) {
       shuffleFisherYates(Object.values(SPIRIT_PETS)).slice(0, 2).forEach(sp => {

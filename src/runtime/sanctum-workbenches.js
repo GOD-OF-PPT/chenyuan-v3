@@ -7,9 +7,38 @@
   let v6ActiveFriendsNpcId = "shen";
   let v6ActiveFriendsSubView = "main"; // "main" | "shen_apoth" | "lu_strategy" | "yan_mirror"
   let v6ActiveSpiritEyeTab = "meditate"; // "meditate" | "build" | "pet_soul"
-  let v6ActiveExpNodeId = "qinglan";
+  let v6ActiveExpNodeId = "qinglan_vein";
   let v6RelicUseCoreToggle = true;
+  let v6ActiveRelicId = "frost_sword";
   let v6CurrentWorkbench = null;       // { zone, tab }
+  let v72ShenPrimary = "chamomile";
+  let v72ShenHelper = "dew";
+  let v72LuStageIdx = 0;
+  let v72YanArchetype = "warden";
+  let v72YanSlowMo = true;
+
+  const V72_SHEN_PRIMARIES = [
+    { id: "chamomile", name: "君药 · 青岚甘菊", col: "#70ffe6", effect: "出征首场自动凝结 22% 最大气血青莲护盾", note: "甘菊清润安脉，最宜抵御群妖初阵抢攻。" },
+    { id: "lingzhi",   name: "君药 · 赤阳灵芝", col: "#ff9e78", effect: "出征初启 16 秒剑意暴击沸腾（暴击+12%）", note: "赤芝性烈阳刚，起手压垮首领架势甚佳。" },
+    { id: "snow_lotus",name: "君药 · 寒潭雪莲", col: "#80ecff", effect: "满盈剑元并预蓄 40% 无上剑意入阵", note: "雪莲澄心聚元，令飞剑与法宝剑域连绵不绝。" }
+  ];
+  const V72_SHEN_HELPERS = [
+    { id: "dew",   name: "佐引 · 晨露", col: "#70ffe6", effect: "当场回赠凝气草 ×1 并满盈仙葫" },
+    { id: "pine",  name: "佐引 · 松针", col: "#ffe28a", effect: "额外叠加 +80 护体真气护盾" },
+    { id: "amber", name: "佐引 · 琥珀", col: "#c7a6ff", effect: "额外预蓄 +25% 破势剑意专克首领" }
+  ];
+  const V72_GATE_BANNERS = [
+    { id: "bulwark", name: "镇岳护脉旗", col: "#70ffe6", desc: "山门垂青玉阵旗：出征自动获 16% 护体真气盾，稳守长线星图。" },
+    { id: "breaker", name: "破军斩将旗", col: "#ff9e78", desc: "山门悬赤金战旗：出征开局预蓄 45% 无上剑意，速破精英与首领！" },
+    { id: "seeker",  name: "百宝寻踪旗", col: "#ffe28a", desc: "山门立玄金商旗：每趟出征直赐 +20 探脉灵石，加速洞府营造。" }
+  ];
+  const V72_SOUL_FUSIONS = {
+    blood_warden:  "与【积水潭】交感→血雾蒸腾削甲；收招瞬按 C 无缝续连",
+    frost_serpent: "与【积水潭】交感→寒渊冰封冻结 2.5s；与【灼火域】→水汽爆震",
+    thunder_roc:   "与【积水潭】交感→九霄雷泽全场感电连锁麻痹",
+    ember_demon:   "与【寒冰阵】交感→融冰真伤核爆；地面留 4s 烈焰灼域",
+    void_sword:    "穿透一切护盾与金身，叠加 3 层剑印并触发太虚裂空"
+  };
 
   // Unified with COMPANION_HUB_DIALOGUES so preference materials match everywhere!
   const V6_COMPANION_PREF_MAT = {
@@ -422,6 +451,38 @@
     return ok;
   }
 
+  function recordCurrentDojoDpsBucket() {
+    if (!arena || !arena.dojoSession) return;
+    const ds = arena.dojoSession;
+    const elapsedSec = Math.max(1, (Date.now() - (ds.startedAt || Date.now())) / 1000);
+    const liveDps = ds.hits > 0 ? Math.round(ds.totalDmg / Math.min(elapsedSec, 15)) : 0;
+    if (!arena.dojoDualDps) arena.dojoDualDps = { basePeak: 0, trialPeak: 0, usingTrial: true };
+    if (arena.dojoDualDps.usingTrial) arena.dojoDualDps.trialPeak = Math.max(arena.dojoDualDps.trialPeak, liveDps);
+    else arena.dojoDualDps.basePeak = Math.max(arena.dojoDualDps.basePeak, liveDps);
+  }
+
+  function swapDojoTrialPreview() {
+    if (!game || !arena || !arena.dojoFormalGearSnapshot || !arena.dojoTrialGear) return false;
+    recordCurrentDojoDpsBucket();
+    const dd = arena.dojoDualDps;
+    const trialSlot = arena.dojoTrialGear.slot;
+    const formalEq = arena.dojoFormalGearSnapshot.equippedGear[trialSlot];
+    if (dd.usingTrial) {
+      game.equippedGear[trialSlot] = formalEq ? JSON.parse(JSON.stringify(formalEq)) : null;
+      dd.usingTrial = false;
+      showToast("已热切回【当前原装】测量基准 DPS");
+    } else {
+      game.equippedGear[trialSlot] = JSON.parse(JSON.stringify(arena.dojoTrialGear));
+      dd.usingTrial = true;
+      showToast(`已热切至【试装：${arena.dojoTrialGear.name}】实测对比`);
+    }
+    syncFlyingSwords();
+    if (typeof resetDojoTrainingStats === "function") resetDojoTrainingStats();
+    updateHud();
+    renderSanctumDojoBar();
+    return true;
+  }
+
   function renderSanctumDojoBar() {
     const bar = document.getElementById("sanctum-dojo-bar");
     if (!bar) return;
@@ -433,10 +494,19 @@
     }
     const modeSpec = (typeof DOJO_MODE_META !== "undefined" && DOJO_MODE_META[arena.dojoMode]) || { name: "定身测伤桩" };
     const hasTrial = Boolean(arena.dojoTrialGear && arena.dojoFormalGearSnapshot);
+    const isSlow = (arena.dojoEnemyTimeScale || 1.0) < 0.9;
+    if (hasTrial) recordCurrentDojoDpsBucket();
+    const dd = arena.dojoDualDps || { basePeak: 0, trialPeak: 0, usingTrial: true };
+    const pctDiff = (dd.basePeak > 0 && dd.trialPeak > 0) ? Math.round(((dd.trialPeak - dd.basePeak) / dd.basePeak) * 100) : null;
     bar.hidden = false;
     bar.innerHTML = `
       <span class="tag-chip done">试剑坪 · ${escapeHtml(modeSpec.name)}</span>
-      ${hasTrial ? `<span class="tag-chip mythic">试装中：${escapeHtml(arena.dojoTrialGear.name)}</span>` : ""}
+      <button type="button" class="${isSlow ? "btn-gold" : "btn-ghost"}" style="padding:4px 9px;font-size:11px;" data-action="dojo-toggle-slowmo">${isSlow ? "0.75× 慢镜拆招中" : "1.0× 实战原速"}</button>
+      ${hasTrial ? `
+        <span class="tag-chip mythic">${dd.usingTrial ? `试装：${escapeHtml(arena.dojoTrialGear.name)}` : "对照原装中"}</span>
+        <span class="tag-chip done" style="font-size:10.5px;">原装峰值 ${dd.basePeak} vs 试装峰值 ${dd.trialPeak}${pctDiff !== null ? ` (${pctDiff >= 0 ? "+" : ""}${pctDiff}%)` : ""}</span>
+        <button type="button" class="btn-jade" style="padding:4px 9px;font-size:11px;" data-action="dojo-swap-preview">${dd.usingTrial ? "切原装测基准" : "切试装测新兵"}</button>
+      ` : ""}
       <button type="button" class="btn-ghost" style="padding:4px 9px;font-size:11px;" data-action="open-dojo-picker">切换科目</button>
       <button type="button" class="btn-ghost" style="padding:4px 9px;font-size:11px;" data-action="dojo-reset-trial">重置统计</button>
       ${hasTrial ? `
@@ -457,6 +527,8 @@
     arena.sanctumScene = "dojo";
     arena.dojoMode = (typeof DOJO_MODE_META !== "undefined" && hasOwn(DOJO_MODE_META, mode)) ? mode : "static";
     arena.dojoPartnerNpcId = opts.partnerNpcId || null;
+    arena.dojoEnemyTimeScale = (typeof opts.enemyTimeScale === "number" && opts.enemyTimeScale > 0) ? opts.enemyTimeScale : 1.0;
+    arena.dojoDualDps = { basePeak: 0, trialPeak: 0, usingTrial: true };
 
     if (opts.trialItemUid) {
       restoreDojoTrialLoadout({ silent: true });
@@ -589,53 +661,112 @@
     let bodyHtml = "";
     if (activeTab === "meditate") {
       const bState = typeof SanctumStage !== "undefined" ? SanctumStage.state.breath : { active: false, done: false, count: 0, lastMsg: "" };
+      const leyFocus = game.sanctumLeylineFocus || "cauldron";
+      const leyOpts = [
+        { id: "cauldron",       name: "引脉入鼎", col: "#ffbe76", eff: "丹房免20石炉火费 · 控温区+12%" },
+        { id: "sword_forge",    name: "引脉入炉", col: "#ff9e78", eff: "淬炼再享9折 · 精锻+1容错锤" },
+        { id: "scripture_hall", name: "引脉入阁", col: "#70ffe6", eff: "吐纳修为+15% · 远征灵石+20%" },
+        { id: "guard_array",    name: "引脉入阵", col: "#ffe28a", eff: "护山灵核+25% · 渡劫减雷伤8%" }
+      ];
+      const plan3m = typeof SanctumStage !== "undefined" ? SanctumStage.computeSafeTimelapsePlan("three_months") : null;
+      const planMax = typeof SanctumStage !== "undefined" ? SanctumStage.computeSafeTimelapsePlan("to_breakthrough") : null;
+      const merUsed = Math.floor(num(game.meridianPulsesByRealm && game.meridianPulsesByRealm[game.realm], 0));
+      const merStep = (typeof SanctumStage !== "undefined" && SanctumStage.state.meridian) ? SanctumStage.state.meridian.step : 0;
+      const merNodes = (typeof SanctumStage !== "undefined" && SanctumStage.MERIDIAN_ACUPOINTS) || [];
+      const bondedGuards = ["shen", "pei", "lu", "yan"].filter(nid => getCompanionBondTier(game, nid) >= 1);
+      const guardLabels = {
+        shen: "沈清禾 (波间回春18%)",
+        pei:  "裴照 (-12%雷伤)",
+        lu:   "陆玄松 (+1金钟丹障)",
+        yan:  "砚尘 (雷圈慢15%)"
+      };
+
       bodyHtml = `
-        <div class="wb-canvas-card">
-          <canvas id="wb-spirit-eye-canvas" width="600" height="218" style="width:100%;height:auto;display:block;cursor:pointer;"></canvas>
+        <div class="jade-card" style="padding:8px 11px;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:12px;color:#ffe89e;">天地主灵脉四向引流阵盘（庭院地面实时显现灵脉光流）</strong>
+            <span style="font-size:10.5px;color:#9de8dc;">随时切换，即刻改变洞府修行与匠作偏向</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;">
+            ${leyOpts.map(lo => `
+              <button type="button" class="wb-choice-card ${leyFocus === lo.id ? "active" : ""}" style="padding:6px 8px;" data-wb-leyline="${lo.id}">
+                <strong style="font-size:11.5px;color:${leyFocus === lo.id ? lo.col : "#e6d8bc"};">${leyFocus === lo.id ? "✦ " : ""}${lo.name}</strong>
+                <span style="font-size:9.5px;color:#c7ded8;line-height:1.35;">${lo.eff}</span>
+              </button>
+            `).join("")}
+          </div>
         </div>
 
-        <div class="wb-ledger">
-          <div class="wb-ledger-cell"><span>当前境界与修为</span><strong id="wb-eye-xp-val">${r.name} · ${curXp} / ${cap || "圆满"}</strong></div>
-          <div class="wb-ledger-cell"><span>灵眼吐纳增速</span><strong>×${(1.85 * sb.medMult).toFixed(2)}（每 0.6s +${xpStep} 修为）</strong></div>
-          <div class="wb-ledger-cell"><span>满修为预估耗寿</span><strong>${remXp > 0 ? `约 ${estMonths} 月（${lfPrev.before.curYears}→${lfPrev.after.curYears}/${lfPrev.after.maxYears} 载）` : "修为已满，可直接渡劫"}</strong></div>
+        <div class="wb-canvas-card">
+          <canvas id="wb-spirit-eye-canvas" width="600" height="210" style="width:100%;height:auto;display:block;cursor:pointer;"></canvas>
         </div>
 
         <div class="wb-split">
-          <div class="jade-card" style="padding:11px 13px;gap:8px;border-color:rgba(112,255,230,0.42);">
+          <div class="jade-card" style="padding:10px 12px;gap:7px;border-color:rgba(112,255,230,0.42);">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong style="font-size:13px;color:#70ffe6;">三息引气周天 · 亲手行气</strong>
-              <span class="tag-chip done">3 息契合最高 1.55× 修为</span>
+              <strong style="font-size:12.5px;color:#70ffe6;">双轨闭关 · 水墨流年 & 周天六穴</strong>
+              <span class="tag-chip done">吐纳 ×${(1.85 * sb.medMult).toFixed(2)}</span>
             </div>
-            <div id="wb-breath-msg" style="font-size:11.5px;color:#d6eee8;line-height:1.5;">${escapeHtml(bState.lastMsg)}</div>
-            <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;">
-              <button type="button" id="btn-wb-breath-act" class="btn-gold" style="padding:6px 14px;font-size:12px;" data-action="wb-spirit-breath">${bState.active ? `凝神落印（第 ${bState.count + 1}/3 息）` : "三息引气周天 (耗1月寿)"}</button>
-              <button type="button" class="btn-jade" style="padding:6px 12px;font-size:12px;" data-action="wb-start-meditate">盘膝持续吐纳 (B)</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn-gold" style="padding:6px 11px;font-size:11.5px;flex:1;" data-wb-timelapse="three_months" ${!plan3m || plan3m.xpGain <= 0 ? "disabled" : ""}>水墨闭关三月 (${plan3m && plan3m.xpGain > 0 ? `+${plan3m.xpGain}修` : "已满"})</button>
+              <button type="button" class="btn-jade" style="padding:6px 11px;font-size:11.5px;flex:1;" data-wb-timelapse="to_breakthrough" ${!planMax || planMax.xpGain <= 0 ? "disabled" : ""}>冲至突破线 (${planMax && planMax.xpGain > 0 ? `${planMax.months}月/+${planMax.xpGain}修` : "已满"})</button>
+            </div>
+            <div style="font-size:10px;color:#9fc4bd;">流年闭关自动遵循 75%/90%/95%/100% 寿元安全停机，绝不暗扣致死。</div>
+
+            <div style="border-top:1px solid rgba(216,179,106,0.2);padding-top:6px;display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:11px;color:#ffe89e;font-weight:700;">周天任督六穴冲脉（本境 ${merUsed}/2 次 · 贯通即爆修为+2层剑意）</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;">
+                ${merNodes.map((mn, i) => {
+                  const lit = i < merStep;
+                  const next = i === merStep && merUsed < 2;
+                  return `<button type="button" class="wb-tab-btn ${lit ? "active" : ""}" style="padding:4px 2px;font-size:10px;border-color:${next ? "#ffe28a" : ""};color:${next ? "#ffe28a" : ""};" data-wb-meridian-idx="${i}" ${merUsed >= 2 ? "disabled" : ""}>${lit ? "✓" : ""}${mn.short}</button>`;
+                }).join("")}
+              </div>
+            </div>
+
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+              <button type="button" id="btn-wb-breath-act" class="btn-ghost" style="padding:5px 10px;font-size:11px;" data-action="wb-spirit-breath">${bState.active ? `三息落印 (${bState.count + 1}/3)` : "三息引气 (耗1月寿)"}</button>
+              <button type="button" class="btn-ghost" style="padding:5px 10px;font-size:11px;" data-action="wb-start-meditate">院内盘膝静坐 (B)</button>
             </div>
           </div>
 
-          <div class="jade-card" style="padding:11px 13px;gap:7px;">
-            <strong style="font-size:13px;color:#ffe89e;">渡劫筹备三印检视</strong>
+          <div class="jade-card" style="padding:10px 12px;gap:7px;">
+            <strong style="font-size:12.5px;color:#ffe89e;">九霄渡劫法坛筹备卷</strong>
             <div class="wb-check-list">
               <div class="wb-check-row ${cap > 0 && curXp >= cap ? "ok" : ""}">
                 <span>① 修为圆满线</span>
-                <b>${cap === 0 ? "已飞升真仙" : curXp >= cap ? "✓ 已圆满" : `尚差 ${remXp} 修为`}</b>
+                <b id="wb-eye-xp-val">${cap === 0 ? "已飞升真仙" : curXp >= cap ? "✓ 已圆满" : `${curXp}/${cap} (差${remXp})`}</b>
               </div>
               <div class="wb-check-row ${!bossGate || !bossGate.locked ? "ok" : ""}">
-                <span>② 破境首领关隘</span>
-                <b>${!bossGate || !bossGate.locked ? "✓ 关隘已通" : escapeHtml(bossGate.reason || "需先击败当前卷首领")}</b>
+                <span>② 首领关隘</span>
+                <b>${!bossGate || !bossGate.locked ? "✓ 关隘已通" : escapeHtml(bossGate.reason || "需先斩本卷首领")}</b>
+              </div>
+              <div class="wb-check-row ok">
+                <span>③ 护山大阵抗雷</span>
+                <b>Lv.${lvMap.guard_array} 减雷伤 -${Math.round((sb.tribArrayMitigation || 0) * 100)}%</b>
               </div>
               ${nextPillSpec ? `
                 <div class="wb-check-row ${nextPillCnt > 0 ? "ok" : ""}">
-                  <span>③ 护劫丹【${escapeHtml(nextPillSpec.name)}】</span>
-                  <b>${nextPillCnt > 0 ? `✓ 已备 ×${nextPillCnt}（渡劫+3层丹障）` : `<button type="button" class="mat-source-chip" data-craft-wing-tab="alchemy">赴丹鼎炼制</button>`}</b>
+                  <span>④ 护劫丹【${escapeHtml(nextPillSpec.name)}】</span>
+                  <b>${nextPillCnt > 0 ? `✓ 已备 ×${nextPillCnt} (+3层障)` : `<button type="button" class="mat-source-chip" data-craft-wing-tab="alchemy">赴丹房炼制</button>`}</b>
                 </div>
               ` : ""}
             </div>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:2px;">
-              <span style="font-size:10.5px;color:#9fc4bd;">持续吐纳目标：</span>
-              <button type="button" class="wb-tab-btn ${goalMode === "next_breakthrough" ? "active" : ""}" style="padding:3px 8px;font-size:10.5px;" data-med-goal="next_breakthrough">至突破线</button>
-              <button type="button" class="wb-tab-btn ${goalMode === "target_xp" ? "active" : ""}" style="padding:3px 8px;font-size:10.5px;" data-med-goal="target_xp">+25% 停</button>
-              <button type="button" class="wb-tab-btn ${goalMode === "free" ? "active" : ""}" style="padding:3px 8px;font-size:10.5px;" data-med-goal="free">自由</button>
+            <div style="border-top:1px solid rgba(216,179,106,0.2);padding-top:6px;">
+              <div style="font-size:10.5px;color:#9de8dc;margin-bottom:4px;">邀约结缘故人入坛护法（渡劫实战生效）：</div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                ${bondedGuards.length > 0 ? bondedGuards.map(nid => `
+                  <button type="button" class="wb-tab-btn ${game.tribulationGuardianNpcId === nid ? "active" : ""}" style="padding:4px 8px;font-size:10.5px;" data-wb-trib-guardian="${nid}">${guardLabels[nid]}</button>
+                `).join("") : `<span style="font-size:10.5px;color:#8fb8b1;">赴故人廊结缘后即可邀约入坛护法</span>`}
+              </div>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:auto;">
+              <span style="font-size:10px;color:#9fc4bd;">静坐止线：</span>
+              <button type="button" class="wb-tab-btn ${goalMode === "next_breakthrough" ? "active" : ""}" style="padding:2px 7px;font-size:10px;" data-med-goal="next_breakthrough">突破线</button>
+              <button type="button" class="wb-tab-btn ${goalMode === "target_xp" ? "active" : ""}" style="padding:2px 7px;font-size:10px;" data-med-goal="target_xp">+25%</button>
+              <button type="button" class="wb-tab-btn ${goalMode === "free" ? "active" : ""}" style="padding:2px 7px;font-size:10px;" data-med-goal="free">自由</button>
               ${canTrib ? `<button type="button" class="btn-gold" style="padding:5px 12px;font-size:11.5px;margin-left:auto;" data-action="wb-open-tribulation">引动${r.name}大劫</button>` : ""}
             </div>
           </div>
@@ -750,10 +881,11 @@
                     <span style="font-size:11px;color:#ffe89e;">${feedCost ? `下一阶 Lv.${feedCost.nextLevel}（${feedCost.tierLabel}）：${formatPetFeedCost(feedCost, game.inventory)}` : "★ 已臻化境 Lv.5 圆满"}</span>
                     ${feedCost ? `<button type="button" class="${canFeed ? "btn-gold" : "btn-ghost"}" style="padding:4px 10px;font-size:11px;" data-action="wb-feed-pet" ${canFeed ? "" : "disabled"}>喂养升 Lv.${feedCost.nextLevel}</button>` : ""}
                   </div>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;">
-                    <span style="color:#9fc4bd;">血脉择技：</span>
-                    ${sk3 ? `<span class="tag-chip done">Lv.3 ${escapeHtml(sk3.name)}</span>` : petLv >= 3 ? `<button type="button" class="btn-gold" style="padding:3px 9px;font-size:10.5px;" data-open-pet-skill-tier="3">择 Lv.3 化形灵技</button>` : `<span class="tag-chip">Lv.3 解锁</span>`}
-                    ${sk5 ? `<span class="tag-chip mythic">Lv.5 ${escapeHtml(sk5.name)}</span>` : petLv >= 5 ? `<button type="button" class="btn-gold" style="padding:3px 9px;font-size:10.5px;" data-open-pet-skill-tier="5">择 Lv.5 化境神通</button>` : `<span class="tag-chip">Lv.5 解锁</span>`}
+                  <div style="display:flex;flex-direction:column;gap:4px;font-size:10.5px;border-top:1px solid rgba(216,179,106,0.2);padding-top:5px;">
+                    <strong style="color:#9de8dc;">Lv.1 → Lv.5 血脉觉醒谱（已达阶可随时重选灵技）</strong>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><span>• Lv.1 随行本命技</span><span class="tag-chip done">${SPIRIT_PETS[game.pet.id].skill}</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><span>• Lv.3 化形血脉技</span>${petLv >= 3 ? `<button type="button" class="btn-ghost" style="padding:2px 8px;font-size:10px;" data-open-pet-skill-tier="3">${sk3 ? `${escapeHtml(sk3.name)} (重选)` : "择 Lv.3 灵技"}</button>` : `<span class="tag-chip">Lv.3 解锁</span>`}</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><span>• Lv.5 圣兽化境技</span>${petLv >= 5 ? `<button type="button" class="btn-gold" style="padding:2px 8px;font-size:10px;" data-open-pet-skill-tier="5">${sk5 ? `${escapeHtml(sk5.name)} (重选)` : "择 Lv.5 神通"}</button>` : `<span class="tag-chip">Lv.5 解锁</span>`}</div>
                   </div>
                 </div>
               ` : ""}
@@ -763,7 +895,10 @@
           <div class="jade-card" style="padding:11px 13px;gap:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
               <strong style="font-size:13.5px;color:#c7a6ff;">太虚镇妖魂印（C 键化身破招）</strong>
-              <span class="tag-chip ${foundUnlocked ? "done" : ""}">${foundUnlocked ? "筑基已启" : "筑基期解封"}</span>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <span class="tag-chip ${foundUnlocked ? "done" : ""}">${foundUnlocked ? "筑基已启" : "筑基期解封"}</span>
+                ${foundUnlocked ? `<button type="button" class="btn-ghost" style="padding:3px 8px;font-size:10.5px;" data-action="wb-goto-dojo">赴试剑坪测魂印</button>` : ""}
+              </div>
             </div>
             <div style="font-size:11px;color:#b8d7d0;line-height:1.5;">
               施放可无缝取消招式后摇，并联动水洼/火域/寒潭触发五行核爆。击败对应秘境首领自动觉醒，或耗 80 灵石在洞府直接炼化。
@@ -772,12 +907,14 @@
               ${Object.values(SOUL_SPIRITS).map(sp => {
                 const unlocked = (game.unlockedSouls || []).includes(sp.id);
                 const eq = game.equippedSoul === sp.id;
+                const fus = V72_SOUL_FUSIONS[sp.id] || "与场地水/火/冰元素交感触发强力破势聚变";
                 return `<div class="jade-card" style="padding:7px 9px;flex-direction:row;justify-content:space-between;align-items:center;gap:8px;border-color:${eq ? "rgba(112,255,230,0.62)" : "rgba(216,179,106,0.22)"};">
                   <div style="display:flex;align-items:center;gap:8px;min-width:0;">
                     <img src="${ART[sp.art]}" alt="${sp.shortLbl}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
                     <div style="min-width:0;">
                       <strong style="font-size:12px;color:${eq ? "#70ffe6" : "#ffe89e"};">${escapeHtml(sp.name)}</strong>
                       <div style="font-size:10px;color:#b2d4ce;line-height:1.35;">${escapeHtml(sp.desc)}</div>
+                      <div style="font-size:9.5px;color:#80ecff;margin-top:1px;">✦ 元素聚变：${escapeHtml(fus)}</div>
                     </div>
                   </div>
                   <button type="button" class="${eq ? "btn-ghost" : unlocked ? "btn-jade" : "btn-gold"}" style="padding:4px 9px;font-size:11px;white-space:nowrap;" data-wb-equip-soul="${sp.id}" ${!foundUnlocked ? "disabled" : ""}>${eq ? "佩带中" : unlocked ? "换佩" : "80石炼化"}</button>
@@ -809,16 +946,25 @@
     `, true, { kind: "sanctum_workbench" });
   }
 
-  // ==================== 3B. BAIGONG COURTYARD: ALCHEMY / TAIXU THERMAL / FORGE / TIANGONG BLADE / GOURD / JADE ====================
+  // ==================== 3B. BAIGONG COURTYARD (V7.2 UNIFIED 5 DIEGETIC WORKSPACES) ====================
   function renderCraftWingWorkbench(tab = "alchemy") {
-    const activeTab = ["alchemy", "taixu_alchemy", "forge", "taixu_forge", "gourd", "jade"].includes(tab) ? tab : "alchemy";
+    // Redirect legacy split tabs cleanly into unified Alchemy & Forge!
+    const normTab = tab === "taixu_alchemy" ? "alchemy" : tab === "taixu_forge" ? "forge" : tab;
+    const activeTab = ["alchemy", "forge", "relic", "gourd", "jade"].includes(normTab) ? normTab : "alchemy";
     game.sanctumLastCraftTab = activeTab;
     v6CurrentWorkbench = { zone: "craft_wing", tab: activeTab };
 
-    if (activeTab === "taixu_alchemy" || activeTab === "taixu_forge") {
-      const craftMode = activeTab === "taixu_forge" ? "forge" : "alchemy";
-      if (!craftMinigame.open || craftMinigame.mode !== craftMode) {
-        resetTaixuCraftState(craftMode);
+    if (activeTab === "alchemy") {
+      if (!craftMinigame.open || craftMinigame.mode !== "alchemy") {
+        const keepRec = craftMinigame.recipeId || "healing";
+        resetTaixuCraftState("alchemy");
+        craftMinigame.recipeId = keepRec;
+      }
+    } else if (activeTab === "forge") {
+      if (!craftMinigame.open || craftMinigame.mode !== "forge") {
+        const keepUid = craftMinigame.forgeTargetUid || (game.equippedGear && game.equippedGear.weapon && game.equippedGear.weapon.uid) || null;
+        resetTaixuCraftState("forge");
+        craftMinigame.forgeTargetUid = keepUid;
       }
     } else {
       craftMinigame.open = false;
@@ -826,153 +972,333 @@
       craftMinigame.heatHeld = false;
     }
 
+    const sb = getSanctumBonuses(game);
+    const pc = ensurePrimordialCrafts(game);
+    const permCaps = getPermGrowthCaps(game);
+    const pg = ensurePermGrowth(game);
     let bodyHtml = "";
+
     if (activeTab === "alchemy") {
       const cauldronLv = getSanctumLevel(game, "cauldron");
-      const pf = typeof SanctumStage !== "undefined" ? SanctumStage.state.pillFurnace : { active: false, lastResult: "" };
-      const dailyRecs = ["healing", "spirit", "longevity"].map(k => RECIPES[k]).filter(Boolean);
-      const breakRecs = ["foundation", "golden", "nascent", "spirit_seed", "ascension"].map(k => RECIPES[k]).filter(Boolean);
-      const renderRecipeCard = (rec) => {
-        const outIt = ITEMS[rec.output] || { name: rec.name };
-        const lockedCaul = rec.reqCauldronLv && cauldronLv < rec.reqCauldronLv;
-        const lockedRealm = rec.min && rankOf(game.realm) < rankOf(rec.min);
-        const locked = lockedCaul || lockedRealm;
-        const bd = computeRecipeCostBreakdown(game, rec);
-        const matTags = Object.entries(rec.inputs || {}).map(([mk, req]) => {
-          const own = Math.floor(num(game.inventory[mk], 0));
-          const lack = Math.max(0, req - own);
-          return `<span class="tag-chip ${lack > 0 ? "" : "done"}">${(ITEMS[mk] && ITEMS[mk].name) || mk} ${own}/${req}</span>${lack > 0 ? `<button type="button" class="mat-source-chip" data-wb-shortage-mat="${mk}" data-wb-ret-zone="craft_wing" data-wb-ret-tab="alchemy">补料</button>` : ""}`;
-        }).join(" ");
-        return `<div class="jade-card" style="padding:10px 12px;gap:6px;opacity:${locked ? "0.72" : "1"};">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <div style="display:flex;align-items:center;gap:7px;">
-              <img src="${ART[outIt.art || "item_healing_pill"]}" alt="${escapeHtml(outIt.name)}" style="width:26px;height:26px;object-fit:contain;" />
-              <strong style="font-size:13px;color:var(--gold-bright);">${escapeHtml(outIt.name)}（持 ${Math.floor(num(game.inventory[rec.output], 0))}）</strong>
-            </div>
-            <span class="tag-chip ${locked ? "" : "done"}">${lockedCaul ? `需丹鼎 Lv.${rec.reqCauldronLv}` : lockedRealm ? `${REALMS[rec.min].name}期启` : `耗 ${rec.months || 3} 月`}</span>
-          </div>
-          <div style="font-size:10.5px;color:#b8dad4;line-height:1.4;">${escapeHtml(outIt.desc || "")}</div>
-          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">${matTags} <span class="tag-chip">总计 ${bd.totalStoneCost} 石</span></div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">
-            <button type="button" class="btn-gold" style="padding:5px 10px;font-size:11px;" data-wb-fire-craft="${rec.id}" ${locked ? "disabled" : ""}>亲手控火 (双丹)</button>
-            <button type="button" class="btn-jade" style="padding:5px 10px;font-size:11px;" data-wb-quick-craft="${rec.id}" ${locked ? "disabled" : ""}>稳成 ×1</button>
-            <button type="button" class="btn-ghost" style="padding:5px 9px;font-size:11px;" data-open-batch-craft="${rec.id}" ${locked ? "disabled" : ""}>批量</button>
-          </div>
-        </div>`;
-      };
-
+      const allAlchRecipes = [
+        RECIPES.healing, RECIPES.spirit, RECIPES.longevity,
+        RECIPES.foundation, RECIPES.golden, RECIPES.nascent, RECIPES.spirit_seed, RECIPES.ascension,
+        (typeof TAIXU_NINE_TURN_RECIPE !== "undefined" ? TAIXU_NINE_TURN_RECIPE : null)
+      ].filter(Boolean);
+      const selRec = typeof getUnifiedAlchemyRecipe === "function" ? getUnifiedAlchemyRecipe(craftMinigame.recipeId) : RECIPES.healing;
+      craftMinigame.recipeId = selRec.id;
+      const outIt = ITEMS[selRec.output] || { name: selRec.name, desc: selRec.desc || "", art: "item_healing_pill" };
+      const lockedCaul = selRec.reqCauldronLv && cauldronLv < selRec.reqCauldronLv;
+      const lockedRealm = selRec.min && rankOf(game.realm) < rankOf(selRec.min);
+      const selLocked = Boolean(lockedCaul || lockedRealm);
+      const selBd = selRec.isTaixuSpecial
+        ? {
+            totalStoneCost: sb.cauldronFreeFee ? 0 : (selRec.baseStoneFee || 20),
+            hasMissing: Object.entries(selRec.inputs || {}).some(([mk, req]) => (game.inventory[mk] || 0) < req)
+          }
+        : computeRecipeCostBreakdown(game, selRec);
+      const cat = typeof getSelectedTaixuCatalyst === "function" ? getSelectedTaixuCatalyst() : { id: "lotus_dew", name: "青莲露引", bandBonus: 7 };
+      const halfBand = ((cat.bandBonus || 0) + (sb.cauldronBandBonus || 0)) * 0.5;
       const quickDrinkPills = ["healing_pill", "spirit_pill", "longevity_pill", "blood_fury_pill"].filter(id => Math.floor(num(game.inventory[id], 0)) > 0);
+      const selMatTags = Object.entries(selRec.inputs || {}).map(([mk, req]) => {
+        const own = Math.floor(num(game.inventory[mk], 0));
+        const lack = Math.max(0, req - own);
+        return `<span class="tag-chip ${lack > 0 ? "" : "done"}">${(ITEMS[mk] && ITEMS[mk].name) || mk} ${own}/${req}</span>${lack > 0 ? `<button type="button" class="mat-source-chip" data-wb-shortage-mat="${mk}" data-wb-shortage-qty="${lack}" data-wb-ret-zone="craft_wing" data-wb-ret-tab="alchemy">补购${lack}份</button>` : ""}`;
+      }).join(" ");
+
       bodyHtml = `
-        ${pf.active ? `
-          <div class="jade-card" style="padding:10px 12px;gap:8px;border-color:rgba(255,226,138,0.62);">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <strong style="font-size:13px;color:#ffe28a;">紫微丹鼎 · 手动控火炼制【${escapeHtml(ITEMS[RECIPES[pf.recipeId].output].name)}】</strong>
-              <button type="button" class="btn-gold" style="padding:6px 16px;font-size:12px;" data-action="wb-strike-pill-fire">凝火收丹 (点击轨道)</button>
-            </div>
-            <canvas id="wb-furnace-mini-canvas" width="560" height="118" style="width:100%;height:auto;border-radius:8px;cursor:pointer;"></canvas>
-          </div>
-        ` : pf.lastResult ? `
-          <div class="jade-card" style="padding:8px 12px;font-size:11.5px;color:#80ffea;border-color:rgba(112,255,230,0.42);">${escapeHtml(pf.lastResult)}</div>
-        ` : ""}
-
-        <div style="font-size:11.5px;color:#ffe89e;font-weight:700;">日常疗伤与延寿丹方（紫微丹鼎 Lv.${cauldronLv}${cauldronLv >= 4 ? " · 控火成丹必附赠回春丹 ×1" : ""}）</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:8px;">
-          ${dailyRecs.map(renderRecipeCard).join("")}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:10.5px;">
+          <span class="tag-chip done">紫微丹鼎 Lv.${cauldronLv}/5${sb.cauldronFreeFee ? " · 灵脉入鼎(免炉火费+温区宽12%)" : ""}</span>
+          <span class="tag-chip ${pc.goldenAcolyte ? "mythic" : ""}">${pc.goldenAcolyte ? "★ 已觉醒：金甲丹童护法" : "控温上品解锁：金甲丹童护法"}</span>
+          <span class="tag-chip ${pg.alchemyHp >= permCaps.alchemyHp ? "done" : ""}">丹体气血 ${pg.alchemyHp}/${permCaps.alchemyHp}</span>
+          <span class="tag-chip">灵石 ${num(game.stones)}</span>
         </div>
 
-        <div style="font-size:11.5px;color:#9de8dc;font-weight:700;margin-top:4px;">破境护劫丹方（渡劫携丹护脉 3 层，亦可直服涨修为）</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:8px;">
-          ${breakRecs.map(renderRecipeCard).join("")}
-        </div>
-
-        ${quickDrinkPills.length > 0 ? `
-          <div class="jade-card" style="padding:9px 12px;gap:6px;">
-            <strong style="font-size:12px;color:#ffe89e;">丹架即服（无需切换抽屉）</strong>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${quickDrinkPills.map(pid => `<button type="button" class="btn-jade" style="padding:5px 11px;font-size:11px;" data-wb-consume-pill="${pid}">服【${ITEMS[pid].name}】(持 ${Math.floor(num(game.inventory[pid], 0))})</button>`).join("")}
+        <div class="wb-split" style="grid-template-columns:1.22fr 0.96fr;align-items:start;">
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="craft-stage-wrap" style="border-radius:10px;overflow:hidden;border:1px solid rgba(216,179,106,0.42);background:#07131a;">
+              <canvas id="craft-minigame-canvas" width="600" height="246" style="width:100%;height:auto;display:block;"></canvas>
+            </div>
+            <div class="jade-card" style="padding:10px 12px;gap:7px;border-color:${craftMinigame.thermalRunning ? "rgba(255,226,138,0.62)" : "rgba(216,179,106,0.28)"};">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div style="flex:1;min-width:180px;">
+                  <strong id="lbl-craft-progress" style="font-size:12.5px;color:#ffe28a;">${craftMinigame.thermalRunning ? `控火炼制中 · ${escapeHtml(selRec.name)}` : `当前丹方：【${escapeHtml(selRec.name)}】 · 丹引【${escapeHtml(cat.name)}】`}</strong>
+                  <div id="lbl-craft-judge" style="font-size:11px;color:#9de8dc;margin-top:2px;">${escapeHtml(craftMinigame.lastJudge)}</div>
+                </div>
+                ${craftMinigame.thermalRunning ? `
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <button type="button" id="btn-craft-fire-hold" class="btn-gold" style="padding:6px 12px;font-size:11.5px;" data-action="craft-fire-hold">按住武火 (空格)</button>
+                    <button type="button" id="btn-craft-vent" class="btn-jade" style="padding:6px 11px;font-size:11.5px;" data-action="craft-vent-steam">启盖泄压 (Q)</button>
+                    <button type="button" id="btn-craft-bellows" class="btn-gold" style="padding:6px 11px;font-size:11.5px;" data-action="craft-fan-bellows">猛扇风箱 (E)</button>
+                    <button type="button" id="btn-craft-fire-toggle" class="btn-ghost ${craftMinigame.heatToggle ? "active-pill" : ""}" style="padding:5px 9px;font-size:11px;" data-action="craft-fire-toggle">${craftMinigame.heatToggle ? "武火常开：开" : "文武切换"}</button>
+                  </div>
+                ` : ""}
+              </div>
+              <div id="lbl-thermal-numeric" style="font-size:10.5px;color:#c7ded8;display:flex;gap:10px;flex-wrap:wrap;">
+                <span>温鼎(${Math.round(32 - halfBand)}–${Math.round(52 + halfBand)}°)：<b>${(craftMinigame.phaseInBand[0] || 0).toFixed(1)}/1.8s</b></span>
+                <span>凝液(${Math.round(52 - halfBand)}–${Math.round(72 + halfBand)}°)：<b>${(craftMinigame.phaseInBand[1] || 0).toFixed(1)}/1.8s</b></span>
+                <span>收火(${Math.round(36 - halfBand)}–${Math.round(56 + halfBand)}°)：<b>${(craftMinigame.phaseInBand[2] || 0).toFixed(1)}/1.8s</b></span>
+              </div>
+              ${!craftMinigame.thermalRunning && typeof TAIXU_CATALYSTS !== "undefined" ? `
+                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:2px;">
+                  ${TAIXU_CATALYSTS.map(ct => `
+                    <button type="button" class="wb-choice-card ${craftMinigame.catalystId === ct.id ? "active" : ""}" style="padding:6px 8px;" data-craft-catalyst="${ct.id}">
+                      <strong style="color:${ct.color};font-size:11px;">${ct.name}</strong>
+                      <span style="font-size:9.5px;color:#cde4df;line-height:1.35;">${ct.desc}</span>
+                    </button>
+                  `).join("")}
+                </div>
+              ` : ""}
             </div>
           </div>
-        ` : ""}
+
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="jade-card" style="padding:10px 12px;gap:7px;">
+              <strong style="font-size:12.5px;color:#ffe89e;">古卷丹方录（择方入鼎）</strong>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:178px;overflow-y:auto;padding-right:2px;">
+                ${allAlchRecipes.map(rc => {
+                  const it = ITEMS[rc.output] || { name: rc.name, art: "item_healing_pill" };
+                  const lk = Boolean((rc.reqCauldronLv && cauldronLv < rc.reqCauldronLv) || (rc.min && rankOf(game.realm) < rankOf(rc.min)));
+                  const active = selRec.id === rc.id;
+                  const ownCnt = rc.isTaixuSpecial ? (pc.pillBatches || 0) : Math.floor(num(game.inventory[rc.output], 0));
+                  return `<button type="button" class="wb-choice-card ${active ? "active" : ""}" style="padding:6px 8px;opacity:${lk ? "0.62" : "1"};" data-wb-select-recipe="${rc.id}">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <img src="${ART[it.art || "item_healing_pill"]}" alt="" style="width:20px;height:20px;object-fit:contain;" />
+                      <strong style="font-size:11px;color:${active ? "#70ffe6" : rc.isTaixuSpecial ? "#ffe28a" : "#f6e7c4"};">${escapeHtml(rc.name)}</strong>
+                    </div>
+                    <span style="font-size:9.5px;color:#9fc4bd;">${lk ? (rc.reqCauldronLv && cauldronLv < rc.reqCauldronLv ? `需丹鼎Lv.${rc.reqCauldronLv}` : `${REALMS[rc.min].name}期启`) : rc.isTaixuSpecial ? `丹体秘方 · 已炼${ownCnt}炉` : `持有 ${ownCnt} · 耗${rc.months || 3}月`}</span>
+                  </button>`;
+                }).join("")}
+              </div>
+              <div style="border-top:1px solid rgba(216,179,106,0.22);padding-top:7px;display:flex;flex-direction:column;gap:5px;">
+                <div style="font-size:11px;color:#dff3ef;line-height:1.45;">${escapeHtml(selRec.desc || outIt.desc || "")}</div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">${selMatTags} <span class="tag-chip">${selBd.totalStoneCost > 0 ? `耗 ${selBd.totalStoneCost} 石` : "灵脉免灵石"}</span></div>
+                <div style="font-size:10px;color:#9de8dc;">亲手控温保底零损药材：凡成1×(+8血) · 上品<b>2×双丹</b>(+24血) · 丹雷<b>2×+1丹</b>(+45血)</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                  <button type="button" class="btn-gold" style="padding:6px 12px;font-size:11.5px;flex:1;" data-action="craft-start-thermal" ${selLocked || craftMinigame.thermalRunning ? "disabled" : ""}>🔥 亲手开炉控温 (冲双丹)</button>
+                  ${!selRec.isTaixuSpecial ? `
+                    <button type="button" class="btn-jade" style="padding:6px 10px;font-size:11.5px;" data-wb-quick-craft="${selRec.id}" ${selLocked || craftMinigame.thermalRunning ? "disabled" : ""}>丹童稳炼×1</button>
+                    <button type="button" class="btn-ghost" style="padding:6px 9px;font-size:11px;" data-open-batch-craft="${selRec.id}" ${selLocked || craftMinigame.thermalRunning ? "disabled" : ""}>批量</button>
+                  ` : ""}
+                </div>
+              </div>
+            </div>
+
+            <div class="jade-card" style="padding:8px 11px;gap:5px;">
+              <strong style="font-size:11.5px;color:#ffe89e;">随身药匣（一键服丹）</strong>
+              ${quickDrinkPills.length > 0 ? `
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  ${quickDrinkPills.map(pid => `<button type="button" class="btn-jade" style="padding:4px 9px;font-size:10.5px;" data-wb-consume-pill="${pid}">服【${ITEMS[pid].name}】×${Math.floor(num(game.inventory[pid], 0))}</button>`).join("")}
+                </div>
+              ` : `<div style="font-size:10.5px;color:#8fb8b1;">药匣暂空，可先开炉炼制回春丹或培元丹。</div>`}
+            </div>
+          </div>
+        </div>
       `;
-    } else if (activeTab === "taixu_alchemy" || activeTab === "taixu_forge") {
-      bodyHtml = `<div id="taixu-craft-dynamic-body">${buildTaixuCraftStageHtml(activeTab === "taixu_forge" ? "forge" : "alchemy")}</div>`;
     } else if (activeTab === "forge") {
-      const slots = [["weapon", "本命佩剑"], ["armor", "护身法衣"], ["ring", "乾坤灵佩"]];
-      const coreCnt = Math.floor(num(game.inventory.core, 0));
-      const fairDisc = currentOmen(game).id === "fair" ? 0.8 : 1.0;
       const forgeLv = getSanctumLevel(game, "sword_forge");
       const showFoundTier = rankOf(game.realm) >= rankOf("foundation");
       const showGoldTier = rankOf(game.realm) >= rankOf("golden");
+      const tgt = typeof getUnifiedAnvilTargetItem === "function" ? getUnifiedAnvilTargetItem() : null;
+      const tgtItem = tgt && tgt.item;
+      const tgtLvl = tgtItem ? Math.max(0, Math.floor(num(tgtItem.lvl, 0))) : 0;
+      const tgtRar = tgtItem ? rarityNum(tgtItem.rarity) : 0;
+      const tgtCol = (RARITIES[tgtRar] || RARITIES[0]).color;
+      const enhCost = tgtItem ? getGearEnhanceCost(game, tgtItem) : 0;
+      const fCost = typeof getTiangongForgeCost === "function" ? getTiangongForgeCost(game) : { stones: 45, core: 1 };
+      const coreCnt = Math.floor(num(game.inventory.core, 0));
+      const maxBlows = typeof getTiangongForgeMaxBlows === "function" ? getTiangongForgeMaxBlows() : 3;
+      const billet = craftMinigame.billet || [1, 2, 2];
+      const preview = computeForgeBlowPreview(billet, craftMinigame.forgeSelSeg, craftMinigame.forgePower, craftMinigame.forgeSpreadDir);
+      const slots = [["weapon", "在身佩剑"], ["armor", "护身法衣"], ["ring", "乾坤灵佩"]];
+      const bagWeapons = (game.gearBag || []).filter(it => it && it.slot === "weapon").slice(0, 4);
+      const schoolRecAffix = game.school === "sword" ? "sword_echo" : game.school === "talisman" ? "thunder_spirit" : "vampiric_edge";
 
       bodyHtml = `
-        <div class="wb-split">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:10.5px;">
+          <span class="tag-chip done">天工剑炉 Lv.${forgeLv}/5（淬炼省 ${Math.round((1 - sb.quenchDiscMult) * 100)}%${sb.forgeExtraBlow ? " · 灵脉入炉+1容错锤" : ""}）</span>
+          <span class="tag-chip ${pc.voidSwordRift ? "mythic" : ""}">${pc.voidSwordRift ? "★ 已铭刻：太初裂空剑痕" : "三锤上品解锁：太初裂空剑痕"}</span>
+          <span class="tag-chip ${pg.alchemyAtk >= permCaps.alchemyAtk ? "done" : ""}">百炼永久攻 ${pg.alchemyAtk}/${permCaps.alchemyAtk}</span>
+          <span class="tag-chip">灵石 ${num(game.stones)} · 妖核 ${coreCnt}</span>
+        </div>
+
+        <div class="wb-split" style="grid-template-columns:1.2fr 0.98fr;align-items:start;">
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:13px;color:var(--gold-bright);">仙装淬炼 · 词条定刻 · 紫气突破（剑炉 Lv.${forgeLv} · 省 ${(forgeLv - 1) * 10}%）</strong>
+            <div class="craft-stage-wrap" style="border-radius:10px;overflow:hidden;border:1px solid rgba(216,179,106,0.42);background:#07131a;">
+              <canvas id="craft-minigame-canvas" width="600" height="246" style="width:100%;height:auto;display:block;cursor:${craftMinigame.forgeActive && !craftMinigame.forgeDone ? "pointer" : "default"};"></canvas>
             </div>
-            ${slots.map(([sl, lbl]) => {
-              const eq = game.equippedGear && game.equippedGear[sl];
-              const eqLvl = eq ? Math.max(0, Math.floor(num(eq.lvl, 0))) : 0;
-              const eqRar = eq ? rarityNum(eq.rarity) : 0;
-              const rarCol = (RARITIES[eqRar] || RARITIES[0]).color;
-              // FIXED: pass (game, eq) in exact signature order!
-              const cost = eq ? getGearEnhanceCost(game, eq) : 0;
-              const effS = eq ? getV6EffectiveGearStats(eq, null) : null;
-              return `<div class="jade-card" style="padding:10px 12px;gap:6px;border-color:${rarCol}55;">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                  <div style="display:flex;align-items:center;gap:8px;">
-                    <img src="${ART[eq && hasOwn(ART, eq.art) ? eq.art : "icon_blade"]}" alt="${lbl}" style="width:32px;height:32px;object-fit:contain;" />
-                    <div>
-                      <strong style="font-size:12.5px;color:${rarCol};">${lbl}：${eq ? `${escapeHtml(eq.name)}${eqLvl > 0 ? ` +${eqLvl}` : ""}` : "未装备"}</strong>
-                      ${effS ? `<div style="font-size:10.5px;color:#9de8dc;">攻${effS.atk} · 血${effS.hp} · 减${effS.dr}${effS.crit ? ` · 暴+${Math.round(effS.crit * 100)}%` : ""}${effS.bonusSword ? ` · 飞剑+${effS.bonusSword}` : ""}</div>` : ""}
-                    </div>
+
+            ${craftMinigame.forgePhase === "quench" ? `
+              <div class="jade-card" style="padding:10px 12px;gap:7px;border-color:rgba(112,255,230,0.62);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    <strong style="font-size:12.5px;color:#70ffe6;">剑坯定形 [${billet.join(" / ")}] → 寒泉淬水收锋！</strong>
+                    <div style="font-size:10.5px;color:#d6eee8;">待青玉游标掠过中央水纹瞬间落剑入池（空格/点击铁砧）！</div>
                   </div>
+                  <button type="button" id="btn-craft-strike" class="btn-gold" style="padding:7px 16px;font-size:12.5px;" data-action="craft-quench-blade">入池淬锋 (空格)</button>
                 </div>
-                ${eq ? getGearAffixDescHtml(eq) : ""}
-                ${eq ? `
-                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">
-                    <button type="button" class="btn-gold" style="padding:5px 10px;font-size:11px;" data-wb-enhance="${sl}" ${eqLvl >= 10 || (game.stones || 0) < cost ? "disabled" : ""}>${eqLvl >= 10 ? "已圆满 +10" : `淬炼 +${eqLvl + 1} (${cost} 石)`}</button>
-                    <button type="button" class="btn-jade" style="padding:5px 9px;font-size:11px;" data-open-batch-enhance="${sl}" ${eqLvl >= 10 ? "disabled" : ""}>多阶淬炼</button>
-                    ${showFoundTier ? `<button type="button" class="btn-ghost" style="padding:5px 9px;font-size:11px;" data-reforge-slot="${sl}">定向刻词条 (35石)</button>` : ""}
-                    ${showGoldTier ? (eqRar >= 5 ? `<span class="tag-chip mythic">★紫气鸿蒙</span>` : `<button type="button" class="btn-ghost" style="padding:5px 9px;font-size:11px;border-color:#ff9eff;color:#ffd6ff;" data-awaken-primordial="${sl}">紫气突破 (120石)</button>`) : ""}
+              </div>
+            ` : craftMinigame.forgeActive && !craftMinigame.forgeDone ? `
+              <div class="jade-card" style="padding:10px 12px;gap:7px;border-color:rgba(255,226,138,0.58);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div>
+                    <strong id="lbl-craft-progress" style="font-size:12px;color:#ffe28a;">【${escapeHtml(craftMinigame.billetName || "青锋初坯")}】余锤 ${Math.max(0, maxBlows - craftMinigame.strikes)}/${maxBlows} · [${billet.join("/")}] → [${preview.next.join("/")}]${preview.overforged ? " ⚠过锻" : ""}</strong>
+                    <div id="lbl-craft-judge" style="font-size:10.5px;color:#9de8dc;">${escapeHtml(craftMinigame.lastJudge)}</div>
                   </div>
-                ` : ""}
-              </div>`;
-            }).join("")}
+                  <button type="button" id="btn-craft-strike" class="btn-gold" style="padding:6px 14px;font-size:12px;" data-action="craft-strike" ${billet[craftMinigame.forgeSelSeg] <= 0 ? "disabled" : ""}>落锤定形 (空格)</button>
+                </div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                  ${TIANGONG_SEG_NAMES.map((sn, i) => `
+                    <button type="button" class="wb-tab-btn ${craftMinigame.forgeSelSeg === i ? "active" : ""}" style="padding:4px 9px;font-size:11px;" data-forge-seg="${i}">${sn}(${billet[i]})</button>
+                  `).join("")}
+                  <button type="button" class="wb-tab-btn ${craftMinigame.forgePower === "light" ? "active" : ""}" style="padding:4px 9px;font-size:11px;" data-forge-power="light">轻锤(-1)</button>
+                  <button type="button" class="wb-tab-btn ${craftMinigame.forgePower === "heavy" ? "active" : ""}" style="padding:4px 9px;font-size:11px;" data-forge-power="heavy">重锤(-2/邻-1)</button>
+                  ${craftMinigame.forgePower === "heavy" && craftMinigame.forgeSelSeg === 1 ? `
+                    <button type="button" class="wb-tab-btn ${craftMinigame.forgeSpreadDir < 0 ? "active" : ""}" style="padding:4px 8px;font-size:10.5px;" data-forge-dir="-1">←传剑根</button>
+                    <button type="button" class="wb-tab-btn ${craftMinigame.forgeSpreadDir > 0 ? "active" : ""}" style="padding:4px 8px;font-size:10.5px;" data-forge-dir="1">传剑尖→</button>
+                  ` : ""}
+                </div>
+              </div>
+            ` : `
+              <div class="jade-card" style="padding:9px 12px;gap:6px;">
+                <div style="font-size:11px;color:#9de8dc;line-height:1.45;">${escapeHtml(craftMinigame.lastJudge)}</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <button type="button" class="btn-gold" style="padding:6px 13px;font-size:11.5px;" data-action="wb-start-tiangong-forge" ${!tgtItem || tgtItem.slot !== "weapon" || coreCnt < fCost.core || (game.stones || 0) < fCost.stones ? "disabled" : ""}>🔨 三锤开锋精锻 (${fCost.stones}石 + 妖核×${fCost.core})</button>
+                  ${coreCnt < fCost.core ? `<button type="button" class="mat-source-chip" data-wb-shortage-mat="core" data-wb-shortage-qty="1" data-wb-ret-zone="craft_wing" data-wb-ret-tab="forge">补购妖核</button>` : ""}
+                  <button type="button" class="btn-ghost" style="padding:5px 10px;font-size:11px;margin-left:auto;" data-action="wb-goto-dojo">赴试剑坪验锋 ▸</button>
+                </div>
+              </div>
+            `}
           </div>
 
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-              <strong style="font-size:13px;color:var(--gold-bright);">本命法宝铸造与升星（E 键太虚剑域）</strong>
-              <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:#9de8dc;cursor:pointer;">
-                <input type="checkbox" data-wb-relic-core-toggle="1" ${v6RelicUseCoreToggle ? "checked" : ""} />
-                <span>妖核抵 30 石 (持 ${coreCnt})</span>
-              </label>
-            </div>
-            ${Object.values(RELICS).map(rel => {
-              const owned = (game.ownedRelics || []).includes(rel.id);
-              const eq = game.loadout && game.loadout.relic === rel.id;
-              const stars = owned ? Math.max(1, Math.floor(num(game.relicStars && game.relicStars[rel.id], 1))) : 0;
-              const craftCost = Math.round(rel.stones * fairDisc);
-              const temper = typeof getRelicTemperCost === "function" ? getRelicTemperCost(game, stars, v6RelicUseCoreToggle) : { finalStones: 85 + stars * 45, applyCore: false };
-              return `<div class="jade-card" style="padding:9px 11px;gap:5px;border-color:${eq ? "rgba(112,255,230,0.65)" : "rgba(216,179,106,0.22)"};">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                  <div style="display:flex;align-items:center;gap:7px;">
-                    <img src="${ART[rel.art]}" alt="${rel.name}" style="width:30px;height:30px;object-fit:contain;" />
-                    <div>
-                      <strong style="font-size:12.5px;color:#ffe89e;">${escapeHtml(rel.name)}${owned ? ` ★${stars}/5` : ""}</strong>
-                      <div style="font-size:10px;color:#80ffea;">主动技【${escapeHtml(rel.activeName)}】· 耗 ${rel.mp} 剑元</div>
-                    </div>
-                  </div>
-                  <div style="display:flex;gap:5px;">
-                    <button type="button" class="${eq ? "btn-ghost" : "btn-jade"}" style="padding:4px 9px;font-size:11px;" data-wb-relic="${rel.id}">${eq ? "佩带中" : owned ? "换佩" : `铸造 (${craftCost}石)`}</button>
-                    ${owned && stars < 5 ? `<button type="button" class="btn-gold" style="padding:4px 9px;font-size:11px;" data-wb-relic-star="${rel.id}" ${(game.stones || 0) < temper.finalStones ? "disabled" : ""}>升★ (${temper.finalStones}石${temper.applyCore ? "+1核" : ""})</button>` : ""}
-                  </div>
+            <div class="jade-card" style="padding:9px 11px;gap:6px;">
+              <strong style="font-size:12px;color:#ffe89e;">择器上砧（点击切换铁砧目标）</strong>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;">
+                ${slots.map(([sl, lbl]) => {
+                  const eq = game.equippedGear && game.equippedGear[sl];
+                  const isSel = Boolean(eq && tgtItem && eq.uid === tgtItem.uid);
+                  const rCol = eq ? (RARITIES[rarityNum(eq.rarity)] || RARITIES[0]).color : "#8fb8b1";
+                  return `<button type="button" class="wb-choice-card ${isSel ? "active" : ""}" style="padding:6px 7px;" data-wb-anvil-uid="${eq ? escapeHtml(eq.uid) : ""}" ${eq ? "" : "disabled"}>
+                    <strong style="font-size:10.5px;color:${rCol};">${lbl}</strong>
+                    <span style="font-size:9.5px;color:#d6eee8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${eq ? `${escapeHtml(eq.name)}${eq.lvl > 0 ? `+${eq.lvl}` : ""}` : "空槽"}</span>
+                  </button>`;
+                }).join("")}
+              </div>
+              ${bagWeapons.length > 0 ? `
+                <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;font-size:10px;color:#9fc4bd;">
+                  <span>行囊兵刃：</span>
+                  ${bagWeapons.map(bw => `<button type="button" class="wb-tab-btn ${tgtItem && tgtItem.uid === bw.uid ? "active" : ""}" style="padding:2px 7px;font-size:10px;" data-wb-anvil-uid="${escapeHtml(bw.uid)}">${escapeHtml(bw.name)}</button>`).join("")}
                 </div>
-                <div style="font-size:10.5px;color:#d6eee8;line-height:1.4;">被动：${escapeHtml(rel.passive)}</div>
-                <div style="font-size:10.5px;color:#9fc4bd;line-height:1.4;">${escapeHtml(rel.activeDesc)}</div>
-              </div>`;
+              ` : ""}
+            </div>
+
+            ${tgtItem ? `
+              <div class="jade-card" style="padding:10px 12px;gap:6px;border-color:${tgtCol}55;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="font-size:12.5px;color:${tgtCol};">${escapeHtml(tgtItem.name)}${tgtLvl > 0 ? ` +${tgtLvl}` : ""}${tgtItem.taixuForged ? " · ★天工开锋" : ""}</strong>
+                  <span class="tag-chip">${tgt && tgt.inBag ? "行囊中" : "在身佩带"}</span>
+                </div>
+                <div style="font-size:10.5px;color:#9de8dc;">${escapeHtml(formatGearStats(tgtItem))}</div>
+                ${getGearAffixDescHtml(tgtItem)}
+                ${tgt && !tgt.inBag ? `
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">
+                    <button type="button" class="btn-gold" style="padding:5px 10px;font-size:11px;" data-wb-enhance="${tgt.slot}" ${tgtLvl >= 10 || (game.stones || 0) < enhCost ? "disabled" : ""}>${tgtLvl >= 10 ? "已圆满 +10" : `灵石速淬 +${tgtLvl + 1} (${enhCost}石)`}</button>
+                    <button type="button" class="btn-jade" style="padding:5px 9px;font-size:11px;" data-open-batch-enhance="${tgt.slot}" ${tgtLvl >= 10 ? "disabled" : ""}>多阶淬炼</button>
+                    ${showGoldTier ? (tgtRar >= 5 ? `<span class="tag-chip mythic">★紫气鸿蒙</span>` : `<button type="button" class="btn-ghost" style="padding:5px 9px;font-size:11px;border-color:#ff9eff;color:#ffd6ff;" data-awaken-primordial="${tgt.slot}">紫气突破 (120石)</button>`) : ""}
+                  </div>
+                  ${showFoundTier ? `
+                    <div style="border-top:1px solid rgba(216,179,106,0.2);padding-top:6px;margin-top:2px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                        <span style="font-size:11px;color:#ffe89e;font-weight:700;">圣品古篆铭刻（35灵石）</span>
+                        <button type="button" class="btn-ghost" style="padding:3px 8px;font-size:10.5px;" data-reforge-slot="${tgt.slot}">开启定向铭刻 ▸</button>
+                      </div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+                        ${SACRED_AFFIXES.map(af => {
+                          const isRec = af.id === schoolRecAffix;
+                          const isCur = tgtItem.affix === af.id;
+                          return `<div style="padding:4px 6px;border-radius:5px;background:rgba(6,16,24,0.72);border:1px solid ${isCur ? "#70ffe6" : isRec ? "rgba(255,226,138,0.55)" : "rgba(216,179,106,0.18)"};font-size:9.5px;color:#cbe2dc;">
+                            <b style="color:${isCur ? "#70ffe6" : isRec ? "#ffe28a" : "#e6d8bc"};">${af.name}${isCur ? " ✓" : isRec ? " ★契合" : ""}</b>
+                            <div style="opacity:0.86;">${af.desc}</div>
+                          </div>`;
+                        }).join("")}
+                      </div>
+                    </div>
+                  ` : `<div style="font-size:10px;color:#8fb8b1;">筑基期解锁圣品古篆词条铭刻 · 金丹期解锁紫气鸿蒙突破。</div>`}
+                ` : `<div style="font-size:10.5px;color:#ffe89e;">该兵刃位于行囊，可直接进行【三锤开锋精锻】，或于行囊穿戴后灵石速淬。</div>`}
+              </div>
+            ` : ""}
+          </div>
+        </div>
+      `;
+    } else if (activeTab === "relic") {
+      // Dedicated Pentagram 5-Star Relic Astrolabe Workspace
+      const coreCnt = Math.floor(num(game.inventory.core, 0));
+      const fairDisc = currentOmen(game).id === "fair" ? 0.8 : 1.0;
+      const relicList = Object.values(RELICS);
+      if (!hasOwn(RELICS, v6ActiveRelicId)) v6ActiveRelicId = (game.loadout && game.loadout.relic) || relicList[0].id;
+      const selRel = RELICS[v6ActiveRelicId];
+      const owned = (game.ownedRelics || []).includes(selRel.id);
+      const eq = game.loadout && game.loadout.relic === selRel.id;
+      const stars = owned ? Math.max(1, Math.floor(num(game.relicStars && game.relicStars[selRel.id], 1))) : 0;
+      const craftCost = Math.round(selRel.stones * fairDisc);
+      const temper = typeof getRelicTemperCost === "function" ? getRelicTemperCost(game, Math.max(1, stars), v6RelicUseCoreToggle) : { finalStones: 85 + stars * 45, applyCore: false };
+      const starTiers = [
+        { lv: 1, title: "★1 初铸器灵", eff: `解锁被动与 E 键太虚剑域【${selRel.activeName}】` },
+        { lv: 2, title: "★2 灵纹初醒", eff: "法宝剑域伤害 +20% · 触发范围与灵威提升" },
+        { lv: 3, title: "★3 剑域共振", eff: "被动数值强化 +35% · 剑域附带高额削韧破势" },
+        { lv: 4, title: "★4 器灵化神", eff: "法宝冷却缩减 -15% · 剑域命中返还剑元" },
+        { lv: 5, title: "★5 鸿蒙至宝", eff: "全效臻极：剑域伤害 +65% · 激活满星天威光环" }
+      ];
+
+      bodyHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${relicList.map(rel => {
+              const rOwn = (game.ownedRelics || []).includes(rel.id);
+              const rSt = rOwn ? Math.max(1, Math.floor(num(game.relicStars && game.relicStars[rel.id], 1))) : 0;
+              const isSel = rel.id === selRel.id;
+              return `<button type="button" class="wb-tab-btn ${isSel ? "active" : ""}" data-wb-relic-inspect="${rel.id}">${escapeHtml(rel.name)}${rOwn ? ` ★${rSt}` : " (未铸)"}</button>`;
             }).join("")}
+          </div>
+          <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:#9de8dc;cursor:pointer;">
+            <input type="checkbox" data-wb-relic-core-toggle="1" ${v6RelicUseCoreToggle ? "checked" : ""} />
+            <span>升星以妖核抵扣 30 石 (持 ${coreCnt} 核 · 灵石 ${num(game.stones)})</span>
+          </label>
+        </div>
+
+        <div class="wb-split" style="grid-template-columns:0.95fr 1.15fr;align-items:stretch;">
+          <div class="jade-card" style="padding:14px;gap:10px;align-items:center;text-align:center;justify-content:center;background:radial-gradient(circle at 50% 42%, rgba(36,96,104,0.34), rgba(6,15,22,0.92));border-color:${eq ? "rgba(112,255,230,0.62)" : "rgba(216,179,106,0.32)"};">
+            <div style="position:relative;width:132px;height:132px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1.5px dashed rgba(226,195,147,0.48);box-shadow:0 0 32px rgba(112,255,230,0.22);">
+              <img src="${ART[selRel.art]}" alt="${escapeHtml(selRel.name)}" style="width:86px;height:86px;object-fit:contain;filter:drop-shadow(0 0 12px rgba(112,255,230,0.5));" />
+            </div>
+            <div>
+              <strong style="font-family:var(--font-serif);font-size:18px;color:#ffe89e;">${escapeHtml(selRel.name)} ${owned ? `★${stars}/5` : "· 待铸"}</strong>
+              <div style="font-size:11.5px;color:#70ffe6;margin-top:3px;">太虚剑域【${escapeHtml(selRel.activeName)}】· 耗 ${selRel.mp} 剑元</div>
+            </div>
+            <div style="font-size:11px;color:#d6eee8;line-height:1.5;"><b>器灵被动：</b>${escapeHtml(selRel.passive)}</div>
+            <div style="font-size:11px;color:#9fc4bd;line-height:1.5;">${escapeHtml(selRel.activeDesc)}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+              <button type="button" class="${eq ? "btn-ghost" : "btn-jade"}" style="padding:7px 14px;font-size:12px;" data-wb-relic="${selRel.id}">${eq ? "✓ 当前佩带中" : owned ? "佩挂为主战法宝" : `铸造法宝 (${craftCost}石)`}</button>
+              ${owned && stars < 5 ? `<button type="button" class="btn-gold" style="padding:7px 14px;font-size:12px;" data-wb-relic-star="${selRel.id}" ${(game.stones || 0) < temper.finalStones ? "disabled" : ""}>晋升 ★${stars + 1} (${temper.finalStones}石${temper.applyCore ? "+1核" : ""})</button>` : ""}
+            </div>
+          </div>
+
+          <div class="jade-card" style="padding:12px 14px;gap:7px;">
+            <strong style="font-size:13px;color:#ffe89e;">五芒星轨升阶谱（★1 → ★5 全程透明质变）</strong>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              ${starTiers.map(st => {
+                const lit = stars >= st.lv;
+                const isNext = owned && stars + 1 === st.lv;
+                return `<div style="padding:7px 10px;border-radius:7px;background:${lit ? "rgba(20,58,64,0.72)" : isNext ? "rgba(44,36,20,0.65)" : "rgba(6,15,22,0.58)"};border:1px solid ${lit ? "rgba(112,255,230,0.55)" : isNext ? "rgba(255,226,138,0.62)" : "rgba(216,179,106,0.18)"};display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div>
+                    <strong style="font-size:11.5px;color:${lit ? "#70ffe6" : isNext ? "#ffe28a" : "#9dbab4"};">${st.title}</strong>
+                    <div style="font-size:10.5px;color:#d6eee8;">${st.eff}</div>
+                  </div>
+                  <span class="tag-chip ${lit ? "done" : isNext ? "mythic" : ""}" style="font-size:9.5px;">${lit ? "已点亮" : isNext ? "下一星" : "待升阶"}</span>
+                </div>`;
+              }).join("")}
+            </div>
           </div>
         </div>
       `;
@@ -983,29 +1309,40 @@
       const activeSyns = typeof getActiveGourdSynergies === "function" ? getActiveGourdSynergies(curSoaks) : [];
       const focusSoak = GOURD_SOAKS[v6GourdHoverSoakId] || GOURD_SOAKS[curSoaks[0]] || GOURD_SOAKS.iron_lotus;
       const willDrop = !curSoaks.includes(focusSoak.id) && curSoaks.length >= maxSoaks ? GOURD_SOAKS[curSoaks[0]] : null;
+      const sipSummaryParts = [
+        "瞬回 34% 气血",
+        ...curSoaks.map(sid => GOURD_SOAKS[sid] ? GOURD_SOAKS[sid].badge : null).filter(Boolean),
+        ...activeSyns.map(s => `★${s.badge}`)
+      ];
 
       bodyHtml = `
+        <div class="jade-card" style="padding:8px 12px;gap:3px;border-color:rgba(112,255,230,0.48);background:rgba(12,38,44,0.82);">
+          <div style="font-size:11px;color:#ffe89e;font-weight:700;">当前一口仙酿实战总效（H 键饮用 · 直接点击下方药案 6 只木碗投材入葫）：</div>
+          <div style="font-size:12px;color:#70ffe6;font-weight:600;">${escapeHtml(sipSummaryParts.join("  +  "))}</div>
+        </div>
+
         <div class="wb-split">
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div class="wb-canvas-card">
-              <canvas id="wb-gourd-canvas" width="460" height="276" style="width:100%;height:auto;display:block;"></canvas>
+              <canvas id="wb-gourd-canvas" width="480" height="276" style="width:100%;height:auto;display:block;cursor:pointer;"></canvas>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 ${(typeof GOURD_PRESETS !== "undefined" ? GOURD_PRESETS : []).map(pr => `
-                  <button type="button" class="btn-ghost" style="padding:4px 9px;font-size:10.5px;" data-wb-gourd-preset="${pr.id}" title="${escapeHtml(pr.note)}">预设：${pr.name}</button>
+                  <button type="button" class="btn-ghost" style="padding:4px 8px;font-size:10.5px;" data-wb-gourd-preset="${pr.id}" title="${escapeHtml(pr.note)}">${pr.name}</button>
                 `).join("")}
               </div>
               <div style="display:flex;gap:5px;">
-                <button type="button" class="btn-jade" style="padding:5px 10px;font-size:11px;" data-action="wb-gourd-refill">免费满酿</button>
-                <button type="button" class="btn-gold" style="padding:5px 10px;font-size:11px;" data-action="wb-gourd-trial">试剑坪试饮</button>
+                <button type="button" class="btn-ghost" style="padding:4px 8px;font-size:10.5px;" data-action="wb-gourd-clear">清槽</button>
+                <button type="button" class="btn-jade" style="padding:5px 9px;font-size:11px;" data-action="wb-gourd-refill">满酿</button>
+                <button type="button" class="btn-gold" style="padding:5px 9px;font-size:11px;" data-action="wb-gourd-trial">试剑坪试饮</button>
               </div>
             </div>
           </div>
 
           <div class="wb-step-pane">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:12.5px;color:#ffe89e;">六味仙葫泡材（已浸 ${curSoaks.length}/${maxSoaks} 槽）</strong>
+              <strong style="font-size:12.5px;color:#ffe89e;">六味泡材（已浸 ${curSoaks.length}/${maxSoaks} 槽）</strong>
               <span style="font-size:10.5px;color:#9de8dc;">丹鼎 Lv.3/5 可扩至 4/5 槽</span>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
@@ -1020,13 +1357,13 @@
             <div class="jade-card" style="padding:8px 10px;gap:4px;font-size:11px;">
               <strong style="color:#ffe28a;">泡材细解：${escapeHtml(focusSoak.name)}</strong>
               <div style="color:#d6eee8;">${escapeHtml(focusSoak.desc)}</div>
-              ${willDrop ? `<div style="color:#ffb4ae;">槽满提示：若装入此味，将顶替最早槽位【${escapeHtml(willDrop.name)}】。</div>` : ""}
+              ${willDrop ? `<div style="color:#ffb4ae;">槽满提示：装入此味将顶替最早槽位【${escapeHtml(willDrop.name)}】。</div>` : ""}
             </div>
           </div>
         </div>
 
         <div class="jade-card" style="padding:10px 12px;gap:7px;">
-          <strong style="font-size:12.5px;color:#ffe89e;">仙酿共鸣秘方（同时浸入两味互补泡材即可在实战饮葫激活！）</strong>
+          <strong style="font-size:12.5px;color:#ffe89e;">六大仙酿共鸣秘方（浸入成对泡材即在实战饮葫触发！）</strong>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:7px;">
             ${(typeof GOURD_SYNERGIES !== "undefined" ? GOURD_SYNERGIES : []).map(syn => {
               const lit = activeSyns.some(x => x.id === syn.id);
@@ -1044,39 +1381,62 @@
       `;
     } else if (activeTab === "jade") {
       const allCollected = isAllDaoLawsCollected(game);
-      const cost = currentOmen(game).id === "fair" ? 48 : 60;
-      const rerolls = getSanctumLevel(game, "scripture_hall") >= 4 ? 1 : 0;
-      const selIdx = (typeof SanctumStage !== "undefined" ? SanctumStage.state.jade.selectedIdx : 0) || 0;
+      const prices = typeof SanctumStage !== "undefined" ? SanctumStage.getJadePrices(game) : { windowCost: 20, remainCost: 40, fullCost: 60, fair: false };
+      const ws = game.jadeDeskWindowState || null;
+      const selIdx = ws ? ws.stoneIdx : ((typeof SanctumStage !== "undefined" ? SanctumStage.state.jade.selectedIdx : 0) || 0);
       const selBoulder = (typeof JADE_BOULDER_TYPES !== "undefined" && JADE_BOULDER_TYPES[selIdx]) || { name: "青霄剑纹石", origin: "青云剑崖", veinDesc: "", tendency: "", veinCol: "#70ffe6" };
+      const gradeBadge = ws
+        ? (ws.grade === "imperial_violet" ? "★ 帝王紫髓（补款悟法则额外赠 +1 免费换韵！）"
+          : ws.grade === "ice_emerald" ? "✦ 冰种灵翠（玉髓澄澈，适宜补款解髓悟法则）"
+          : "◇ 裂纹伴生矿（推荐免费雕琢收材：妖核×1 + 凝气草×2 + 灵露×1）")
+        : "";
 
       bodyHtml = `
         <div class="wb-canvas-card">
-          <canvas id="wb-jade-canvas" width="560" height="248" style="width:100%;height:auto;display:block;cursor:crosshair;"></canvas>
+          <canvas id="wb-jade-canvas" width="580" height="256" style="width:100%;height:auto;display:block;cursor:crosshair;"></canvas>
         </div>
 
         <div class="wb-split">
           <div class="jade-card" style="padding:10px 12px;gap:6px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span class="tag-chip ${allCollected ? "mythic" : "done"}">大道法则：${(game.laws || []).length} / ${Object.keys(DAO_LAWS).length}</span>
-              <span class="tag-chip">已剖玉 ${num(game.jadeCuts)} 次</span>
+              <span class="tag-chip">持有灵石 ${num(game.stones)} · 已剖玉 ${num(game.jadeCuts)} 次</span>
             </div>
             <div id="wb-jade-selected-info">
-              <strong style="color:${selBoulder.veinCol};font-size:13.5px;">当前选中：${selBoulder.name}（${selBoulder.origin}）</strong>
-              <div style="font-size:11px;color:#d6eee8;margin-top:2px;">${selBoulder.veinDesc} · ${selBoulder.tendency}</div>
+              <strong style="color:${selBoulder.veinCol};font-size:13.5px;">${ws ? `已开天窗：${selBoulder.name}` : `当前选中：${selBoulder.name}（${selBoulder.origin}）`}</strong>
+              <div style="font-size:11px;color:#d6eee8;margin-top:2px;">${ws ? gradeBadge : `${selBoulder.veinDesc} · ${selBoulder.tendency}`}</div>
             </div>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">
-              ${(typeof JADE_BOULDER_TYPES !== "undefined" ? JADE_BOULDER_TYPES : []).map((jb, i) => `
-                <button type="button" class="wb-tab-btn ${selIdx === i ? "active" : ""}" style="padding:4px 10px;font-size:11px;" data-wb-pick-jade="${i}">${jb.name}</button>
-              `).join("")}
-            </div>
+            ${!ws ? `
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">
+                ${(typeof JADE_BOULDER_TYPES !== "undefined" ? JADE_BOULDER_TYPES : []).map((jb, i) => `
+                  <button type="button" class="wb-tab-btn ${selIdx === i ? "active" : ""}" style="padding:4px 10px;font-size:11px;" data-wb-pick-jade="${i}">${jb.name}</button>
+                `).join("")}
+              </div>
+            ` : ""}
           </div>
 
           <div class="jade-card" style="padding:10px 12px;gap:7px;justify-content:space-between;">
-            <div style="font-size:11px;color:#cbe2dc;line-height:1.55;">
-              ① 移动鼠标以黄铜灵灯照透三枚原石，观其石脉灵晕；<br/>
-              ② 在所选原石上<b>拖划剑痕</b>或点击下方按钮落剑剖髓（扣 <b>${cost} 灵石</b>${currentOmen(game).id === "fair" ? " · 仙市八折" : ""}并即刻存档，法则三选一将顺应石脉流派${rerolls > 0 ? "，藏经阁 Lv.4 享重掷" : ""}）。
-            </div>
-            <button type="button" class="btn-gold" style="padding:9px 16px;font-size:13px;" data-action="wb-cut-jade" ${allCollected || (game.stones || 0) < cost ? "disabled" : ""}>${allCollected ? "十五大道法则已全数参悟" : `落剑剖玉（消耗 ${cost} 灵石 · 持有 ${num(game.stones)}）`}</button>
+            ${ws ? `
+              <div style="font-size:11px;color:#ffe89e;line-height:1.55;">
+                <b>天窗已开（已付 ${ws.paidWindow} 石并存档）：</b><br/>
+                • 若看好内蕴紫髓/冰翠，可补尾款 <b>${ws.remainCut} 灵石</b> 一剑解髓参悟三选一法则；<br/>
+                • 若见裂纹伴生矿，可直接<b>免费雕琢成材</b>止损收料！
+              </div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                <button type="button" class="btn-gold" style="padding:8px 14px;font-size:12px;flex:1;" data-action="wb-jade-finish-window" ${(game.stones || 0) < ws.remainCut ? "disabled" : ""}>补尾款 (${ws.remainCut}石) 断玉悟法则</button>
+                <button type="button" class="btn-jade" style="padding:8px 13px;font-size:12px;" data-action="wb-jade-salvage">见好就收 · 免费雕琢成材</button>
+              </div>
+            ` : `
+              <div style="font-size:11px;color:#cbe2dc;line-height:1.55;">
+                <b>两步相玉法${prices.fair ? "（万宝吉日八折）" : ""}：</b><br/>
+                ① <b>${prices.windowCost} 灵石擦石开窗</b>（立即存档验明紫髓/冰翠/伴生矿，再决定补 ${prices.remainCost} 石切法则或免费雕琢保底材料）；<br/>
+                ② 或直接 <b>${prices.fullCost} 灵石</b> 一剑断玉（亦可在石面划剑直切）。
+              </div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                <button type="button" class="btn-jade" style="padding:8px 13px;font-size:12px;flex:1;" data-action="wb-jade-window" ${allCollected || (game.stones || 0) < prices.windowCost ? "disabled" : ""}>擦石开窗验髓 (${prices.windowCost}石)</button>
+                <button type="button" class="btn-gold" style="padding:8px 13px;font-size:12px;flex:1;" data-action="wb-cut-jade" ${allCollected || (game.stones || 0) < prices.fullCost ? "disabled" : ""}>全额一剑断玉 (${prices.fullCost}石)</button>
+              </div>
+            `}
           </div>
         </div>
       `;
@@ -1088,23 +1448,22 @@
         <div class="wb-header">
           <div>
             <span class="cinnabar-seal">左廊 · 百工院</span>
-            <h2 style="font-family:var(--font-serif);font-size:19px;color:var(--gold-bright);margin-top:3px;">丹鼎控火 · 太虚炼丹 · 剑炉法宝 · 实体手锻 · 仙葫共鸣 · 灵灯切玉</h2>
+            <h2 style="font-family:var(--font-serif);font-size:19px;color:var(--gold-bright);margin-top:3px;">紫微丹房 · 天工剑炉 · 本命法宝 · 九转仙葫 · 相玉赌石</h2>
           </div>
           <button type="button" class="btn-ghost" data-modal-close="1">收卷 ✕</button>
         </div>
         <div class="wb-tabs">
-          <button type="button" class="wb-tab-btn ${activeTab === "alchemy" ? "active" : ""}" data-craft-wing-tab="alchemy">紫微丹鼎</button>
-          <button type="button" class="wb-tab-btn ${activeTab === "taixu_alchemy" ? "active" : ""}" data-craft-wing-tab="taixu_alchemy">太虚控温</button>
-          <button type="button" class="wb-tab-btn ${activeTab === "forge" ? "active" : ""}" data-craft-wing-tab="forge">剑炉与法宝</button>
-          <button type="button" class="wb-tab-btn ${activeTab === "taixu_forge" ? "active" : ""}" data-craft-wing-tab="taixu_forge">太虚手锻</button>
+          <button type="button" class="wb-tab-btn ${activeTab === "alchemy" ? "active" : ""}" data-craft-wing-tab="alchemy">紫微丹房</button>
+          <button type="button" class="wb-tab-btn ${activeTab === "forge" ? "active" : ""}" data-craft-wing-tab="forge">天工剑炉</button>
+          <button type="button" class="wb-tab-btn ${activeTab === "relic" ? "active" : ""}" data-craft-wing-tab="relic">本命法宝</button>
           <button type="button" class="wb-tab-btn ${activeTab === "gourd" ? "active" : ""}" data-craft-wing-tab="gourd">九转仙葫</button>
-          <button type="button" class="wb-tab-btn ${activeTab === "jade" ? "active" : ""}" data-craft-wing-tab="jade">灵灯切玉</button>
+          <button type="button" class="wb-tab-btn ${activeTab === "jade" ? "active" : ""}" data-craft-wing-tab="jade">相玉赌石</button>
         </div>
         ${bodyHtml}
       </div>
-    `, true, { kind: activeTab === "taixu_alchemy" || activeTab === "taixu_forge" ? "taixu_craft" : "sanctum_workbench" });
+    `, true, { kind: activeTab === "alchemy" || activeTab === "forge" ? "taixu_craft" : "sanctum_workbench" });
 
-    if (activeTab === "taixu_alchemy" || activeTab === "taixu_forge") {
+    if (activeTab === "alchemy" || activeTab === "forge") {
       renderCraftMinigameCanvas(0.016);
     }
   }
@@ -1128,20 +1487,44 @@
       const activeLaws = (game.laws || []).map(id => DAO_LAWS[id]).filter(Boolean);
       const activeSyns = typeof SYNERGIES !== "undefined" ? SYNERGIES.filter(syn => syn.active(game)) : [];
 
+      const computeBuildAxes = (cfg) => {
+        const sch = (cfg && cfg.school) || game.school;
+        const wf = (cfg && cfg.weaponForm) || game.weaponForm || "sword";
+        const stId = (cfg && cfg.stance) || ((SWORD_STANCES[arena.stanceIdx] && SWORD_STANCES[arena.stanceIdx].id) || "orbit");
+        const atk = Math.min(100, 56 + (sch === "sword" ? 20 : sch === "talisman" ? 14 : 10) + (wf === "spear" ? 12 : 6) + (stId === "summit" ? 10 : 0));
+        const surv = Math.min(100, 52 + (sch === "alchemy" ? 24 : 10) + (stId === "orbit" ? 16 : 6) + (cfg && cfg.relic === "jade_seal" ? 10 : 0));
+        const brk = Math.min(100, 50 + (wf === "spear" ? 24 : wf === "sword" ? 14 : 10) + (cfg && cfg.seqEnabled ? 14 : 0));
+        const mob = Math.min(100, 54 + (wf === "chakram" ? 24 : wf === "sword" ? 14 : 8) + (stId === "dragons" ? 12 : 0));
+        const sust = Math.min(100, 50 + (sch === "alchemy" ? 24 : sch === "talisman" ? 14 : 8) + (cfg && cfg.relic === "soul_lamp" ? 12 : 0));
+        return [
+          { lbl: "攻击", v: atk, col: "#ff9e78" },
+          { lbl: "生存", v: surv, col: "#70ffe6" },
+          { lbl: "破势", v: brk, col: "#ffe28a" },
+          { lbl: "机动", v: mob, col: "#80ecff" },
+          { lbl: "续航", v: sust, col: "#c7a6ff" }
+        ];
+      };
       const renderDraftCard = (slotKey, title) => {
         const d = drafts[slotKey];
         const stName = d && SWORD_STANCES.find(x => x.id === d.stance)?.name;
+        const axes = d ? computeBuildAxes(d) : null;
         return `<div class="jade-card" style="padding:10px 12px;gap:6px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <strong style="font-size:13px;color:#ffe89e;">${title}</strong>
             <span class="tag-chip ${d ? "done" : ""}">${d ? (SCHOOLS[d.school] ? SCHOOLS[d.school].name : d.school) : "未录方案"}</span>
           </div>
           ${d ? `
-            <div style="font-size:11px;color:#cfe6e0;line-height:1.5;">
+            <div style="font-size:10.5px;color:#cfe6e0;line-height:1.45;">
               宗派：${escapeHtml((SCHOOLS[d.school] && SCHOOLS[d.school].name) || d.school)} · 剑阵：${escapeHtml(stName || d.stance)} · 器型：${escapeHtml((WEAPON_ARSENAL_SPECS[d.weaponForm || "sword"]?.short) || "剑")} · 法宝：${escapeHtml(d.relic && RELICS[d.relic] ? RELICS[d.relic].name : "无")}
             </div>
-          ` : `<div style="font-size:11px;color:#8fb8b1;">可将当前宗派、功法槽、剑阵姿态、器型与法宝录入此册，方便双案秒切对照。</div>`}
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:2px;">
+              ${axes.map(ax => `<div style="font-size:9.5px;color:#b8d7d0;text-align:center;">
+                <div>${ax.lbl} <b style="color:${ax.col};">${ax.v}</b></div>
+                <div style="height:4px;border-radius:2px;background:rgba(255,255,255,0.1);overflow:hidden;margin-top:2px;"><div style="width:${ax.v}%;height:100%;background:${ax.col};"></div></div>
+              </div>`).join("")}
+            </div>
+          ` : `<div style="font-size:11px;color:#8fb8b1;">可将当前宗派、功法槽、剑阵姿态、器型与法宝录入此册，直观对照五维战力并秒切。</div>`}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
             <button type="button" class="btn-ghost" style="padding:4px 9px;font-size:11px;" data-build-save="${slotKey}">录入当前构筑</button>
             ${d ? `<button type="button" class="btn-jade" style="padding:4px 9px;font-size:11px;" data-build-apply="${slotKey}">切换此方案</button>` : ""}
           </div>
@@ -1193,6 +1576,27 @@
             ${Object.values(WEAPON_ARSENAL_SPECS).map(wf => `
               <button type="button" class="wb-tab-btn ${(game.weaponForm || "sword") === wf.id ? "active" : ""}" style="padding:5px 11px;font-size:11.5px;" data-wb-weapon-form="${wf.id}">${wf.name} · ${wf.badge}</button>
             `).join("")}
+          </div>
+        ` : ""}
+
+        ${showGold ? `
+          <div class="jade-card" style="padding:9px 12px;gap:7px;border-color:rgba(255,226,138,0.42);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:12px;color:#ffe89e;">太初四段连招阁内快编（点击任意段位直接轮换剑/枪/轮招式）</strong>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button type="button" class="${curSeq.enabled ? "btn-gold" : "btn-ghost"}" style="padding:3px 9px;font-size:10.5px;" data-action="wb-seq-toggle">${curSeq.enabled ? "✓ 创招谱生效中" : "启用自创四段谱"}</button>
+                ${(typeof COMBO_SEQ_PRESETS !== "undefined" ? COMBO_SEQ_PRESETS : []).map(pr => `<button type="button" class="btn-ghost" style="padding:3px 8px;font-size:10px;" data-wb-seq-preset="${pr.id}">${pr.name.replace(/^[^\s]+\s*/, "")}</button>`).join("")}
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;">
+              ${(curSeq.slots || []).map((modId, idx) => {
+                const mod = (typeof COMBO_SEQ_MODULES !== "undefined" && COMBO_SEQ_MODULES[modId]) || { short: modId, color: "#ffe89e", desc: "" };
+                return `<button type="button" class="wb-choice-card ${curSeq.enabled ? "active" : ""}" style="padding:6px 8px;" data-wb-seq-step="${idx}">
+                  <strong style="font-size:11px;color:${mod.color};">第${idx + 1}段 · ${escapeHtml(mod.short)}</strong>
+                  <span style="font-size:9.5px;color:#c7ded8;line-height:1.35;">${escapeHtml(mod.desc)}</span>
+                </button>`;
+              }).join("")}
+            </div>
           </div>
         ` : ""}
 
@@ -1261,21 +1665,38 @@
       const fairDisc = (currentOmen(game).id === "fair" ? 0.8 : 1.0) * (ks.mode === "righteous" ? 0.9 : 1.0);
       const karmaSpecials = typeof getKarmaMarketSpecials === "function" ? getKarmaMarketSpecials(game) : [];
       const matsBuyable = ["herb", "dew", "core", "jade", "lotus"];
+      const retCtxMat = v6ShortageReturnCtx && ITEMS[v6ShortageReturnCtx.matId];
+      const retQty = Math.max(1, Math.floor(num(v6ShortageReturnCtx && v6ShortageReturnCtx.qty, 1)));
+      const retUnitP = retCtxMat ? Math.max(4, Math.round((retCtxMat.buy || 12) * fairDisc)) : 12;
+      const retTotalP = retUnitP * retQty;
+      const karmaPct = Math.max(0, Math.min(100, Math.round(((num(game.karmaScore, 0) + 100) / 200) * 100)));
       const retBanner = v6ShortageReturnCtx ? `
-        <div class="jade-card" style="padding:8px 12px;flex-direction:row;justify-content:space-between;align-items:center;border-color:rgba(112,255,230,0.55);">
-          <span style="font-size:11.5px;color:#80ffea;">缺料补齐追踪：正在补购【${escapeHtml((ITEMS[v6ShortageReturnCtx.matId] && ITEMS[v6ShortageReturnCtx.matId].name) || v6ShortageReturnCtx.matId)}】</span>
-          <button type="button" class="btn-gold" style="padding:4px 10px;font-size:11px;" data-action="wb-return-from-shortage">购齐并返回原工坊</button>
+        <div class="jade-card" style="padding:8px 12px;flex-direction:row;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-color:rgba(112,255,230,0.62);">
+          <span style="font-size:11.5px;color:#80ffea;">缺料快捷补齐：缺【${escapeHtml((retCtxMat && retCtxMat.name) || v6ShortageReturnCtx.matId)}】×${retQty}（总计 ${retTotalP} 灵石）</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-gold" style="padding:4px 11px;font-size:11px;" data-action="wb-autofill-shortage" ${(game.stones || 0) < retTotalP ? "disabled" : ""}>一键精确买齐 ${retQty} 份并返回 (${retTotalP}石)</button>
+            <button type="button" class="btn-ghost" style="padding:4px 9px;font-size:11px;" data-action="wb-return-from-shortage">直接返回原工坊</button>
+          </div>
         </div>
       ` : "";
 
       bodyHtml = `
         ${retBanner}
 
-        <!-- Restored Karma Exclusive Pavilion / Black Market! -->
+        <!-- Karma Alignment Gauge (-100 .. +100) & Exclusive Pavilion / Black Market -->
         <div class="jade-card" style="padding:10px 12px;gap:7px;border-color:${ks.mode === "demonic" ? "rgba(255,96,104,0.55)" : ks.mode === "righteous" ? "rgba(112,255,230,0.52)" : "rgba(216,179,106,0.34)"};">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong style="font-size:13px;color:${ks.color};">${ks.mode === "righteous" ? "太清仙珍阁 · 清虚正道特供（全场九折）" : ks.mode === "demonic" ? "赤渊魔道黑市 · 血煞禁货特供" : "云岚因果秘阁（正魔道心 ±25 解封专属奇珍）"}</strong>
-            <span class="tag-chip ${ks.mode === "demonic" ? "mythic" : "done"}">${ks.label} · 灵石 ${num(game.stones)}</span>
+            <span class="tag-chip ${ks.mode === "demonic" ? "mythic" : "done"}">因果 ${Math.round(num(game.karmaScore, 0))} · ${ks.label} · 灵石 ${num(game.stones)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:10px;color:#9fc4bd;">
+            <span style="color:#ff8b8b;">-100 魔道(≤-25开黑市)</span>
+            <div style="position:relative;flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#8f242c 0%,#2d3c44 50%,#2d8c7c 100%);">
+              <span style="position:absolute;left:37.5%;top:-2px;bottom:-2px;width:1px;background:rgba(255,150,150,0.65);"></span>
+              <span style="position:absolute;left:62.5%;top:-2px;bottom:-2px;width:1px;background:rgba(112,255,230,0.65);"></span>
+              <span style="position:absolute;left:${karmaPct}%;top:-3px;width:10px;height:14px;transform:translateX(-50%);border-radius:3px;background:#ffe89e;border:1px solid #08141c;"></span>
+            </div>
+            <span style="color:#70ffe6;">+100 正道(≥+25九折)</span>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:7px;">
             ${karmaSpecials.map(sp => {
@@ -1349,7 +1770,14 @@
                   ${formatDeltaChip("血", itS.hp - eqS.hp)}
                   ${formatDeltaChip("减", itS.dr - eqS.dr)}
                 </div>
-                <button type="button" class="btn-jade" style="padding:5px 10px;font-size:11px;margin-top:auto;" data-wb-buy-gear="${i}" ${(game.stones || 0) < p ? "disabled" : ""}>购入 (${p} 灵石)</button>
+                <div style="display:flex;gap:5px;margin-top:auto;">
+                  <button type="button" class="btn-jade" style="flex:1;padding:5px 8px;font-size:11px;" data-wb-buy-gear="${i}" ${(game.stones || 0) < p ? "disabled" : ""}>购入 (${p}石)</button>
+                  ${eqSame && !eqSame.locked ? (() => {
+                    const rebate = Math.max(5, Math.floor(num(eqSame.sell, 10)));
+                    const netP = Math.max(10, p - rebate);
+                    return `<button type="button" class="btn-gold" style="flex:1;padding:5px 8px;font-size:10.5px;" data-wb-tradein-gear="${i}" ${(game.stones || 0) < netP ? "disabled" : ""} title="自动熔炼旧装抵扣 ${rebate} 灵石并直接换穿">折旧换穿 (${netP}石)</button>`;
+                  })() : ""}
+                </div>
               </div>`;
             }).join("")}
           </div>
@@ -1365,7 +1793,8 @@
       const claimStars = Math.round((ex.bankedStars || 0) * (sb.expMult >= 1.4 ? 1.5 : 1));
       const perCycleStones = activeNodes.reduce((s, nd) => s + computeExpeditionNodeCycleStones(game, nd), 0);
       const vaultEmpty = ex.bankedStones <= 0 && ex.bankedStars <= 0;
-      const stoneFillPct = Math.min(100, Math.round(((ex.bankedStones || 0) / EXPEDITION_BANKED_STONES_CAP) * 100));
+      const stonesCap = typeof getExpeditionBankedStonesCap === "function" ? getExpeditionBankedStonesCap(game) : EXPEDITION_BANKED_STONES_CAP;
+      const stoneFillPct = Math.min(100, Math.round(((ex.bankedStones || 0) / stonesCap) * 100));
 
       if (!EXPEDITION_NODES.some(n => n.id === v6ActiveExpNodeId)) v6ActiveExpNodeId = EXPEDITION_NODES[0].id;
       const selNode = EXPEDITION_NODES.find(n => n.id === v6ActiveExpNodeId) || EXPEDITION_NODES[0];
@@ -1373,33 +1802,36 @@
       const selSyn = getExpeditionNodeStageSynergy(game, selNode.id);
       const selCyc = computeExpeditionNodeCycleStones(game, selNode);
 
-      // Coordinates pinned directly onto the mountain ranges of `ui_workbench_council_map.webp`
+      // V7.2 FIXED Exact EXPEDITION_NODES coordinates pinned onto mountain ranges of ui_workbench_council_map.webp!
       const mapCoords = {
-        qinglan:  { left: "22%", top: "64%" },
-        qingyun:  { left: "34%", top: "34%" },
-        zhaoying: { left: "58%", top: "68%" },
-        swordtomb:{ left: "76%", top: "54%" },
-        jiuxiao:  { left: "55%", top: "26%" }
+        qinglan_vein:  { left: "20%", top: "66%", x: 20, y: 66 },
+        qingyun_peak:  { left: "42%", top: "34%", x: 42, y: 34 },
+        zhaoying_lake: { left: "64%", top: "66%", x: 64, y: 66 },
+        suoyao_altar:  { left: "80%", top: "38%", x: 80, y: 38 },
+        jiuxiao_sky:   { left: "54%", top: "18%", x: 54, y: 18 }
       };
 
       bodyHtml = `
         <div class="wb-split">
           <div class="wb-map-board">
             <img src="${ART.ui_workbench_council_map}" alt="九州灵脉舆图" />
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;">
+              <polyline points="20,66 42,34 64,66 80,38 54,18 42,34" fill="none" stroke="rgba(112,255,230,0.42)" stroke-width="0.65" stroke-dasharray="2 1.6" />
+            </svg>
             ${EXPEDITION_NODES.map(nd => {
               const coord = mapCoords[nd.id] || { left: "50%", top: "50%" };
               const hid = (ex.assignments && ex.assignments[nd.id]) || "";
               const hero = GARRISON_ROSTER.find(h => h.id === hid);
               const isSel = nd.id === selNode.id;
               const cyc = computeExpeditionNodeCycleStones(game, nd);
-              return `<button type="button" class="wb-map-pin ${isSel ? "selected" : ""} ${hero ? "occupied" : ""}" style="left:${coord.left};top:${coord.top};" data-wb-exp-pin="${nd.id}">
+              return `<button type="button" class="wb-map-pin ${isSel ? "selected" : ""} ${hero ? "occupied" : ""}" style="left:${coord.left};top:${coord.top};z-index:2;" data-wb-exp-pin="${nd.id}">
                 <span class="wb-pin-dot"></span>
                 <span class="wb-pin-label">${escapeHtml(nd.name.replace(/·.*/, "").trim())}</span>
                 <span class="wb-pin-sub">${hero ? `${escapeHtml(hero.name)} +${cyc}石` : "待驻防"}</span>
               </button>`;
             }).join("")}
             <div class="wb-map-footer">
-              驻防 ${activeNodes.length}/5 灵脉 · 实产 <b>+${perCycleStones} 石 / ${EXPEDITION_YIELD_SEC}秒</b>（仅秘境交战推进 · 25% 共检星魄）
+              驻防 ${activeNodes.length}/5 灵脉 · 实产 <b>+${perCycleStones} 石 / ${EXPEDITION_YIELD_SEC}秒</b>（仅秘境交战推进）
             </div>
           </div>
 
@@ -1410,7 +1842,7 @@
                 <div class="wb-ledger-cell"><span>折算入库</span><strong style="color:#70ffe6;">${claimStones} 石 · ${claimStars} 星</strong></div>
               </div>
               <div style="font-size:10.5px;color:#b8d7d0;">
-                军资宝库仓容 (${num(ex.bankedStones)}/${EXPEDITION_BANKED_STONES_CAP} 灵石)
+                军资宝库仓容 (${num(ex.bankedStones)}/${stonesCap} 灵石${stonesCap > EXPEDITION_BANKED_STONES_CAP ? " · 金甲丹童扩容" : ""})
                 <div class="wb-prosperity-track" style="margin-top:4px;"><div class="wb-prosperity-fill" style="width:${stoneFillPct}%;"></div></div>
               </div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
@@ -1425,17 +1857,17 @@
           </div>
         </div>
 
-        <!-- Stylized Companion Dispatch Roster for the Selected Map Node (Zero Native <select>!) -->
+        <!-- Stylized Companion Dispatch Roster with 5 Unique Garrison Hero Specialties -->
         <div class="jade-card" style="padding:11px 13px;gap:8px;border-color:rgba(112,255,230,0.42);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div>
               <strong style="font-size:14px;color:var(--gold-bright);">当前驻点：${escapeHtml(selNode.name)}</strong>
               <span class="tag-chip ${selSyn.tier === "full_star" ? "mythic" : selSyn.tier === "cleared" ? "done" : ""}" style="margin-left:6px;">${escapeHtml(selSyn.label)}</span>
-              <span style="font-size:11px;color:#9de8dc;margin-left:8px;">每周期实产：<b>+${selCyc} 灵石</b>（基础 ${selNode.stoneRate} × 0.35 × 共鸣）</span>
+              <span style="font-size:11px;color:#9de8dc;margin-left:8px;">每周期实产：<b>+${selCyc} 灵石</b></span>
             </div>
             ${selHeroId ? `<button type="button" class="btn-ghost" style="padding:4px 10px;font-size:11px;" data-recall-exp-node="${selNode.id}">撤回此点守将</button>` : ""}
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:7px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:7px;">
             ${GARRISON_ROSTER.map(h => {
               const unlocked = isGarrisonHeroUnlocked(game, h.id);
               const isHere = selHeroId === h.id;
@@ -1446,9 +1878,10 @@
                   <img src="${ART[artKey]}" alt="${h.name}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
                   <div style="min-width:0;">
                     <strong style="font-size:12px;color:${isHere ? "#70ffe6" : "#ffe89e"};">${escapeHtml(h.name)}</strong>
-                    <div style="font-size:10px;color:${!unlocked ? "#ff9e9b" : other ? "#ffd166" : "#9fc4bd"};">${!unlocked ? "尚未结缘" : isHere ? "✓ 镇守本脉" : other ? `调防自：${other.name.replace(/·.*/, "").trim()}` : `${h.role} · 空闲`}</div>
+                    <div style="font-size:10px;color:${!unlocked ? "#ff9e9b" : other ? "#ffd166" : "#9fc4bd"};">${!unlocked ? "尚未结缘" : isHere ? "✓ 镇守本脉" : other ? `一键调防自：${other.name.replace(/·.*/, "").trim()}` : "空闲可派"}</div>
                   </div>
                 </div>
+                <div style="font-size:9.5px;color:#80ecff;line-height:1.35;margin-top:2px;">特长：${escapeHtml(h.specialty || h.role)}</div>
               </button>`;
             }).join("")}
           </div>
@@ -1577,82 +2010,119 @@
     const stories = typeof getAvailableCompanionStories === "function" ? getAvailableCompanionStories(game, { npcId: nid }) : [];
     const greetLine = typeof getCompanionDynamicGreeting === "function" ? getCompanionDynamicGreeting(game, nid) : (ks.mode === "demonic" ? kp.demonQuote : kp.rightQuote);
 
-    // Bespoke interactive sub-panels for Shen, Lu, Yan!
+    // V7.2 Bespoke Multi-Step Interactive Panels for Shen (3x3 Sachet), Lu (5-Layer Star Map & Mountain Banner), Yan (5-Archetype 0.75x Slow-Mo Mirror)!
     let rightPaneHtml = "";
     if (v6ActiveFriendsSubView === "shen_apoth" && nid === "shen") {
+      const pSpec = V72_SHEN_PRIMARIES.find(x => x.id === v72ShenPrimary) || V72_SHEN_PRIMARIES[0];
+      const hSpec = V72_SHEN_HELPERS.find(x => x.id === v72ShenHelper) || V72_SHEN_HELPERS[0];
+      const nextStg = STAGES[Math.min(STAGES.length - 1, Math.max(0, rankOf(game.realm)))] || STAGES[0];
       rightPaneHtml = `
         <div class="jade-card" style="padding:11px 13px;gap:8px;border-color:rgba(112,255,230,0.52);">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:13.5px;color:#70ffe6;">沈清禾 · 药庐分药案（择一药方调配）</strong>
+            <strong style="font-size:13.5px;color:#70ffe6;">沈清禾 · 青囊君臣配药匣（9 种辨证香囊）</strong>
             <button type="button" class="btn-ghost" style="padding:3px 8px;font-size:10.5px;" data-friend-subview="main">返回</button>
           </div>
-          <div style="font-size:11px;color:#c7ded8;">当前药囊：回春丹 ×${Math.floor(num(game.inventory.healing_pill, 0))} · 凝气草 ×${Math.floor(num(game.inventory.herb, 0))} · 晨曦灵露 ×${Math.floor(num(game.inventory.dew, 0))}（以下调方绝不扣减你的成品丹药）</div>
-          ${(typeof SANCTUM_SHEN_PRESCRIPTIONS !== "undefined" ? SANCTUM_SHEN_PRESCRIPTIONS : []).map(rx => `
-            <button type="button" class="wb-choice-card" data-wb-shen-rx="${rx.id}">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <strong style="font-size:12px;color:${rx.color};">${rx.title}</strong>
-                <span class="tag-chip done" style="font-size:9.5px;">${rx.tag}</span>
-              </div>
-              <div style="font-size:10.5px;color:#9fc4bd;">症候：${rx.ailment}</div>
-              <div style="font-size:10.5px;color:#e0f4ef;line-height:1.42;">${rx.effect}</div>
-            </button>
-          `).join("")}
+          <div style="font-size:10.5px;color:#c7ded8;">清禾脉案：前路【${escapeHtml(nextStg.name)}】煞气渐浓——「${escapeHtml(pSpec.note)}」（绝不扣减你的破境灵丹）</div>
+          <div style="font-size:11px;color:#ffe89e;font-weight:700;">一择君药（主效）：</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">
+            ${V72_SHEN_PRIMARIES.map(pm => `
+              <button type="button" class="wb-choice-card ${v72ShenPrimary === pm.id ? "active" : ""}" style="padding:6px 7px;" data-wb-shen-primary="${pm.id}">
+                <strong style="font-size:10.5px;color:${pm.col};">${pm.name.replace("君药 · ", "")}</strong>
+                <span style="font-size:9.5px;color:#d6eee8;line-height:1.35;">${pm.effect}</span>
+              </button>
+            `).join("")}
+          </div>
+          <div style="font-size:11px;color:#9de8dc;font-weight:700;">二择佐引（辅效）：</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">
+            ${V72_SHEN_HELPERS.map(hm => `
+              <button type="button" class="wb-choice-card ${v72ShenHelper === hm.id ? "active" : ""}" style="padding:6px 7px;" data-wb-shen-helper="${hm.id}">
+                <strong style="font-size:10.5px;color:${hm.col};">${hm.name.replace("佐引 · ", "")}</strong>
+                <span style="font-size:9.5px;color:#d6eee8;line-height:1.35;">${hm.effect}</span>
+              </button>
+            `).join("")}
+          </div>
+          <div style="padding:7px 9px;border-radius:6px;background:rgba(6,16,24,0.75);font-size:11px;color:#80ffea;">
+            当前香囊预览：<b>【${pSpec.name.replace("君药 · ", "")}·${hSpec.name.replace("佐引 · ", "")}囊】</b> = ${pSpec.effect} + ${hSpec.effect}
+          </div>
+          <button type="button" class="btn-gold" style="padding:7px 14px;font-size:12px;" data-action="wb-seal-shen-sachet">封囊佩挂带入下趟出征</button>
         </div>
       `;
     } else if (v6ActiveFriendsSubView === "lu_strategy" && nid === "lu") {
-      const nextIdx = Math.min(STAGES.length - 1, Math.max(0, rankOf(game.realm)));
-      const stg = STAGES[nextIdx] || STAGES[0];
+      const maxUnlocked = Math.min(STAGES.length - 1, Math.max(0, rankOf(game.realm)));
+      if (v72LuStageIdx > maxUnlocked) v72LuStageIdx = maxUnlocked;
+      const stg = STAGES[v72LuStageIdx] || STAGES[0];
       const om = currentOmen(game);
+      const stageScouts = [
+        { layers: "破庙外围 → 山林伏狼 → 灵泉/商摊 → 狼群精英 → 青岚妖狼王", counter: "推荐【寒梅酿/铁莲子】防狼王三连扑，金芒起手空格弹反即瞬破架势。" },
+        { layers: "山门残阶 → 剑修怨影 → 奇遇/赌石 → 铁甲魔卫 → 堕剑首领", counter: "推荐【龙枪破盾 + 雷鸣参】击碎重卫前盾，遇红危侧闪触发太虚凝时。" },
+        { layers: "玄冰岸畔 → 寒蛇双巡 → 寒泉休整 → 机关剑傀 → 照影古镜主", counter: "推荐【三昧火芝 + 雷火焚天酿】克制玄冰减速，注意 Z 键跃起踏过下段冰扫。" },
+        { layers: "锁妖底层 → 血煞卫队 → 血坛/藏匣 → 紫擒魔将 → 镇塔妖尊", counter: "推荐【不动如山酿 + 龙胆枪】硬拼紫擒，善用 C 键镇妖魂印取消后摇。" },
+        { layers: "九霄云阶 → 天门巡狩 → 星枢奇遇 → 双精英守卫 → 天门道影本体", counter: "推荐【满星本命法宝 + 四段创招谱】压制多阶段连招，携破境丹稳守收官。" }
+      ];
+      const sc = stageScouts[v72LuStageIdx] || stageScouts[0];
       rightPaneHtml = `
-        <div class="jade-card" style="padding:11px 13px;gap:8px;border-color:rgba(255,226,138,0.52);">
+        <div class="jade-card" style="padding:11px 13px;gap:7px;border-color:rgba(255,226,138,0.52);">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:13.5px;color:#ffe89e;">陆玄松 · 观星卜卦与行前择策</strong>
+            <strong style="font-size:13.5px;color:#ffe89e;">陆玄松 · 九州五层星图推演 & 山门令旗</strong>
             <button type="button" class="btn-ghost" style="padding:3px 8px;font-size:10.5px;" data-friend-subview="main">返回</button>
           </div>
-          <div style="font-size:11px;color:#d6eee8;line-height:1.5;padding:7px 9px;border-radius:6px;background:rgba(5,14,21,0.72);">
-            下一卷目标：<b>${escapeHtml(stg.name)}</b> · 当下天象：<b>【${escapeHtml(om.name)}】</b>（${escapeHtml(om.short)}）。<br/>
-            择定一条行前策令记入出征山门，下次出征开场即刻应验！
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            ${STAGES.map((stItem, idx) => `<button type="button" class="wb-tab-btn ${v72LuStageIdx === idx ? "active" : ""}" style="padding:3px 8px;font-size:10.5px;" data-wb-lu-stage="${idx}" ${idx > maxUnlocked ? "disabled" : ""}>${escapeHtml(stItem.name.slice(0, 4))}</button>`).join("")}
           </div>
-          ${(typeof SANCTUM_LU_DOCTRINES !== "undefined" ? SANCTUM_LU_DOCTRINES : []).map(doc => `
-            <button type="button" class="wb-choice-card ${game.luDoctrine && game.luDoctrine.id === doc.id ? "active" : ""}" data-wb-lu-doc="${doc.id}">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <strong style="font-size:12px;color:${doc.color};">${doc.title}</strong>
-                <span class="tag-chip done" style="font-size:9.5px;">${doc.tag}</span>
-              </div>
-              <div style="font-size:10.5px;color:#d6eee8;line-height:1.42;">${doc.desc}</div>
-            </button>
-          `).join("")}
+          <div style="font-size:10.5px;color:#d6eee8;line-height:1.5;padding:7px 9px;border-radius:6px;background:rgba(5,14,21,0.72);">
+            <div><b>五层拓扑：</b>${sc.layers}</div>
+            <div style="color:#70ffe6;margin-top:2px;"><b>克敌策论：</b>${sc.counter}（天象：${escapeHtml(om.name)}）</div>
+          </div>
+          <div style="font-size:11px;color:#ffe89e;font-weight:700;">择一面【青云山门令旗】插于洞府北山门（庭院实景显现）：</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">
+            ${V72_GATE_BANNERS.map(bn => `
+              <button type="button" class="wb-choice-card ${game.sanctumGateBanner === bn.id ? "active" : ""}" style="padding:6px 7px;" data-wb-gate-banner="${bn.id}">
+                <strong style="font-size:11px;color:${bn.col};">${game.sanctumGateBanner === bn.id ? "⚑ " : ""}${bn.name}</strong>
+                <span style="font-size:9.5px;color:#d6eee8;line-height:1.35;">${bn.desc}</span>
+              </button>
+            `).join("")}
+          </div>
         </div>
       `;
     } else if (v6ActiveFriendsSubView === "yan_mirror" && nid === "yan") {
       const et = (arena && arena.encounterTelemetry) || {};
       const lastHit = Array.isArray(et.recentHits) && et.recentHits.length ? et.recentHits[et.recentHits.length - 1] : null;
-      let recKind = "red";
-      if (lastHit && lastHit.moveName) {
-        if (/扫|地裂|下段/.test(lastHit.moveName)) recKind = "low";
-        else if (/擒|抓|投/.test(lastHit.moveName)) recKind = "grab";
-        else if (!lastHit.isHeavy) recKind = "gold";
-      }
+      const archList = [
+        { id: "wolf",     name: "青岚妖狼" },
+        { id: "warden",   name: "重锤魔卫" },
+        { id: "serpent",  name: "寒渊玄蛇" },
+        { id: "puppet",   name: "机关剑傀" },
+        { id: "sentinel", name: "天门巡狩" }
+      ];
       const drills = [
-        { kind: "gold", mode: "gold_parry", name: "金芒识破对拆", col: "#ffe28a", desc: "敌方金芒闪烁瞬间空格/右键迎击识破，打断连招。" },
-        { kind: "red",  mode: "red_peril",  name: "红危太虚凝时", col: "#ff7979", desc: "红光扑杀抵近前极限侧闪，触发太虚凝时反打。" },
-        { kind: "low",  mode: "low_sweep",  name: "青跃凌空踏波", col: "#70ffe6", desc: "青色裂地横扫瞬间按 Z 腾跃踩头破势。" },
-        { kind: "grab", mode: "blade_clash",name: "紫擒拼刀破势", col: "#c7a6ff", desc: "妖敌蓄力擒拿瞬间右键迎击硬拼破防。" }
+        { kind: "gold", name: "金芒识破对拆", col: "#ffe28a", desc: "金芒亮起瞬间空格/右键迎击识破。" },
+        { kind: "red",  name: "红危太虚凝时", col: "#ff7979", desc: "红危抵近前侧闪触发太虚凝时。" },
+        { kind: "low",  name: "青跃凌空踏波", col: "#70ffe6", desc: "青色地裂横扫瞬间按 Z 腾跃破势。" },
+        { kind: "grab", name: "紫擒拼刀破防", col: "#c7a6ff", desc: "暗金擒拿瞬间右键迎击硬拼。" }
       ];
       rightPaneHtml = `
-        <div class="jade-card" style="padding:11px 13px;gap:8px;border-color:rgba(199,166,255,0.52);">
+        <div class="jade-card" style="padding:11px 13px;gap:7px;border-color:rgba(199,166,255,0.52);">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:13.5px;color:#c7a6ff;">砚尘 · 古镜照心复盘台</strong>
+            <strong style="font-size:13.5px;color:#c7a6ff;">砚尘 · 太虚古镜心魔慢镜拆招</strong>
             <button type="button" class="btn-ghost" style="padding:3px 8px;font-size:10.5px;" data-friend-subview="main">返回</button>
           </div>
-          <div style="font-size:11px;color:#d6eee8;padding:7px 9px;border-radius:6px;background:rgba(5,14,21,0.72);">
-            古镜映照近战实录：累计识破 <b>${num(et.parryCount, 0)} 次</b> · 最近受创招式：<b>${lastHit ? escapeHtml(lastHit.moveName || "重击") : "近期无受击（可任择四象危招演练）"}</b>
+          <div style="font-size:10.5px;color:#d6eee8;padding:6px 9px;border-radius:6px;background:rgba(5,14,21,0.72);">
+            近战实录：累计识破 <b>${num(et.parryCount, 0)} 次</b> · 最近受创：<b>${lastHit ? escapeHtml(lastHit.moveName || "重击") : "无受击（可任选五类强敌幻影）"}</b>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+            <span style="font-size:10.5px;color:#9de8dc;">镜影真身：</span>
+            ${archList.map(a => `<button type="button" class="wb-tab-btn ${v72YanArchetype === a.id ? "active" : ""}" style="padding:3px 8px;font-size:10.5px;" data-wb-yan-arch="${a.id}">${a.name}</button>`).join("")}
+          </div>
+          <div style="display:flex;gap:5px;align-items:center;">
+            <span style="font-size:10.5px;color:#ffe89e;">演武流速：</span>
+            <button type="button" class="wb-tab-btn ${v72YanSlowMo ? "active" : ""}" style="padding:3px 9px;font-size:10.5px;" data-wb-yan-speed="0.75">0.75× 慢镜拆招</button>
+            <button type="button" class="wb-tab-btn ${!v72YanSlowMo ? "active" : ""}" style="padding:3px 9px;font-size:10.5px;" data-wb-yan-speed="1.0">1.0× 实战原速</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
             ${drills.map(dr => `
-              <button type="button" class="wb-choice-card ${recKind === dr.kind ? "active" : ""}" data-wb-yan-drill="${dr.kind}" data-wb-yan-mode="${dr.mode}">
-                <strong style="font-size:12px;color:${dr.col};">${dr.name}${recKind === dr.kind ? " · 推荐" : ""}</strong>
-                <span style="font-size:10px;color:#c7ded8;line-height:1.4;">${dr.desc}</span>
+              <button type="button" class="wb-choice-card" style="padding:7px 9px;" data-wb-yan-drill="${dr.kind}" data-wb-yan-mode="yan_mirror">
+                <strong style="font-size:11.5px;color:${dr.col};">${dr.name} ▸</strong>
+                <span style="font-size:10px;color:#c7ded8;line-height:1.35;">${dr.desc}</span>
               </button>
             `).join("")}
           </div>

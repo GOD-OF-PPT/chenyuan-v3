@@ -191,7 +191,7 @@
   const SanctumStage = (() => {
     const state = {
       time: 0,
-      // 1. Spirit Eye 3-Breath Qi Circulation
+      // 1. Spirit Eye 3-Breath Qi Circulation + V7.2 1.2s Ink-Wash Timelapse + 6-Point Meridian Pulse
       breath: {
         active: false,
         done: false,
@@ -205,15 +205,30 @@
         flashT: 0,
         lastMsg: "点击【三息引气】或按空格开始：待青玉气环扩至金色丹田圈重合瞬间落印！"
       },
-      // 2. Gourd Brewing Visual Effects
+      timelapse: {
+        active: false,
+        t: 0,
+        dur: 1.2,
+        months: 0,
+        xpGain: 0,
+        stopReason: "",
+        label: ""
+      },
+      meridian: {
+        step: 0,        // 0..5 active acupoint index
+        flashT: 0
+      },
+      // 2. Gourd Brewing Visual Effects + 6 Physical Painted Bowl Hotspots
       gourd: {
         splashT: 0,
         splashCol: "#70ffe6",
+        hoverSoakId: null,
+        trails: [],
         bubbles: Array.from({ length: 18 }, (_, i) => ({
           x: Math.random(), y: Math.random(), r: 2 + Math.random() * 4, spd: 0.16 + Math.random() * 0.24, ph: i * 0.7
         }))
       },
-      // 3. Jade Lantern Appraisal & Sword-Cut Animation
+      // 3. Jade Lantern Appraisal, Two-Step Window Gamble & Sword-Cut Animation
       jade: {
         selectedIdx: 0,
         pointerX: 280,
@@ -226,7 +241,8 @@
         cutLine: null,
         cutStoneIdx: 0,
         cutSparks: [],
-        pendingDraftCats: null
+        pendingDraftCats: null,
+        pendingExtraRerolls: 0
       },
       // 4. Inline Purple-Star Cauldron Fire-Control
       pillFurnace: {
@@ -254,6 +270,24 @@
       crimson_vine: "#ff5c77"
     };
 
+    const GOURD_BOWL_SLOTS = [
+      { id: "wind_feather",    fx: 0.518, fy: 0.652, rx: 0.072, ry: 0.088, tag: "青鸾羽" },
+      { id: "iron_lotus",      fx: 0.688, fy: 0.652, rx: 0.072, ry: 0.088, tag: "铁莲子" },
+      { id: "thunder_ginseng", fx: 0.858, fy: 0.652, rx: 0.072, ry: 0.088, tag: "雷鸣参" },
+      { id: "samadhi_fire",    fx: 0.508, fy: 0.822, rx: 0.076, ry: 0.092, tag: "三昧芝" },
+      { id: "crimson_vine",    fx: 0.688, fy: 0.822, rx: 0.076, ry: 0.092, tag: "龙血藤" },
+      { id: "parry_brew",      fx: 0.870, fy: 0.822, rx: 0.076, ry: 0.092, tag: "寒梅酿" }
+    ];
+
+    const MERIDIAN_ACUPOINTS = [
+      { idx: 0, name: "任脉·气海", short: "气海" },
+      { idx: 1, name: "任脉·膻中", short: "膻中" },
+      { idx: 2, name: "督脉·命门", short: "命门" },
+      { idx: 3, name: "督脉·灵台", short: "灵台" },
+      { idx: 4, name: "紫府·泥丸", short: "泥丸" },
+      { idx: 5, name: "归元·丹田", short: "丹田" }
+    ];
+
     function isModalOpen() {
       const bd = document.getElementById("modal-backdrop");
       return Boolean(bd && bd.classList.contains("open"));
@@ -262,6 +296,131 @@
     function triggerGourdSplash(soakId) {
       state.gourd.splashT = 1.0;
       state.gourd.splashCol = SOAK_COLORS[soakId] || "#70ffe6";
+      const bowl = GOURD_BOWL_SLOTS.find(b => b.id === soakId);
+      if (bowl) {
+        for (let i = 0; i < 10; i++) {
+          state.gourd.trails.push({
+            sx: bowl.fx, sy: bowl.fy,
+            tx: 0.250, ty: 0.23,
+            t: -i * 0.032,
+            dur: 0.48 + Math.random() * 0.14,
+            col: SOAK_COLORS[soakId] || "#70ffe6",
+            arc: -0.22 - Math.random() * 0.12
+          });
+        }
+      }
+    }
+
+    // ---------- A2. V7.2 SPIRIT EYE 1.2s INK-WASH TIMELAPSE RETREAT & 6-ACUPOINT MERIDIAN PULSE ----------
+    function computeSafeTimelapsePlan(mode) {
+      if (!game) return null;
+      const r = REALMS[game.realm];
+      const cap = (r && r.xpCap) || 0;
+      if (cap <= 0) return { months: 0, xpGain: 0, stopReason: "已飞升真仙，无需闭关涨修" };
+      const curXp = Math.floor(num(game.xp, 0));
+      const remXp = Math.max(0, cap - curXp);
+      if (remXp <= 0) return { months: 0, xpGain: 0, stopReason: "当前境界修为已圆满，可直接引动渡劫！" };
+      const sb = getSanctumBonuses(game);
+      const lf = getLifespanInfo(game);
+      const effMult = lf.xpEfficiencyMult || 1;
+      // 1 month of Spirit Eye secluded retreat yields ~5 ticks of meditation XP
+      const xpPerMonth = Math.max(8, Math.round(cap * 0.0042 * 1.85 * sb.medMult * 5 * effMult));
+      const rawMaxMonths = mode === "three_months" ? 3 : Math.min(36, Math.ceil(remXp / Math.max(1, xpPerMonth)));
+      // Strictly respect 75% / 90% / 95% / 100% lifespan safety stops!
+      const maxMonthsTotal = Math.max(12, Math.round((lf.maxYears || 100) * 12));
+      const curMonthsTotal = Math.max(0, Math.round((lf.curYears || 18) * 12));
+      let safeMonths = rawMaxMonths;
+      let stopReason = mode === "three_months" ? "闭关三月期满" : "已冲至本境修为圆满线";
+      const thresholds = [0.75, 0.90, 0.95, 1.0];
+      for (const th of thresholds) {
+        const thMonths = Math.floor(maxMonthsTotal * th);
+        if (curMonthsTotal < thMonths && curMonthsTotal + safeMonths >= thMonths) {
+          safeMonths = Math.max(1, thMonths - curMonthsTotal);
+          stopReason = `触及 ${Math.round(th * 100)}% 寿元安全线自动出关`;
+          break;
+        }
+      }
+      const xpGain = Math.min(remXp, Math.max(1, Math.round(safeMonths * xpPerMonth)));
+      return { months: safeMonths, xpGain, stopReason, xpPerMonth };
+    }
+
+    function startSpiritEyeTimelapse(mode = "three_months") {
+      if (!game || state.timelapse.active) return false;
+      if (!guardNotInTribulation("闭关流年推演")) return false;
+      if (!guardNotPracticeMode("闭关流年推演")) return false;
+      const plan = computeSafeTimelapsePlan(mode);
+      if (!plan || plan.months <= 0 || plan.xpGain <= 0) {
+        showToast((plan && plan.stopReason) || "当前修为已圆满，可直接准备渡劫！");
+        return false;
+      }
+      state.timelapse.active = true;
+      state.timelapse.t = 0.001;
+      state.timelapse.dur = 1.2;
+      state.timelapse.months = plan.months;
+      state.timelapse.xpGain = plan.xpGain;
+      state.timelapse.stopReason = plan.stopReason;
+      state.timelapse.label = mode === "three_months" ? `水墨流年 · 闭关 ${plan.months} 月` : `水墨流年 · 冲境 ${plan.months} 月`;
+      Sound.qiOrb(4);
+      return true;
+    }
+
+    function finishSpiritEyeTimelapse() {
+      const tl = state.timelapse;
+      if (!game || !tl.active) return;
+      tl.active = false;
+      const months = tl.months;
+      const xpGain = tl.xpGain;
+      const stopReason = tl.stopReason;
+      gainRealmXp(xpGain);
+      const ageRes = advanceLifespanMonths(months, "spirit_eye_timelapse");
+      const ageTxt = ageRes && ageRes.aged > 0 ? `耗寿 ${ageRes.aged} 月` : "无损寿元";
+      Sound.fanfare();
+      showToast(`✦ 出关收功（${stopReason}）：修为 +${xpGain} · ${ageTxt}！`);
+      saveGame();
+      updateHud();
+      if (typeof openSanctumWorkbench === "function" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "spirit_eye") {
+        openSanctumWorkbench("spirit_eye", "meditate");
+      }
+    }
+
+    function pulseMeridianNode(nodeIdx) {
+      if (!game) return false;
+      if (!guardNotInTribulation("周天经脉冲穴")) return false;
+      if (!guardNotPracticeMode("周天经脉冲穴")) return false;
+      if (!game.meridianPulsesByRealm || typeof game.meridianPulsesByRealm !== "object") game.meridianPulsesByRealm = {};
+      const used = Math.floor(num(game.meridianPulsesByRealm[game.realm], 0));
+      if (used >= 2) {
+        showToast("本境界周天六穴已贯通圆满（2/2），晋升下境后可再行冲穴！");
+        return false;
+      }
+      if (nodeIdx !== state.meridian.step) {
+        Sound.pluck(311, 0.08, 0.04, "sawtooth");
+        showToast(`需依周天次序点亮【${MERIDIAN_ACUPOINTS[state.meridian.step].name}】！`);
+        return false;
+      }
+      state.meridian.step += 1;
+      state.meridian.flashT = 1.0;
+      Sound.bianzhong(523.25 + state.meridian.step * 65, 0.08);
+      if (state.meridian.step >= MERIDIAN_ACUPOINTS.length) {
+        state.meridian.step = 0;
+        game.meridianPulsesByRealm[game.realm] = used + 1;
+        const r = REALMS[game.realm];
+        const cap = (r && r.xpCap) || 120;
+        const burstXp = Math.max(18, Math.round(cap * 0.08));
+        gainRealmXp(burstXp);
+        if (arena && arena.player) {
+          arena.player.zenStacks = Math.max(arena.player.zenStacks || 0, 2);
+        }
+        game.dao.serenity = (game.dao.serenity || 6) + 2;
+        Sound.fanfare();
+        showToast(`✦ 任督紫府六穴贯通（${used + 1}/2）！修为爆发 +${burstXp} · 初始剑意充盈 +2 · 本真 +2！`);
+        saveGame();
+        updateHud();
+      }
+      if (typeof openSanctumWorkbench === "function" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "spirit_eye") {
+        openSanctumWorkbench("spirit_eye", "meditate");
+      }
+      return true;
     }
 
     // ---------- A. SPIRIT EYE BAGUA CANVAS & 3-BREATH QI CIRCULATION ----------
@@ -500,6 +659,41 @@
       c.fillStyle = b.active ? "#70ffe6" : "#9ec2ba";
       c.font = "11px sans-serif";
       c.fillText(b.active ? "✦ 直接点击水阵或按【空格】凝神落印！" : "提示：点击左侧灵眼水阵亦可直接行气吐纳", bx, H - 30);
+
+      // V7.2 1.2s Ink-Wash Sun/Moon Timelapse Curtain Overlay
+      const tl = state.timelapse;
+      if (tl.active) {
+        tl.t += dt;
+        const prog = Math.min(1, tl.t / Math.max(0.2, tl.dur));
+        c.save();
+        c.fillStyle = `rgba(4, 12, 18, ${(0.82 * Math.sin(Math.min(1, prog) * Math.PI * 0.85 + 0.15)).toFixed(3)})`;
+        c.fillRect(0, 0, W, H);
+        // Rotating ink-wash sun & moon celestial orbital ring!
+        const ox = W * 0.5, oy = H * 0.46, orad = 56;
+        c.strokeStyle = "rgba(226, 195, 147, 0.55)";
+        c.lineWidth = 1.6;
+        c.beginPath(); c.arc(ox, oy, orad, 0, Math.PI * 2); c.stroke();
+        const ang = prog * Math.PI * 4 - Math.PI * 0.5;
+        // Golden sun
+        const sx = ox + Math.cos(ang) * orad, sy = oy + Math.sin(ang) * orad;
+        c.fillStyle = "#ffe082";
+        c.beginPath(); c.arc(sx, sy, 10, 0, Math.PI * 2); c.fill();
+        // Celadon crescent moon opposite
+        const mx2 = ox - Math.cos(ang) * orad, my2 = oy - Math.sin(ang) * orad;
+        c.fillStyle = "#88fff0";
+        c.beginPath(); c.arc(mx2, my2, 8.5, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#fff5d6";
+        c.font = 'bold 16px "Songti SC", "STSong", serif';
+        c.textAlign = "center";
+        c.fillText(`${tl.label} · 岁月流转 ${Math.max(1, Math.round(prog * tl.months))}/${tl.months} 月`, ox, oy + 4);
+        c.fillStyle = "#70ffe6";
+        c.font = "12px sans-serif";
+        c.fillText(`修为精进 +${Math.round(prog * tl.xpGain)}（${tl.stopReason}）`, ox, oy + 82);
+        c.restore();
+        if (tl.t >= tl.dur) {
+          finishSpiritEyeTimelapse();
+        }
+      }
     }
 
     // ---------- B. LIVE GOURD BREWING CANVAS ----------
@@ -586,6 +780,60 @@
         c.fillText(sk ? sk.name.slice(0, 1) : "空", mx, my + 4);
       }
 
+      // V7.2 Interactive 6 Physical Painted Wooden Bowls on right half of ui_workbench_gourd_shelf!
+      for (const bw of GOURD_BOWL_SLOTS) {
+        const bx = bw.fx * W, by = bw.fy * H;
+        const brx = bw.rx * W, bry = bw.ry * H;
+        const isActive = soaks.includes(bw.id);
+        const isHov = state.gourd.hoverSoakId === bw.id;
+        const col = SOAK_COLORS[bw.id] || "#70ffe6";
+        if (isActive || isHov) {
+          c.save();
+          c.strokeStyle = isActive ? col : "#ffe89e";
+          c.lineWidth = isActive ? 2.4 : 1.6;
+          c.beginPath(); c.ellipse(bx, by + 3, brx * 0.96, bry * 0.82, 0, 0, Math.PI * 2); c.stroke();
+          if (isActive) {
+            c.globalCompositeOperation = "screen";
+            const bg2 = c.createRadialGradient(bx, by, 4, bx, by, brx);
+            bg2.addColorStop(0, col + "55");
+            bg2.addColorStop(1, "rgba(0,0,0,0)");
+            c.fillStyle = bg2;
+            c.beginPath(); c.arc(bx, by, brx, 0, Math.PI * 2); c.fill();
+          }
+          c.restore();
+        }
+        // Subtle crisp wood-slip tag floating neatly above each bowl rim
+        c.fillStyle = isActive ? "rgba(8, 28, 34, 0.90)" : "rgba(8, 16, 22, 0.72)";
+        c.strokeStyle = isActive ? col : "rgba(226, 195, 147, 0.36)";
+        c.lineWidth = 1;
+        c.beginPath(); c.roundRect(bx - 26, by - bry - 10, 52, 16, 4); c.fill(); c.stroke();
+        c.fillStyle = isActive ? col : "#e6d8bc";
+        c.font = 'bold 9.5px "Songti SC", "STSong", serif';
+        c.textAlign = "center";
+        c.fillText(isActive ? `✓${bw.tag}` : bw.tag, bx, by - bry + 1.5);
+      }
+
+      // Flying glowing herbal essence particles arcing from clicked bowl into gourd mouth!
+      const trails = state.gourd.trails || [];
+      for (let i = trails.length - 1; i >= 0; i--) {
+        const tr = trails[i];
+        tr.t += dt;
+        if (tr.t < 0) continue;
+        const u = tr.t / tr.dur;
+        if (u >= 1) { trails.splice(i, 1); continue; }
+        const inv = 1 - u;
+        const cxm = (tr.sx + tr.tx) * 0.5;
+        const cym = Math.min(tr.sy, tr.ty) + tr.arc;
+        const px = (inv * inv * tr.sx + 2 * inv * u * cxm + u * u * tr.tx) * W;
+        const py = (inv * inv * tr.sy + 2 * inv * u * cym + u * u * tr.ty) * H;
+        c.save();
+        c.globalCompositeOperation = "screen";
+        c.fillStyle = tr.col;
+        c.globalAlpha = Math.sin(u * Math.PI);
+        c.beginPath(); c.arc(px, py, 4.2, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+
       // Bottom subtle liquid charge ruler on the gourd table
       const maxCh = computeMaxGourdCharges(game);
       const curCh = game.gourd ? Math.max(0, Math.floor(num(game.gourd.charges, maxCh))) : maxCh;
@@ -607,62 +855,161 @@
       c.fillText(syns.length > 0 ? `★ 已激共鸣：${syns.map(s => s.name).join(" · ")}` : "搭配互补泡材可激【仙酿共鸣】", W - 20, H - 20);
     }
 
-    // ---------- C. JADE LANTERN APPRAISAL & SWORD-CUT CANVAS ----------
+    // ---------- C. V7.2 CLEAN JADE APPRAISAL DESK, 2-STEP WINDOW GAMBLE & SWORD-CUT ----------
     function getJadeBoulderRects(W, H) {
       return [0, 1, 2].map(i => ({
         idx: i,
         cx: W * (0.21 + i * 0.29),
-        cy: H * 0.54,
-        rx: 56,
-        ry: 48
+        cy: H * 0.50,
+        rx: 68,
+        ry: 58
       }));
     }
 
-    function beginJadeSwordCut(stoneIdx = null, slashLine = null) {
+    function getJadePrices(g) {
+      const fair = g && currentOmen(g).id === "fair";
+      return fair
+        ? { windowCost: 16, remainCost: 32, fullCost: 48, fair: true }
+        : { windowCost: 20, remainCost: 40, fullCost: 60, fair: false };
+    }
+
+    function openJadeWindow(stoneIdx = null) {
       if (!game || state.jade.cutting) return false;
       if (isAllDaoLawsCollected(game)) {
-        showToast("十五大道法则已全数参悟，无需再切玉！");
+        showToast("十五大道法则已全数参悟，无需再相玉！");
         return false;
       }
-      const cost = currentOmen(game).id === "fair" ? 48 : 60;
-      if ((game.stones || 0) < cost) {
-        showToast(`切玉需 ${cost} 灵石（当前 ${num(game.stones)}）`);
+      if (game.jadeDeskWindowState) {
+        showToast("当前案头已有开窗原石，请先决定【补尾款切法则】或【见好就收·雕琢成材】！");
+        return false;
+      }
+      const prices = getJadePrices(game);
+      if ((game.stones || 0) < prices.windowCost) {
+        showToast(`擦石开窗需 ${prices.windowCost} 灵石（当前 ${num(game.stones)}）`);
         return false;
       }
       const idx = stoneIdx !== null ? stoneIdx : state.jade.selectedIdx;
-      const spec = JADE_BOULDER_TYPES[idx] || JADE_BOULDER_TYPES[0];
+      const sp = JADE_BOULDER_TYPES[idx] || JADE_BOULDER_TYPES[0];
+      // Deterministic-fair roll persisted IMMEDIATELY before reveal so refreshing cannot reroll!
+      const roll = Math.random();
+      const grade = roll < 0.35 ? "imperial_violet" : roll < 0.80 ? "ice_emerald" : "vein_mineral";
+      game.stones -= prices.windowCost;
+      game.jadeDeskWindowState = {
+        stoneIdx: idx,
+        grade,
+        paidWindow: prices.windowCost,
+        remainCut: prices.remainCost,
+        preferCats: sp.preferCats.slice(),
+        stoneName: sp.name
+      };
+      state.jade.selectedIdx = idx;
+      Sound.clang(1.35, 0.12);
+      Sound.qiOrb(3);
+      saveGame();
+      updateHud();
+      const gradeTitle = grade === "imperial_violet" ? "★ 帝王紫髓（补款断玉额外赠 +1 免费换韵！）"
+        : grade === "ice_emerald" ? "✦ 冰种灵翠（玉质澄澈，适宜补款悟法则）"
+        : "◇ 裂纹伴生矿（建议免费雕琢保底材料，见好就收）";
+      showToast(`擦石开窗【${sp.name}】：${gradeTitle}`);
+      if (typeof openSanctumWorkbench === "function") openSanctumWorkbench("craft_wing", "jade");
+      return true;
+    }
 
-      // Transactional save BEFORE reveal animation so refreshing cannot reroll!
+    function salvageJadeWindow() {
+      if (!game || !game.jadeDeskWindowState) return false;
+      const ws = game.jadeDeskWindowState;
+      game.jadeDeskWindowState = null;
+      let msg = "";
+      if (ws.grade === "vein_mineral") {
+        game.inventory.core = (game.inventory.core || 0) + 1;
+        game.inventory.herb = (game.inventory.herb || 0) + 2;
+        game.inventory.dew = (game.inventory.dew || 0) + 1;
+        msg = `雕琢伴生灵矿收材：获【妖核×1 · 凝气草×2 · 灵露×1】！`;
+      } else {
+        game.inventory.jade = (game.inventory.jade || 0) + 1;
+        game.stones = (game.stones || 0) + 10;
+        msg = `雕琢灵翠成器：获【地脉灵玉×1 · 灵石 +10】！`;
+      }
+      Sound.pluck(659.25, 0.10, 0.05, "triangle");
+      showToast(msg);
+      saveGame();
+      updateHud();
+      if (typeof openSanctumWorkbench === "function") openSanctumWorkbench("craft_wing", "jade");
+      return true;
+    }
+
+    function completeJadeWindowCut() {
+      if (!game || !game.jadeDeskWindowState || state.jade.cutting) return false;
+      const ws = game.jadeDeskWindowState;
+      const cost = ws.remainCut || getJadePrices(game).remainCost;
+      if ((game.stones || 0) < cost) {
+        showToast(`补足尾款需 ${cost} 灵石（当前 ${num(game.stones)}），亦可免费选【雕琢成材】`);
+        return false;
+      }
       game.stones -= cost;
       game.jadeCuts = (game.jadeCuts || 0) + 1;
+      const extraRerolls = ws.grade === "imperial_violet" ? 1 : 0;
+      const idx = ws.stoneIdx;
+      const preferCats = ws.preferCats || [];
+      game.jadeDeskWindowState = null;
       unlockAchievement("ach_jade");
       saveGame();
       updateHud();
+      triggerJadeSplitVisual(idx, preferCats, extraRerolls, null);
+      return true;
+    }
 
+    function triggerJadeSplitVisual(idx, preferCats, extraRerolls = 0, slashLine = null) {
+      const spec = JADE_BOULDER_TYPES[idx] || JADE_BOULDER_TYPES[0];
       state.jade.selectedIdx = idx;
       state.jade.cutStoneIdx = idx;
       state.jade.cutting = true;
       state.jade.cutT = 0.001;
-      state.jade.pendingDraftCats = spec.preferCats.slice();
+      state.jade.pendingDraftCats = preferCats.slice();
+      state.jade.pendingExtraRerolls = extraRerolls;
       const cv = document.getElementById("wb-jade-canvas");
-      const W = cv ? cv.width : 560, H = cv ? cv.height : 260;
+      const W = cv ? cv.width : 560, H = cv ? cv.height : 254;
       const bRect = getJadeBoulderRects(W, H)[idx];
       state.jade.cutLine = slashLine || {
-        x1: bRect.cx - 46, y1: bRect.cy - 44,
-        x2: bRect.cx + 48, y2: bRect.cy + 42
+        x1: bRect.cx - 52, y1: bRect.cy - 48,
+        x2: bRect.cx + 52, y2: bRect.cy + 46
       };
       state.jade.cutSparks = [];
-      for (let k = 0; k < 28; k++) {
+      for (let k = 0; k < 30; k++) {
         const a = Math.random() * Math.PI * 2;
-        const spd = 28 + Math.random() * 115;
+        const spd = 28 + Math.random() * 120;
         state.jade.cutSparks.push({
           x: bRect.cx, y: bRect.cy,
           vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 20,
-          life: 0.72, col: k % 2 === 0 ? spec.veinCol : "#ffe89e"
+          life: 0.74, col: k % 2 === 0 ? spec.veinCol : "#ffe89e"
         });
       }
       Sound.slash(true, 1);
       Sound.clang(1.45, 0.14);
+    }
+
+    function beginJadeSwordCut(stoneIdx = null, slashLine = null) {
+      if (!game || state.jade.cutting) return false;
+      if (game.jadeDeskWindowState) {
+        return completeJadeWindowCut();
+      }
+      if (isAllDaoLawsCollected(game)) {
+        showToast("十五大道法则已全数参悟，无需再切玉！");
+        return false;
+      }
+      const prices = getJadePrices(game);
+      if ((game.stones || 0) < prices.fullCost) {
+        showToast(`全额剖玉需 ${prices.fullCost} 灵石（当前 ${num(game.stones)}），可先耗 ${prices.windowCost} 石【擦石开窗】`);
+        return false;
+      }
+      const idx = stoneIdx !== null ? stoneIdx : state.jade.selectedIdx;
+      const spec = JADE_BOULDER_TYPES[idx] || JADE_BOULDER_TYPES[0];
+      game.stones -= prices.fullCost;
+      game.jadeCuts = (game.jadeCuts || 0) + 1;
+      unlockAchievement("ach_jade");
+      saveGame();
+      updateHud();
+      triggerJadeSplitVisual(idx, spec.preferCats, 0, slashLine);
       return true;
     }
 
@@ -672,128 +1019,132 @@
       const c = cv.getContext("2d");
       const W = cv.width, H = cv.height;
       const jd = state.jade;
+      const ws = game.jadeDeskWindowState || null;
 
-      // Advance cut animation
       if (jd.cutting) {
         jd.cutT += dt;
-        if (jd.cutT >= 0.78) {
+        if (jd.cutT >= 0.80) {
           jd.cutting = false;
           jd.cutT = 0;
           const cats = jd.pendingDraftCats || [];
+          const extraRerolls = jd.pendingExtraRerolls || 0;
           jd.pendingDraftCats = null;
+          jd.pendingExtraRerolls = 0;
           const bName = (JADE_BOULDER_TYPES[jd.cutStoneIdx] && JADE_BOULDER_TYPES[jd.cutStoneIdx].name) || "太初原石";
-          openIconicUpgradeDraft(`断玉见髓 · ${bName}`, false, { source: "jade_wager", preferCats: cats });
+          openIconicUpgradeDraft(`断玉见髓 · ${bName}${extraRerolls > 0 ? "（帝王紫髓+1换韵）" : ""}`, false, { source: "jade_wager", preferCats: cats, extraRerolls });
           return;
         }
       }
 
-      // Draw moody painted appraisal desk backdrop
-      const bgImg = IMG_CACHE.ui_workbench_jade_cutting;
+      // Clean V7.2 emerald velvet appraisal desk (ZERO pre-painted center rock clash!)
+      const bgImg = IMG_CACHE.ui_workbench_jade_desk_clean || IMG_CACHE.ui_workbench_jade_cutting;
       if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
         c.drawImage(bgImg, 0, 0, W, H);
-        c.fillStyle = "rgba(6, 14, 20, 0.56)";
-        c.fillRect(0, 0, W, H);
       } else {
-        c.fillStyle = "#08141c";
+        c.fillStyle = "#081a1c";
         c.fillRect(0, 0, W, H);
       }
 
+      const sheet = IMG_CACHE.ui_jade_boulders_sheet;
+      const hasSheet = Boolean(sheet && sheet.complete && sheet.naturalWidth > 0);
+      const cellW = hasSheet ? sheet.naturalWidth / 3 : 320;
+      const cellH = hasSheet ? sheet.naturalHeight / 2 : 320;
       const rects = getJadeBoulderRects(W, H);
-      // Draw 3 rough jade boulders with polygonal rock silhouettes
+
       rects.forEach((rc, i) => {
         const sp = JADE_BOULDER_TYPES[i];
-        const isSel = jd.selectedIdx === i;
+        const isSel = ws ? (ws.stoneIdx === i) : (jd.selectedIdx === i);
+        const isWindowed = Boolean(ws && ws.stoneIdx === i);
+        const isSplitting = Boolean(jd.cutting && jd.cutStoneIdx === i);
         const distLamp = Math.hypot(jd.pointerX - rc.cx, jd.pointerY - rc.cy);
-        const lampStrength = Math.max(0, 1 - distLamp / 135);
-        const splitOffset = (jd.cutting && jd.cutStoneIdx === i) ? Math.min(26, Math.max(0, (jd.cutT - 0.14) * 52)) : 0;
+        const lampStrength = Math.max(0, 1 - distLamp / 128);
+        const drawW = 136, drawH = 128;
 
-        // Ground shadow
-        c.fillStyle = "rgba(0, 0, 0, 0.52)";
-        c.beginPath(); c.ellipse(rc.cx, rc.cy + 44, 52, 13, 0, 0, Math.PI * 2); c.fill();
+        // Soft velvet contact shadow
+        c.fillStyle = "rgba(0, 0, 0, 0.48)";
+        c.beginPath(); c.ellipse(rc.cx, rc.cy + 48, 54, 15, 0, 0, Math.PI * 2); c.fill();
 
-        // Selection ring on velvet desk
         if (isSel) {
-          c.strokeStyle = sp.veinCol;
-          c.lineWidth = 2;
-          c.beginPath(); c.ellipse(rc.cx, rc.cy + 42, 58, 16, 0, 0, Math.PI * 2); c.stroke();
+          c.strokeStyle = isWindowed ? "#ffe28a" : sp.veinCol;
+          c.lineWidth = 2.2;
+          c.beginPath(); c.ellipse(rc.cx, rc.cy + 47, 62, 18, 0, 0, Math.PI * 2); c.stroke();
         }
 
-        const drawHalf = (side) => {
-          c.save();
-          c.translate(rc.cx + side * splitOffset, rc.cy + side * splitOffset * 0.2);
-          c.rotate(side * splitOffset * 0.008);
-          const g = c.createLinearGradient(-46, -44, 46, 44);
-          g.addColorStop(0, sp.shellCol[0]);
-          g.addColorStop(1, sp.shellCol[1]);
-          c.fillStyle = g;
-          c.strokeStyle = isSel ? sp.veinCol : "rgba(226, 195, 147, 0.35)";
-          c.lineWidth = isSel ? 2 : 1.2;
-          c.beginPath();
-          if (side <= 0) {
-            c.moveTo(-4, -44); c.lineTo(-36, -32); c.lineTo(-50, -2);
-            c.lineTo(-38, 34); c.lineTo(4, 42); c.closePath();
-          } else {
-            c.moveTo(-2, -44); c.lineTo(34, -30); c.lineTo(48, 4);
-            c.lineTo(36, 36); c.lineTo(4, 42); c.closePath();
-          }
-          c.fill(); c.stroke();
+        const dimmed = Boolean(ws && ws.stoneIdx !== i);
+        c.save();
+        if (dimmed) c.globalAlpha = 0.42;
 
-          // Translucent inner jade veins illuminated by lantern cursor!
-          const veinAlpha = Math.min(1, (isSel ? 0.35 : 0.14) + lampStrength * 0.78 + (splitOffset > 0 ? 0.85 : 0));
-          c.strokeStyle = sp.veinCol;
-          c.globalAlpha = veinAlpha;
-          c.lineWidth = 1.8;
-          c.beginPath();
-          if (side <= 0) {
-            c.moveTo(-30, -14); c.quadraticCurveTo(-18, -4, -6, 8);
-            c.moveTo(-24, 18); c.quadraticCurveTo(-14, 12, -2, 22);
+        if (hasSheet) {
+          // Draw uncut rough boulder (Row 0) or cleaved luminous marrow (Row 1) when cutting!
+          const showCleaved = isSplitting && jd.cutT >= 0.16;
+          if (showCleaved) {
+            const lift = Math.min(10, (jd.cutT - 0.16) * 18);
+            c.save();
+            c.globalCompositeOperation = "screen";
+            const mg = c.createRadialGradient(rc.cx, rc.cy, 8, rc.cx, rc.cy, 76);
+            mg.addColorStop(0, sp.coreCol);
+            mg.addColorStop(0.55, sp.veinCol + "99");
+            mg.addColorStop(1, "rgba(0,0,0,0)");
+            c.fillStyle = mg;
+            c.beginPath(); c.arc(rc.cx, rc.cy, 76, 0, Math.PI * 2); c.fill();
+            c.restore();
+            c.drawImage(sheet, i * cellW, cellH, cellW, cellH, rc.cx - drawW * 0.5, rc.cy - drawH * 0.5 - lift * 0.4, drawW, drawH);
           } else {
-            c.moveTo(6, -18); c.quadraticCurveTo(20, -6, 32, -10);
-            c.moveTo(8, 12); c.quadraticCurveTo(22, 6, 30, 22);
+            c.drawImage(sheet, i * cellW, 0, cellW, cellH, rc.cx - drawW * 0.5, rc.cy - drawH * 0.5, drawW, drawH);
+            // Lantern glow peek OR polished Open Window revealing true inner jade marrow!
+            if (isWindowed) {
+              const marrowColIdx = ws.grade === "imperial_violet" ? 2 : ws.grade === "ice_emerald" ? 0 : 1;
+              c.save();
+              c.beginPath();
+              c.ellipse(rc.cx - 4, rc.cy - 2, 32, 24, -0.35, 0, Math.PI * 2);
+              c.clip();
+              c.drawImage(sheet, marrowColIdx * cellW, cellH, cellW, cellH, rc.cx - drawW * 0.5, rc.cy - drawH * 0.5, drawW, drawH);
+              c.restore();
+              c.strokeStyle = ws.grade === "imperial_violet" ? "#d69eff" : ws.grade === "ice_emerald" ? "#70ffe6" : "#ffbe76";
+              c.lineWidth = 2.2;
+              c.beginPath();
+              c.ellipse(rc.cx - 4, rc.cy - 2, 32, 24, -0.35, 0, Math.PI * 2);
+              c.stroke();
+            } else if (lampStrength > 0.08 && !dimmed) {
+              c.save();
+              c.globalAlpha = lampStrength * 0.72;
+              c.beginPath();
+              c.arc(jd.pointerX, jd.pointerY, 34, 0, Math.PI * 2);
+              c.clip();
+              c.drawImage(sheet, i * cellW, cellH, cellW, cellH, rc.cx - drawW * 0.5, rc.cy - drawH * 0.5, drawW, drawH);
+              c.restore();
+            }
           }
-          c.stroke();
-          c.restore();
-        };
-
-        // Inner radiant marrow glow when stone splits open!
-        if (splitOffset > 1) {
-          c.save();
-          c.globalCompositeOperation = "screen";
-          const mg = c.createRadialGradient(rc.cx, rc.cy, 4, rc.cx, rc.cy, 42 + splitOffset * 1.4);
-          mg.addColorStop(0, sp.coreCol);
-          mg.addColorStop(0.5, sp.veinCol + "bb");
-          mg.addColorStop(1, "rgba(0,0,0,0)");
-          c.fillStyle = mg;
-          c.beginPath(); c.arc(rc.cx, rc.cy, 42 + splitOffset * 1.4, 0, Math.PI * 2); c.fill();
-          c.restore();
         }
-        drawHalf(-1);
-        drawHalf(1);
+        c.restore();
 
-        // Label beneath each stone
+        // Plaque beneath each boulder
+        c.fillStyle = "rgba(6, 16, 22, 0.82)";
+        c.beginPath(); c.roundRect(rc.cx - 64, rc.cy + 58, 128, 34, 5); c.fill();
         c.fillStyle = isSel ? "#fff5d6" : "#b8d4ce";
-        c.font = 'bold 12px "Songti SC", "STSong", serif';
+        c.font = 'bold 11.5px "Songti SC", "STSong", serif';
         c.textAlign = "center";
-        c.fillText(sp.name, rc.cx, rc.cy + 66);
-        c.fillStyle = isSel ? sp.veinCol : "rgba(226,195,147,0.65)";
+        c.fillText(sp.name, rc.cx, rc.cy + 73);
+        c.fillStyle = isWindowed ? "#ffe28a" : isSel ? sp.veinCol : "rgba(226,195,147,0.72)";
         c.font = "10px sans-serif";
-        c.fillText(lampStrength > 0.35 || isSel ? sp.tendency.replace("倾向", "") : "移入灵灯照脉", rc.cx, rc.cy + 81);
+        const subLbl = isWindowed
+          ? (ws.grade === "imperial_violet" ? "★帝王紫髓 (+1换韵)" : ws.grade === "ice_emerald" ? "✦冰种灵翠" : "◇裂纹伴生矿")
+          : (lampStrength > 0.3 || isSel ? sp.tendency.replace("倾向", "") : "移入灵灯照皮");
+        c.fillText(subLbl, rc.cx, rc.cy + 87);
       });
 
-      // Warm golden brass lantern spotlight following pointer
       if (!jd.cutting) {
         c.save();
         c.globalCompositeOperation = "screen";
-        const lg = c.createRadialGradient(jd.pointerX, jd.pointerY, 6, jd.pointerX, jd.pointerY, 108);
-        lg.addColorStop(0, "rgba(255, 228, 148, 0.34)");
+        const lg = c.createRadialGradient(jd.pointerX, jd.pointerY, 6, jd.pointerX, jd.pointerY, 102);
+        lg.addColorStop(0, "rgba(255, 228, 148, 0.36)");
         lg.addColorStop(0.5, "rgba(255, 198, 92, 0.12)");
         lg.addColorStop(1, "rgba(0, 0, 0, 0)");
         c.fillStyle = lg;
-        c.beginPath(); c.arc(jd.pointerX, jd.pointerY, 108, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(jd.pointerX, jd.pointerY, 102, 0, Math.PI * 2); c.fill();
         c.restore();
       }
 
-      // Live sword-cut drag line or flash
       if (jd.dragStart && jd.dragEnd) {
         c.strokeStyle = "#70ffe6";
         c.lineWidth = 2.6;
@@ -806,25 +1157,25 @@
         c.beginPath(); c.moveTo(jd.cutLine.x1, jd.cutLine.y1); c.lineTo(jd.cutLine.x2, jd.cutLine.y2); c.stroke();
       }
 
-      // Cut sparks
       for (let i = jd.cutSparks.length - 1; i >= 0; i--) {
         const sp = jd.cutSparks[i];
         sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 120 * dt; sp.life -= dt;
         if (sp.life <= 0) { jd.cutSparks.splice(i, 1); continue; }
         c.fillStyle = sp.col;
-        c.globalAlpha = Math.max(0, sp.life / 0.72);
+        c.globalAlpha = Math.max(0, sp.life / 0.74);
         c.beginPath(); c.arc(sp.x, sp.y, 2.8, 0, Math.PI * 2); c.fill();
         c.globalAlpha = 1;
       }
 
-      // Top instruction banner
-      c.fillStyle = "rgba(6, 14, 20, 0.76)";
-      c.beginPath(); c.roundRect(12, 10, W - 24, 26, 5); c.fill();
+      c.fillStyle = "rgba(6, 14, 20, 0.80)";
+      c.beginPath(); c.roundRect(14, 10, W - 28, 26, 5); c.fill();
       c.fillStyle = "#ffe89e";
       c.font = "11.5px sans-serif";
       c.textAlign = "center";
       c.fillText(
-        jd.cutting ? "✦ 剑光裂石 · 灵髓初现…" : "移动灵灯细看石脉 · 单击择石，或在石面划出一道剑痕即可落剑剖玉",
+        jd.cutting ? "✦ 一剑断玉 · 灵髓初现…"
+          : ws ? "已开天窗见髓：请在下方抉择【补尾款悟法则】或【免费雕琢收材】"
+          : "移灯照皮免费相石 · 择石后可先【20石擦石开窗】，或直接划剑全额剖玉",
         W * 0.5, 27
       );
     }
@@ -1100,6 +1451,14 @@
           state.jade.hovering = true;
           if (state.jade.dragStart) state.jade.dragEnd = p;
         }
+        const gCv = document.getElementById("wb-gourd-canvas");
+        if (gCv && ev.target === gCv) {
+          const p = canvasPos(gCv, ev);
+          const nx = p.x / Math.max(1, gCv.width), ny = p.y / Math.max(1, gCv.height);
+          const hitB = GOURD_BOWL_SLOTS.find(b => Math.hypot((nx - b.fx) / b.rx, (ny - b.fy) / b.ry) <= 1.08);
+          state.gourd.hoverSoakId = hitB ? hitB.id : null;
+          gCv.style.cursor = hitB ? "pointer" : "default";
+        }
         const dCv = document.getElementById("wb-defense-canvas");
         if (dCv && ev.target === dCv && game) {
           const p = canvasPos(dCv, ev);
@@ -1127,8 +1486,32 @@
           return;
         }
 
+        // 2b. Gourd Shelf Canvas direct click on the 6 painted wooden herb bowls!
+        if (t && t.id === "wb-gourd-canvas") {
+          const p = canvasPos(t, ev);
+          const nx = p.x / Math.max(1, t.width), ny = p.y / Math.max(1, t.height);
+          const hitB = GOURD_BOWL_SLOTS.find(b => Math.hypot((nx - b.fx) / b.rx, (ny - b.fy) / b.ry) <= 1.08);
+          if (hitB) {
+            if (!game.gourd) refillImmortalGourd();
+            v6GourdHoverSoakId = hitB.id;
+            const idx = game.gourd.soaks.indexOf(hitB.id);
+            const maxSoaks = getMaxGourdSoaks(game);
+            if (idx >= 0) game.gourd.soaks.splice(idx, 1);
+            else {
+              while (game.gourd.soaks.length >= maxSoaks) game.gourd.soaks.shift();
+              game.gourd.soaks.push(hitB.id);
+            }
+            triggerGourdSplash(hitB.id);
+            Sound.qiOrb(3);
+            saveGame();
+            updateHud();
+            if (typeof openSanctumWorkbench === "function") openSanctumWorkbench("craft_wing", "gourd");
+          }
+          return;
+        }
+
         // 3. Tiangong Sword Forge Canvas direct click on blade segments!
-        if (t && t.id === "craft-minigame-canvas" && craftMinigame.open && craftMinigame.mode === "forge" && !craftMinigame.forgeDone) {
+        if (t && t.id === "craft-minigame-canvas" && craftMinigame.open && craftMinigame.mode === "forge" && craftMinigame.forgeActive && !craftMinigame.forgeDone) {
           const p = canvasPos(t, ev);
           if (craftMinigame.forgePhase === "quench") {
             if (typeof executeTiangongQuench === "function") executeTiangongQuench();
@@ -1149,8 +1532,8 @@
         if (t && t.id === "wb-jade-canvas" && !state.jade.cutting) {
           const p = canvasPos(t, ev);
           const rects = getJadeBoulderRects(t.width, t.height);
-          const hit = rects.find(rc => Math.hypot(p.x - rc.cx, p.y - rc.cy) <= 58);
-          if (hit) {
+          const hit = rects.find(rc => Math.hypot(p.x - rc.cx, p.y - rc.cy) <= 64);
+          if (hit && !game.jadeDeskWindowState) {
             state.jade.selectedIdx = hit.idx;
             state.jade.dragStart = p;
             state.jade.dragEnd = p;
@@ -1216,9 +1599,17 @@
     return {
       state,
       tick,
+      MERIDIAN_ACUPOINTS,
       startSpiritBreathRitual,
       pulseSpiritBreath,
+      computeSafeTimelapsePlan,
+      startSpiritEyeTimelapse,
+      pulseMeridianNode,
       triggerGourdSplash,
+      getJadePrices,
+      openJadeWindow,
+      salvageJadeWindow,
+      completeJadeWindowCut,
       beginJadeSwordCut,
       startInlinePillFire,
       strikeInlinePillFire

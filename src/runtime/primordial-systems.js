@@ -1596,21 +1596,69 @@
   ];
   const TIANGONG_SEG_NAMES = ["剑根", "剑脊", "剑尖"];
 
+  // V7.2 Unified Purple-Star Taixu Alchemy & Tiangong Starfire Weapon Forge
+  const TAIXU_NINE_TURN_RECIPE = {
+    id: "taixu_nine_turn",
+    name: "太虚九转金丹",
+    output: "healing_pill",
+    min: "qi",
+    inputs: { herb: 2, dew: 2 },
+    baseStoneFee: 20,
+    months: 3,
+    isTaixuSpecial: true,
+    desc: "炼气期秘传：亲手控温凝炼肉身丹体（永久气血最高+45），达上品直接觉醒【金甲丹童护法】并赠回春丹（主灵脉引流至丹鼎时免 20 灵石炉火费）。"
+  };
+
+  function getUnifiedAlchemyRecipe(recId) {
+    if (recId === "taixu_nine_turn") return TAIXU_NINE_TURN_RECIPE;
+    return (recId && RECIPES[recId]) ? RECIPES[recId] : RECIPES.healing;
+  }
+
   function getSelectedTaixuCatalyst() {
     const list = typeof TAIXU_CATALYSTS !== "undefined" ? TAIXU_CATALYSTS : [];
     return list.find(x => x.id === craftMinigame.catalystId) || list[0] || { id: "lotus_dew", name: "青莲露引", bandBonus: 7, heatMult: 1.0, rateMult: 1.0, bonusPill: false };
+  }
+
+  function getUnifiedAnvilTargetItem() {
+    if (!game) return null;
+    const uid = craftMinigame.forgeTargetUid;
+    if (uid) {
+      for (const sl of ["weapon", "armor", "ring"]) {
+        if (game.equippedGear && game.equippedGear[sl] && game.equippedGear[sl].uid === uid) {
+          return { item: game.equippedGear[sl], slot: sl, inBag: false };
+        }
+      }
+      const bagIt = (game.gearBag || []).find(x => x && x.uid === uid);
+      if (bagIt) return { item: bagIt, slot: bagIt.slot, inBag: true };
+    }
+    if (game.equippedGear && game.equippedGear.weapon) {
+      craftMinigame.forgeTargetUid = game.equippedGear.weapon.uid;
+      return { item: game.equippedGear.weapon, slot: "weapon", inBag: false };
+    }
+    return null;
+  }
+
+  function getTiangongForgeMaxBlows() {
+    const sb = game ? getSanctumBonuses(game) : { forgeExtraBlow: 0 };
+    return 3 + (sb.forgeExtraBlow || 0);
+  }
+
+  function getTiangongForgeCost(g) {
+    const leyForge = g && g.sanctumLeylineFocus === "sword_forge";
+    return { stones: leyForge ? 35 : 45, core: 1 };
   }
 
   function resetTaixuCraftState(mode = "alchemy") {
     craftMinigame.open = true;
     craftMinigame.mode = mode === "forge" ? "forge" : "alchemy";
     craftMinigame.strikes = 0;
-    craftMinigame.maxStrikes = 3;
+    craftMinigame.maxStrikes = getTiangongForgeMaxBlows();
     craftMinigame.perfectCount = 0;
     craftMinigame.flareT = 0;
     craftMinigame.sparks = [];
     craftMinigame.steamPlumes = [];
-    // Thermal Alchemy continuous state
+    // Unified Thermal Alchemy continuous state
+    craftMinigame.recipeId = craftMinigame.recipeId || "healing";
     craftMinigame.catalystId = craftMinigame.catalystId || "lotus_dew";
     craftMinigame.thermalRunning = false;
     craftMinigame.thermalDone = false;
@@ -1621,11 +1669,15 @@
     craftMinigame.heatToggle = false;
     craftMinigame.surgeActive = false;
     craftMinigame.surgeTimer = 0;
+    craftMinigame.dipActive = false;
+    craftMinigame.dipTimer = 0;
     craftMinigame.ventCd = 0;
     craftMinigame.ventFlash = 0;
+    craftMinigame.bellowsCd = 0;
+    craftMinigame.bellowsFlash = 0;
     craftMinigame.phaseInBand = [0, 0, 0];
     craftMinigame.tempHistory = [];
-    // Tiangong 3-blow molten blade forging + quench state
+    // Unified Tiangong 3-blow (+1 leyline) molten blade forging + quench state
     const recipes = (typeof TIANGONG_BILLET_RECIPES !== "undefined" && TIANGONG_BILLET_RECIPES.length) ? TIANGONG_BILLET_RECIPES : null;
     const tplIdx = game ? (ensurePrimordialCrafts(game).forgedBlades || 0) % (recipes ? recipes.length : TIANGONG_BILLET_TEMPLATES.length) : 0;
     const rec = recipes ? recipes[tplIdx] : null;
@@ -1636,7 +1688,8 @@
     if (craftMinigame.forgeSelSeg < 0) craftMinigame.forgeSelSeg = 1;
     craftMinigame.forgePower = "heavy";
     craftMinigame.forgeSpreadDir = -1;
-    craftMinigame.forgePhase = "shape"; // "shape" | "quench" | "done"
+    craftMinigame.forgeActive = false;
+    craftMinigame.forgePhase = "idle"; // "idle" | "shape" | "quench" | "done"
     craftMinigame.forgeDone = false;
     craftMinigame.quenchPos = 0.15;
     craftMinigame.quenchDir = 1;
@@ -1645,8 +1698,39 @@
     craftMinigame.hammerAnim = 0;
     craftMinigame.hammerSeg = 1;
     craftMinigame.lastJudge = craftMinigame.mode === "alchemy"
-      ? "先择丹引再启炉：按住武火升温、松开缓降；遇【药性灵冲】可按 Q 或点【开盖泄压】瞬降炉温稳丹！"
-      : `当前剑坯【${craftMinigame.billetName}】：可直接点击铁砧上的剑根/剑脊/剑尖落锤（提示：${craftMinigame.billetHint}），定形后再入水池淬锋！`;
+      ? "择定丹方与丹引：可由丹童稳炼秒收，或亲手控温 12 秒（二阶 Q 泄压、三阶 E 鼓风）冲上品双丹与九色丹雷！"
+      : "点选身上或行囊兵刃放上铁砧：可灵石速淬，或耗妖核×1启【三锤开锋精锻】唤醒天工开锋与太初裂空剑痕！";
+  }
+
+  function fanTaixuAlchemyBellows() {
+    if (!game || !craftMinigame.open || craftMinigame.mode !== "alchemy" || !craftMinigame.thermalRunning || craftMinigame.thermalDone) return false;
+    if ((craftMinigame.bellowsCd || 0) > 0) return false;
+    craftMinigame.bellowsCd = 2.2;
+    craftMinigame.bellowsFlash = 1.0;
+    craftMinigame.temp = Math.min(96, craftMinigame.temp + 16);
+    craftMinigame.tempVel = Math.max(craftMinigame.tempVel, 8);
+    if (craftMinigame.dipActive) {
+      craftMinigame.dipActive = false;
+      craftMinigame.dipTimer = 0;
+      const phaseIdx = Math.min(2, Math.floor(craftMinigame.thermalElapsed / 4.0));
+      craftMinigame.phaseInBand[phaseIdx] = Math.min(3.0, (craftMinigame.phaseInBand[phaseIdx] || 0) + 0.45);
+      craftMinigame.lastJudge = "✦ 猛扇风箱续火！化解灵火欲熄并额外凝聚稳温 +0.45s！";
+      Sound.bianzhong(880, 0.08);
+    } else {
+      craftMinigame.lastJudge = "拉动风箱鼓风 +16°，炉火重燃。";
+      Sound.drum(0.14);
+    }
+    for (let i = 0; i < 14; i++) {
+      craftMinigame.sparks.push({
+        x: 158 + (Math.random() - 0.5) * 44,
+        y: 162 + (Math.random() - 0.5) * 18,
+        vx: (Math.random() - 0.5) * 4.5,
+        vy: -2.2 - Math.random() * 4.2,
+        life: 0.72,
+        col: "#ffbe76"
+      });
+    }
+    return true;
   }
 
   function ventTaixuAlchemySteam() {
@@ -1807,11 +1891,10 @@
     if (!game) return;
     if (!guardNotPracticeMode("太虚百工")) return;
     if (!guardNotInTribulation("太虚百工")) return;
-    if (!guardEcosystemAccess("bagua_alchemy")) return;
     closeDrawer();
     const targetMode = mode === "forge" ? "forge" : "alchemy";
     if (typeof openSanctumWorkbench === "function" && arena && arena.sanctumMode) {
-      openSanctumWorkbench("craft_wing", targetMode === "forge" ? "taixu_forge" : "taixu_alchemy");
+      openSanctumWorkbench("craft_wing", targetMode === "forge" ? "forge" : "alchemy");
       return;
     }
     resetTaixuCraftState(targetMode);
@@ -1821,14 +1904,10 @@
         <div class="drawer-mural-overlay">
           <div>
             <span class="cinnabar-seal">百工院 · 太初手艺</span>
-            <h2 style="font-family:var(--font-serif);font-size:19px;color:var(--gold-bright);margin-top:2px;">${targetMode === "forge" ? "天工剑炉 · 实体锻剑与淬锋" : "太虚丹炉 · 三段控温与泄压"}</h2>
+            <h2 style="font-family:var(--font-serif);font-size:19px;color:var(--gold-bright);margin-top:2px;">${targetMode === "forge" ? "天工剑炉 · 实体锻剑与淬锋" : "紫微太虚丹房 · 连续控温"}</h2>
           </div>
           <button type="button" class="btn-ghost" data-modal-close="1">收卷 ✕</button>
         </div>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" id="tab-craft-alchemy" class="wb-tab-btn ${craftMinigame.mode === "alchemy" ? "active" : ""}" data-craft-mode="alchemy">太虚丹炉 · 连续控温</button>
-        <button type="button" id="tab-craft-forge" class="wb-tab-btn ${craftMinigame.mode === "forge" ? "active" : ""}" data-craft-mode="forge">天工剑炉 · 三锤淬锋</button>
       </div>
       <div id="taixu-craft-dynamic-body">${buildTaixuCraftStageHtml(craftMinigame.mode)}</div>
     `, true, { kind: "taixu_craft" });
@@ -1836,6 +1915,26 @@
   }
 
   function refreshTaixuCraftPanelUi() {
+    if (typeof openSanctumWorkbench === "function" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "craft_wing" && (v6CurrentWorkbench.tab === "alchemy" || v6CurrentWorkbench.tab === "forge")) {
+      const bd = document.getElementById("modal-backdrop");
+      if (bd && bd.classList.contains("open")) {
+        if (craftMinigame.mode === "alchemy" && craftMinigame.thermalRunning) {
+          // Do not destroy live canvas DOM mid-run; update status labels in place!
+          const prog = document.getElementById("lbl-craft-progress");
+          const judge = document.getElementById("lbl-craft-judge");
+          const tog = document.getElementById("btn-craft-fire-toggle");
+          if (prog) prog.textContent = `控火炼制中 · ${getUnifiedAlchemyRecipe(craftMinigame.recipeId).name}`;
+          if (judge) judge.textContent = craftMinigame.lastJudge;
+          if (tog) {
+            tog.classList.toggle("active-pill", Boolean(craftMinigame.heatToggle));
+            tog.textContent = craftMinigame.heatToggle ? "武火常开：开" : "文武切换";
+          }
+          return;
+        }
+        openSanctumWorkbench("craft_wing", v6CurrentWorkbench.tab);
+        return;
+      }
+    }
     const dyn = document.getElementById("taixu-craft-dynamic-body");
     if (dyn) {
       dyn.innerHTML = buildTaixuCraftStageHtml(craftMinigame.mode);
@@ -1843,20 +1942,108 @@
     }
   }
 
-  function startTaixuThermalAlchemy() {
-    if (!game || !craftMinigame.open) return false;
-    if (!guardNotPracticeMode("太虚控温炼丹")) return false;
-    if (!guardNotInTribulation("太虚控温炼丹")) return false;
+  function startTiangongWeaponForge(targetUid = null) {
+    if (!game) return false;
+    if (!guardNotPracticeMode("天工开锋精锻")) return false;
+    if (!guardNotInTribulation("天工开锋精锻")) return false;
+    if (targetUid) craftMinigame.forgeTargetUid = targetUid;
+    const tgt = getUnifiedAnvilTargetItem();
+    if (!tgt || !tgt.item || tgt.item.slot !== "weapon") {
+      showToast("请先选择一把佩剑放上铁砧方可开启【三锤开锋精锻】！");
+      return false;
+    }
+    const fCost = getTiangongForgeCost(game);
+    const cores = Math.floor(num(game.inventory && game.inventory.core, 0));
+    if (cores < fCost.core) {
+      showToast(`缺少妖核（需妖核 ×${fCost.core}，当前 ${cores}），可赴坊市采买或斩妖获取`);
+      return false;
+    }
+    if ((game.stones || 0) < fCost.stones) {
+      showToast(`灵石不足（三锤开锋需 ${fCost.stones} 灵石，当前 ${num(game.stones)}）`);
+      return false;
+    }
+    const keepUid = tgt.item.uid;
+    game.inventory.core -= fCost.core;
+    game.stones -= fCost.stones;
+    resetTaixuCraftState("forge");
+    craftMinigame.forgeTargetUid = keepUid;
+    craftMinigame.forgeActive = true;
+    craftMinigame.forgePhase = "shape";
+    craftMinigame.maxStrikes = getTiangongForgeMaxBlows();
+    craftMinigame.lastJudge = `【${tgt.item.name}】已烧红上砧（共 ${craftMinigame.maxStrikes} 锤）：点击剑根/剑脊/剑尖落锤压平，再入寒泉淬锋！`;
+    Sound.drum(0.18);
+    saveGame();
+    updateHud();
+    refreshTaixuCraftPanelUi();
+    return true;
+  }
+
+  function startTaixuThermalAlchemy(recipeId = null) {
+    if (!game) return false;
+    if (!guardNotPracticeMode("紫微控温炼丹")) return false;
+    if (!guardNotInTribulation("紫微控温炼丹")) return false;
+    const rec = getUnifiedAlchemyRecipe(recipeId || craftMinigame.recipeId);
+    const cauldronLv = getSanctumLevel(game, "cauldron");
+    if (rec.reqCauldronLv && cauldronLv < rec.reqCauldronLv) {
+      showToast(`需紫微丹鼎 Lv.${rec.reqCauldronLv} 方可炼制【${rec.name}】！`);
+      return false;
+    }
+    if (rec.min && rankOf(game.realm) < rankOf(rec.min)) {
+      showToast(`需突破至【${REALMS[rec.min].name}期】方可炼制【${rec.name}】！`);
+      return false;
+    }
+    const sb = getSanctumBonuses(game);
+    let stoneCost = 0;
+    if (rec.isTaixuSpecial) {
+      stoneCost = sb.cauldronFreeFee ? 0 : (rec.baseStoneFee || 20);
+      for (const [mk, req] of Object.entries(rec.inputs || {})) {
+        if ((game.inventory[mk] || 0) < req) {
+          showToast(`缺少【${(ITEMS[mk] && ITEMS[mk].name) || mk}】（需 ${req}，当前 ${Math.floor(num(game.inventory[mk], 0))}），可点右侧补料直达坊市！`);
+          return false;
+        }
+      }
+      if ((game.stones || 0) < stoneCost) {
+        showToast(`炉火灵石不足（需 ${stoneCost} 石，将主灵脉引流至丹鼎可免炉火费）`);
+        return false;
+      }
+      game.stones -= stoneCost;
+      for (const [mk, req] of Object.entries(rec.inputs || {})) {
+        game.inventory[mk] = Math.max(0, (game.inventory[mk] || 0) - req);
+      }
+    } else {
+      const bd = computeRecipeCostBreakdown(game, rec);
+      if (game.stones < bd.totalStoneCost) {
+        showToast(`灵石不足（共需 ${bd.totalStoneCost} 灵石）`);
+        return false;
+      }
+      if (bd.hasMissing) {
+        openAlchemyBuyConfirmModal(rec.id, "quick");
+        return false;
+      }
+      stoneCost = bd.totalStoneCost;
+      game.stones -= stoneCost;
+      Object.entries(rec.inputs || {}).forEach(([k, req]) => {
+        game.inventory[k] = Math.max(0, (game.inventory[k] || 0) - req);
+      });
+    }
+
     const savedCat = craftMinigame.catalystId || "lotus_dew";
     resetTaixuCraftState("alchemy");
+    craftMinigame.recipeId = rec.id;
     craftMinigame.catalystId = savedCat;
     craftMinigame.thermalRunning = true;
     craftMinigame.temp = 28;
     craftMinigame.tempVel = 4;
     craftMinigame.tempHistory = [{ t: 0, temp: 28 }];
-    craftMinigame.lastJudge = `已投【${getSelectedTaixuCatalyst().name}】启火！稳守一阶温鼎，留心二三阶药性灵冲！`;
+    craftMinigame.lastJudge = `【${rec.name}】投料入鼎（${getSelectedTaixuCatalyst().name}）！按住武火升温，二阶 Q 泄压，三阶 E 鼓风！`;
     Sound.drum(0.16);
-    refreshTaixuCraftPanelUi();
+    saveGame();
+    updateHud();
+    if (typeof openSanctumWorkbench === "function" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "craft_wing") {
+      openSanctumWorkbench("craft_wing", "alchemy");
+    } else {
+      refreshTaixuCraftPanelUi();
+    }
     return true;
   }
 
@@ -1867,44 +2054,72 @@
     craftMinigame.heatHeld = false;
     craftMinigame.heatToggle = false;
     craftMinigame.surgeActive = false;
+    craftMinigame.dipActive = false;
     const cat = getSelectedTaixuCatalyst();
+    const rec = getUnifiedAlchemyRecipe(craftMinigame.recipeId);
+    const outIt = ITEMS[rec.output] || { name: rec.name };
     const passedPhases = TAIXU_THERMAL_PHASES.reduce((acc, ph, idx) => acc + ((craftMinigame.phaseInBand[idx] || 0) >= ph.req ? 1 : 0), 0);
     craftMinigame.perfectCount = passedPhases;
     const climaxTriggered = passedPhases >= 2;
+    const isMaster = passedPhases === 3;
     const pc = ensurePrimordialCrafts(game);
     pc.pillBatches += 1;
-    const hpRes = grantPermanentStatBonus(game, { hp: climaxTriggered ? 45 : 20, source: "alchemy" });
-    const capNote = hpRes.hpCapped
-      ? `（本境丹道气血已达上限 ${hpRes.pg.alchemyHp}/${hpRes.caps.alchemyHp}）`
-      : "";
-    let extraPillNote = "";
-    if (passedPhases === 3 && cat.bonusPill) {
-      game.inventory.healing_pill = (game.inventory.healing_pill || 0) + 1;
-      extraPillNote = " · 赤阳火引赠【回春丹 ×1】";
-    }
-    const gourdRefilledNow = canRefillGourdInAlchemyDrawer();
-    if (gourdRefilledNow) refillImmortalGourd();
-    const craftAge = advanceLifespanMonths(3, "taixu_alchemy");
-    const ageTxt = craftAge && craftAge.aged > 0 ? ` · 耗寿 ${craftAge.aged} 月` : "";
-    if (climaxTriggered) {
-      pc.goldenAcolyte = true;
-      Sound.fanfare();
-      if (passedPhases === 3) {
-        Sound.thunderCrack();
-        arena.skyBolts.push({ x: arena.player.x, y: arena.player.y, t: 0, color: "#ffe28a" });
+    game.immortalPills = (game.immortalPills || 0) + 1;
+    unlockAchievement("ach_pill");
+
+    const baseOut = hasLaw(game, "nine_pill") ? 2 : 1;
+    let produced = 0;
+    let hpGrantAmt = 8;
+    let extraNote = "";
+    if (rec.isTaixuSpecial) {
+      produced = isMaster ? 2 : 1;
+      hpGrantAmt = isMaster ? 45 : climaxTriggered ? 36 : 20;
+      game.inventory.healing_pill = (game.inventory.healing_pill || 0) + produced;
+    } else {
+      produced = isMaster ? (baseOut * 2 + 1) : climaxTriggered ? (baseOut * 2) : baseOut;
+      hpGrantAmt = isMaster ? 45 : climaxTriggered ? 24 : 8;
+      game.inventory[rec.output] = (game.inventory[rec.output] || 0) + produced;
+      if (climaxTriggered && getSanctumLevel(game, "cauldron") >= 4) {
+        game.inventory.healing_pill = (game.inventory.healing_pill || 0) + 1;
+        extraNote += " · 丹鼎Lv.4赠回春丹×1";
       }
-      craftMinigame.lastJudge = `${passedPhases === 3 ? "九色丹雷圆满（3/3 段达标）" : `上品成丹（${passedPhases}/3 段达标）`}！气血上限 +${hpRes.grantedHp}${extraPillNote}${capNote}，已觉醒【金甲丹童护法】${ageTxt}。`;
-      showToast(`太虚丹成（${passedPhases}/3 达标）：气血 +${hpRes.grantedHp}${extraPillNote}，已觉醒【金甲丹童护法】`);
-      captureBattleHighlightFrame("九色丹雷", "太虚控温·金甲丹童", 45, 3);
+    }
+    if (isMaster && cat.bonusPill) {
+      game.inventory.healing_pill = (game.inventory.healing_pill || 0) + 1;
+      extraNote += " · 赤阳火引赠回春丹×1";
+    }
+    const hpRes = grantPermanentStatBonus(game, { hp: hpGrantAmt, source: "alchemy" });
+    const capNote = hpRes.hpCapped ? `（本境丹体气血已满 ${hpRes.pg.alchemyHp}/${hpRes.caps.alchemyHp}）` : "";
+    if (canRefillGourdInAlchemyDrawer()) refillImmortalGourd();
+    const craftAge = advanceLifespanMonths(Math.max(1, Math.floor(num(rec.months, 3))), "taixu_alchemy");
+    const ageTxt = craftAge && craftAge.aged > 0 ? ` · 耗寿 ${craftAge.aged} 月` : "";
+
+    let awokeAcolyte = false;
+    if (climaxTriggered && (rec.isTaixuSpecial || rankOf(game.realm) >= rankOf("qi")) && !pc.goldenAcolyte) {
+      pc.goldenAcolyte = true;
+      awokeAcolyte = true;
+    }
+
+    if (isMaster) {
+      Sound.fanfare();
+      Sound.thunderCrack();
+      arena.skyBolts.push({ x: arena.player.x, y: arena.player.y, t: 0, color: "#ffe28a" });
+      craftMinigame.lastJudge = `★ 九色丹雷极品（3/3 段）！成【${outIt.name}】×${produced} · 永久气血 +${hpRes.grantedHp}${extraNote}${awokeAcolyte ? " · 觉醒【金甲丹童护法】" : ""}${capNote}${ageTxt}`;
+      showToast(craftMinigame.lastJudge);
+      captureBattleHighlightFrame("九色丹雷", `紫微控温·${outIt.name}×${produced}`, hpRes.grantedHp || 45, 3);
+    } else if (climaxTriggered) {
+      Sound.fanfare();
+      craftMinigame.lastJudge = `✦ 云纹上品（${passedPhases}/3 段）！双倍成丹【${outIt.name}】×${produced} · 永久气血 +${hpRes.grantedHp}${extraNote}${awokeAcolyte ? " · 觉醒【金甲丹童护法】" : ""}${capNote}${ageTxt}`;
+      showToast(craftMinigame.lastJudge);
     } else {
       Sound.qiOrb(4);
-      craftMinigame.lastJudge = `平品收丹（${passedPhases}/3 段达标）：气血上限 +${hpRes.grantedHp}${capNote}${ageTxt}（≥2 段达标可成上品丹雷）。`;
-      showToast(`太虚收丹（${passedPhases}/3 达标）：气血 +${hpRes.grantedHp}`);
+      craftMinigame.lastJudge = `凡成保底（${passedPhases}/3 段）：成【${outIt.name}】×${produced} · 永久气血 +${hpRes.grantedHp}${capNote}${ageTxt}（药材零损，≥2段可得双丹）`;
+      showToast(craftMinigame.lastJudge);
     }
     craftMinigame.flareT = 1.0;
     for (let i = 0; i < 28; i++) {
       const a = (Math.PI * 2 * i) / 28;
-      craftMinigame.sparks.push({ x: 162, y: 120, vx: Math.cos(a) * (2 + Math.random() * 4.5), vy: Math.sin(a) * (2 + Math.random() * 4.5), life: 0.75, col: climaxTriggered ? "#ffe28a" : "#70ffe6" });
+      craftMinigame.sparks.push({ x: 162, y: 120, vx: Math.cos(a) * (2 + Math.random() * 4.5), vy: Math.sin(a) * (2 + Math.random() * 4.5), life: 0.75, col: isMaster ? "#ffe28a" : "#70ffe6" });
     }
     saveGame();
     updateHud();
@@ -1915,6 +2130,7 @@
     if (!game || craftMinigame.forgeDone) return null;
     craftMinigame.forgePhase = "done";
     craftMinigame.forgeDone = true;
+    craftMinigame.forgeActive = false;
     const allZero = craftMinigame.billet.every(v => v === 0);
     const zeroCount = craftMinigame.billet.filter(v => v === 0).length;
     const severeOver = craftMinigame.billet.some(v => v < -1);
@@ -1923,34 +2139,44 @@
     const pc = ensurePrimordialCrafts(game);
     pc.forgedBlades += 1;
     const atkRes = grantPermanentStatBonus(game, { atk: climaxTriggered ? 26 : 12, source: "alchemy" });
-    const capNote = atkRes.atkCapped ? `（本境百工剑攻已达上限 ${atkRes.pg.alchemyAtk}/${atkRes.caps.alchemyAtk}）` : "";
+    const capNote = atkRes.atkCapped ? `（本境百工剑攻已满 ${atkRes.pg.alchemyAtk}/${atkRes.caps.alchemyAtk}）` : "";
     const craftAge = advanceLifespanMonths(3, "taixu_forge");
     const ageTxt = craftAge && craftAge.aged > 0 ? ` · 耗寿 ${craftAge.aged} 月` : "";
     if (quenchPerfect) {
       game.dao.edge = (game.dao.edge || 10) + 1;
     }
+    const tgt = getUnifiedAnvilTargetItem();
+    const tgtWeapon = (tgt && tgt.item && tgt.item.slot === "weapon") ? tgt.item : (game.equippedGear && game.equippedGear.weapon);
     if (climaxTriggered) {
       pc.voidSwordRift = true;
-      let weaponBoosted = false;
-      if (game.equippedGear && game.equippedGear.weapon) {
-        game.equippedGear.weapon.rarity = Math.max(4, rarityNum(game.equippedGear.weapon.rarity));
-        if (!game.equippedGear.weapon.taixuForged) {
-          game.equippedGear.weapon.atk = (game.equippedGear.weapon.atk || 20) + 18;
-          game.equippedGear.weapon.taixuForged = true;
-          weaponBoosted = true;
+      let weaponNote = "";
+      if (tgtWeapon) {
+        tgtWeapon.rarity = Math.max(4, rarityNum(tgtWeapon.rarity));
+        const prevLvl = Math.max(0, Math.floor(num(tgtWeapon.lvl, 0)));
+        if (prevLvl < 10) {
+          tgtWeapon.lvl = prevLvl + 1;
+          weaponNote += `·免费强化+${tgtWeapon.lvl}`;
         }
-        if (!game.equippedGear.weapon.name.startsWith("鸿蒙·")) {
-          game.equippedGear.weapon.name = "鸿蒙·" + game.equippedGear.weapon.name.replace(/^[^·]+·/, "");
+        if (!tgtWeapon.taixuForged) {
+          tgtWeapon.atk = (tgtWeapon.atk || 20) + 18;
+          tgtWeapon.taixuForged = true;
+          weaponNote = `【${tgtWeapon.name}】天工开锋(攻+18${weaponNote})`;
+        } else {
+          weaponNote = `【${tgtWeapon.name}】精锻重淬(${weaponNote || "锋芒精进"})`;
+        }
+        if (!tgtWeapon.name.startsWith("鸿蒙·")) {
+          tgtWeapon.name = "鸿蒙·" + tgtWeapon.name.replace(/^[^·]+·/, "");
         }
       }
+      syncFlyingSwords();
       Sound.fanfare();
-      craftMinigame.lastJudge = `${allZero ? "三段归零 · 神工天成！" : `上品淬成（${zeroCount}/3 段归零${quenchPerfect ? " · 完美淬锋" : ""}）！`}剑攻 +${atkRes.grantedAtk}${weaponBoosted ? "（本命佩剑首锻 +18 攻）" : ""}${quenchPerfect ? " · 锋芒+1" : ""}${capNote}，已铭刻【太初裂空剑痕】${ageTxt}。`;
-      showToast(`天工手锻成上品：剑攻 +${atkRes.grantedAtk}，已铭刻【太初裂空剑痕】`);
-      captureBattleHighlightFrame("神工天成", "天工三锤·太初裂空剑痕", 26, 3);
+      craftMinigame.lastJudge = `${allZero ? "★ 三段归零 · 神工天成！" : `✦ 上品淬成（${zeroCount}/3 归零${quenchPerfect ? " · 完美淬锋" : ""}）！`}${weaponNote} · 百炼永久攻 +${atkRes.grantedAtk}${quenchPerfect ? " · 锋芒+1" : ""}${capNote}，觉醒【太初裂空剑痕】${ageTxt}！`;
+      showToast(craftMinigame.lastJudge);
+      captureBattleHighlightFrame("神工天成", "天工开锋·太初裂空剑痕", 26, 3);
     } else {
       Sound.qiOrb(3);
-      craftMinigame.lastJudge = `剑坯淬定 [${craftMinigame.billet.join("/")}]：剑攻 +${atkRes.grantedAtk}${capNote}${ageTxt}（≥2 段归 0 且无重过锻可成上品）。`;
-      showToast(`天工淬剑完成：剑攻 +${atkRes.grantedAtk}`);
+      craftMinigame.lastJudge = `剑坯淬定 [${craftMinigame.billet.join("/")}]：百炼永久攻 +${atkRes.grantedAtk}${capNote}${ageTxt}（≥2 段归 0 且无重过锻可唤醒【天工开锋】）。`;
+      showToast(`天工淬剑完成：百炼剑攻 +${atkRes.grantedAtk}`);
     }
     saveGame();
     updateHud();
@@ -2037,15 +2263,16 @@
     const nextPos = craftMinigame.billet.findIndex(v => v > 0);
     if (nextPos >= 0) craftMinigame.forgeSelSeg = nextPos;
 
+    const maxBlows = craftMinigame.maxStrikes || getTiangongForgeMaxBlows();
     const allZero = craftMinigame.billet.every(v => v === 0);
-    const shapingDone = allZero || craftMinigame.strikes >= 3 || craftMinigame.billet.every(v => v <= 0);
+    const shapingDone = allZero || craftMinigame.strikes >= maxBlows || craftMinigame.billet.every(v => v <= 0);
     if (shapingDone) {
       craftMinigame.forgePhase = "quench";
       craftMinigame.quenchPos = 0.12;
       craftMinigame.quenchDir = 1;
       craftMinigame.lastJudge = `锻形已成 [${craftMinigame.billet.join(" / ")}]！趁剑身炽红点击【入水淬锋】收剑！`;
     } else {
-      craftMinigame.lastJudge = `第 ${craftMinigame.strikes} 锤落定，余厚 [${craftMinigame.billet.join(" / ")}]，尚余 ${3 - craftMinigame.strikes} 锤。`;
+      craftMinigame.lastJudge = `第 ${craftMinigame.strikes} 锤落定，余厚 [${craftMinigame.billet.join(" / ")}]，尚余 ${maxBlows - craftMinigame.strikes} 锤。`;
     }
     refreshTaixuCraftPanelUi();
     return { isPerfect: allZero, strikes: craftMinigame.strikes, phase: craftMinigame.forgePhase };
@@ -2068,29 +2295,41 @@
     if ((craftMinigame.anvilShake || 0) > 0) craftMinigame.anvilShake = Math.max(0, craftMinigame.anvilShake - stepDt * 26);
     if ((craftMinigame.ventCd || 0) > 0) craftMinigame.ventCd = Math.max(0, craftMinigame.ventCd - stepDt);
     if ((craftMinigame.ventFlash || 0) > 0) craftMinigame.ventFlash = Math.max(0, craftMinigame.ventFlash - stepDt * 2.2);
+    if ((craftMinigame.bellowsCd || 0) > 0) craftMinigame.bellowsCd = Math.max(0, craftMinigame.bellowsCd - stepDt);
+    if ((craftMinigame.bellowsFlash || 0) > 0) craftMinigame.bellowsFlash = Math.max(0, craftMinigame.bellowsFlash - stepDt * 2.2);
     if ((craftMinigame.quenchFlash || 0) > 0) craftMinigame.quenchFlash = Math.max(0, craftMinigame.quenchFlash - stepDt * 1.8);
 
-    // Step continuous thermal simulation + Herbal Pressure Surge
+    // Step continuous thermal simulation + Phase 2 Pressure Surge (Q Vent) + Phase 3 Flame Dip (E Bellows)
     if (craftMinigame.mode === "alchemy" && craftMinigame.thermalRunning && !craftMinigame.thermalDone) {
       const cat = getSelectedTaixuCatalyst();
-      const halfBand = (cat.bandBonus || 0) * 0.5;
+      const sb = game ? getSanctumBonuses(game) : { cauldronBandBonus: 0 };
+      const halfBand = ((cat.bandBonus || 0) + (sb.cauldronBandBonus || 0)) * 0.5;
       const firing = Boolean(craftMinigame.heatHeld || craftMinigame.heatToggle);
 
-      // Herbal Pressure Surge kicks in briefly at t=5.4s (Phase 2) and t=9.2s (Phase 3)
       const prevEl = craftMinigame.thermalElapsed;
       craftMinigame.thermalElapsed += stepDt;
-      if ((prevEl < 5.4 && craftMinigame.thermalElapsed >= 5.4) || (prevEl < 9.2 && craftMinigame.thermalElapsed >= 9.2)) {
+      if (prevEl < 5.3 && craftMinigame.thermalElapsed >= 5.3) {
         craftMinigame.surgeActive = true;
-        craftMinigame.surgeTimer = 1.65;
+        craftMinigame.surgeTimer = 1.8;
         Sound.drum(0.12);
+      }
+      if (prevEl < 8.9 && craftMinigame.thermalElapsed >= 8.9) {
+        craftMinigame.dipActive = true;
+        craftMinigame.dipTimer = 1.8;
+        Sound.pluck(261.63, 0.14, 0.05, "triangle");
       }
       if (craftMinigame.surgeActive) {
         craftMinigame.surgeTimer -= stepDt;
         if (craftMinigame.surgeTimer <= 0) craftMinigame.surgeActive = false;
       }
+      if (craftMinigame.dipActive) {
+        craftMinigame.dipTimer -= stepDt;
+        if (craftMinigame.dipTimer <= 0) craftMinigame.dipActive = false;
+      }
 
       const surgeRate = craftMinigame.surgeActive ? 17.0 : 0;
-      const targetRate = (firing ? 16.5 * (cat.heatMult || 1) : -10.5) + surgeRate;
+      const dipRate = craftMinigame.dipActive ? -16.5 : 0;
+      const targetRate = (firing ? 16.5 * (cat.heatMult || 1) : -10.5) + surgeRate + dipRate;
       const alpha = 1 - Math.exp(-stepDt / 0.19);
       craftMinigame.tempVel += (targetRate - craftMinigame.tempVel) * alpha;
       craftMinigame.temp = Math.max(0, Math.min(100, craftMinigame.temp + craftMinigame.tempVel * stepDt));
@@ -2103,7 +2342,6 @@
       if (phaseLocalT >= ph.grace && inBand) {
         craftMinigame.phaseInBand[phaseIdx] = Math.min(3.0, (craftMinigame.phaseInBand[phaseIdx] || 0) + stepDt * (cat.rateMult || 1));
       }
-      // Ambient steam wisps from cauldron mouth
       if (Math.random() < (craftMinigame.surgeActive ? 0.55 : 0.22)) {
         craftMinigame.steamPlumes.push({
           x: 158 + (Math.random() - 0.5) * 34,
@@ -2112,14 +2350,14 @@
           vy: -18 - Math.random() * 24 - (craftMinigame.temp / 100) * 26,
           r: 6 + Math.random() * 10,
           life: 0.75,
-          col: craftMinigame.surgeActive ? "#ffb870" : inBand ? "#80ffea" : "#d0e4e0"
+          col: craftMinigame.surgeActive ? "#ffb870" : craftMinigame.dipActive ? "#9ec4ff" : inBand ? "#80ffea" : "#d0e4e0"
         });
       }
       const numEl = document.getElementById("lbl-thermal-numeric");
       if (numEl) {
         numEl.innerHTML = `
           <span>当前：<b>${ph.name} (${Math.round(lo)}–${Math.round(hi)}°)</b></span>
-          <span style="color:${craftMinigame.surgeActive ? "#ff8b6b" : inBand ? "#70ffe6" : "#ffd166"};">炉温：<b>${Math.round(craftMinigame.temp)}°</b>${craftMinigame.surgeActive ? " ⚠药性灵冲(按Q泄压)" : inBand ? " ✓稳温" : ""}</span>
+          <span style="color:${craftMinigame.surgeActive ? "#ff8b6b" : craftMinigame.dipActive ? "#8ec5ff" : inBand ? "#70ffe6" : "#ffd166"};">炉温：<b>${Math.round(craftMinigame.temp)}°</b>${craftMinigame.surgeActive ? " ⚠鼎压过盛(按Q泄压)" : craftMinigame.dipActive ? " ❄灵火欲熄(按E鼓风)" : inBand ? " ✓稳温" : ""}</span>
           <span>温鼎：<b>${((craftMinigame.phaseInBand && craftMinigame.phaseInBand[0]) || 0).toFixed(1)}/1.8s</b></span>
           <span>凝液：<b>${((craftMinigame.phaseInBand && craftMinigame.phaseInBand[1]) || 0).toFixed(1)}/1.8s</b></span>
           <span>收火：<b>${((craftMinigame.phaseInBand && craftMinigame.phaseInBand[2]) || 0).toFixed(1)}/1.8s</b></span>
@@ -2130,7 +2368,14 @@
         ventBtn.disabled = (craftMinigame.ventCd || 0) > 0;
         ventBtn.textContent = (craftMinigame.ventCd || 0) > 0
           ? `泄压回气 (${craftMinigame.ventCd.toFixed(1)}s)`
-          : craftMinigame.surgeActive ? "⚡ 立即泄压化冲 (Q)" : "开盖泄压 -14° (Q)";
+          : craftMinigame.surgeActive ? "⚡ 立即启盖泄压 (Q)" : "启盖泄压 -14° (Q)";
+      }
+      const belBtn = document.getElementById("btn-craft-bellows");
+      if (belBtn) {
+        belBtn.disabled = (craftMinigame.bellowsCd || 0) > 0;
+        belBtn.textContent = (craftMinigame.bellowsCd || 0) > 0
+          ? `鼓风回气 (${craftMinigame.bellowsCd.toFixed(1)}s)`
+          : craftMinigame.dipActive ? "🔥 猛扇风箱续火 (E)" : "拉动风箱 +16° (E)";
       }
       if (craftMinigame.thermalElapsed >= 12.0) {
         finalizeTaixuAlchemyRun();
@@ -2163,7 +2408,8 @@
 
     if (craftMinigame.mode === "alchemy") {
       const cat = getSelectedTaixuCatalyst();
-      const halfBand = (cat.bandBonus || 0) * 0.5;
+      const sb = game ? getSanctumBonuses(game) : { cauldronBandBonus: 0 };
+      const halfBand = ((cat.bandBonus || 0) + (sb.cauldronBandBonus || 0)) * 0.5;
       const heatNorm = Math.max(0, Math.min(1, (craftMinigame.temp || 26) / 100));
       const phaseIdx = Math.min(2, Math.floor((craftMinigame.thermalElapsed || 0) / 4.0));
       const ph = TAIXU_THERMAL_PHASES[phaseIdx];
@@ -2256,170 +2502,159 @@
       });
 
       if (craftMinigame.surgeActive) {
-        c.fillStyle = "rgba(182, 48, 36, 0.90)";
+        c.fillStyle = "rgba(182, 48, 36, 0.92)";
         c.beginPath(); c.roundRect(panelX + 10, 196, panelW - 20, 20, 4); c.fill();
         c.fillStyle = "#fff5d6";
         c.font = "bold 10.5px sans-serif";
         c.textAlign = "center";
-        c.fillText("⚠ 药性灵冲！按 Q 泄压稳炉", panelX + panelW * 0.5, 210);
+        c.fillText("⚠ 鼎压过盛！按 Q 启盖泄压", panelX + panelW * 0.5, 210);
+      } else if (craftMinigame.dipActive) {
+        c.fillStyle = "rgba(28, 76, 140, 0.92)";
+        c.beginPath(); c.roundRect(panelX + 10, 196, panelW - 20, 20, 4); c.fill();
+        c.fillStyle = "#d6f2ff";
+        c.font = "bold 10.5px sans-serif";
+        c.textAlign = "center";
+        c.fillText("❄ 灵火欲熄！按 E 猛扇风箱", panelX + panelW * 0.5, 210);
       }
     } else {
-      // ==================== TIANGONG REAL MOLTEN SWORD BLADE FORGING STAGE ====================
+      // ==================== V7.2 TIANGONG REAL PAINTED JIAN BLADE FORGING STAGE ====================
       const billet = craftMinigame.billet || [1, 2, 2];
-      const prev = computeForgeBlowPreview(billet, craftMinigame.forgeSelSeg, craftMinigame.forgePower, craftMinigame.forgeSpreadDir);
-      const bladeY = 126;
-      const segRanges = [
-        { idx: 0, x0: 96,  x1: 234, cx: 165 }, // 剑根
-        { idx: 1, x0: 234, x1: 376, cx: 305 }, // 剑脊
-        { idx: 2, x0: 376, x1: 506, cx: 438 }  // 剑尖
-      ];
+      const isIdleDisplay = !craftMinigame.forgeActive && craftMinigame.forgePhase === "idle";
+      const tgt = getUnifiedAnvilTargetItem();
+      const tgtItem = tgt && tgt.item;
+      const bladeY = 124;
+      const bladeSheet = IMG_CACHE.ui_forge_blades_sheet;
+      const hasBladeSheet = Boolean(bladeSheet && bladeSheet.complete && bladeSheet.naturalWidth > 0);
 
-      // 1. Subtle Target Ideal Blade Silhouette (celadon-gold dashed edge = thickness 0!)
-      c.save();
-      c.strokeStyle = "rgba(112, 255, 230, 0.72)";
-      c.lineWidth = 1.6;
-      c.setLineDash([6, 4]);
-      c.beginPath();
-      c.moveTo(96, bladeY - 12);
-      c.lineTo(444, bladeY - 10);
-      c.lineTo(512, bladeY);
-      c.lineTo(444, bladeY + 10);
-      c.lineTo(96, bladeY + 12);
-      c.closePath();
-      c.stroke();
-      c.setLineDash([]);
-      c.restore();
-
-      // Pommel & Brass Crossguard on the left of the blade (x: 42..96)
-      c.fillStyle = "#4d3824";
-      c.strokeStyle = "#e2c393";
-      c.lineWidth = 1.4;
-      c.beginPath(); c.roundRect(42, bladeY - 6, 44, 12, 4); c.fill(); c.stroke();
-      c.fillStyle = "#c99b52";
-      c.beginPath(); c.roundRect(84, bladeY - 24, 14, 48, 4); c.fill(); c.stroke();
-
-      // 2. Draw the 3 actual glowing steel sword sections whose height physically bulges with excess thickness!
-      segRanges.forEach(sg => {
-        const val = billet[sg.idx];
-        const halfH = Math.max(5, 11 + val * 10);
-        const isSel = craftMinigame.forgePhase === "shape" && !craftMinigame.forgeDone && craftMinigame.forgeSelSeg === sg.idx;
-        const isQuenched = craftMinigame.forgeDone;
-        const isFlat = val === 0;
-        const isOver = val < 0;
-
-        const g = c.createLinearGradient(sg.x0, bladeY - halfH, sg.x0, bladeY + halfH);
-        if (isQuenched && !isOver) {
-          g.addColorStop(0, "#d8fff7");
-          g.addColorStop(0.5, "#69d8c8");
-          g.addColorStop(1, "#1e5c62");
-        } else if (isOver) {
-          g.addColorStop(0, "#ff8b8b");
-          g.addColorStop(0.5, "#a6242d");
-          g.addColorStop(1, "#4a0f15");
-        } else if (isFlat) {
-          g.addColorStop(0, "#c8fff5");
-          g.addColorStop(0.5, "#59cdb8");
-          g.addColorStop(1, "#225856");
-        } else {
-          // Molten glowing iron orange-gold!
-          g.addColorStop(0, "#fff2b0");
-          g.addColorStop(0.45, "#ff9340");
-          g.addColorStop(1, "#9a2a14");
-        }
-
-        c.fillStyle = g;
-        c.strokeStyle = isSel ? "#fff8d6" : "rgba(255, 226, 160, 0.55)";
-        c.lineWidth = isSel ? 2.6 : 1.3;
-        c.beginPath();
-        if (sg.idx === 2) {
-          // Tapered sword tip silhouette!
-          c.moveTo(sg.x0, bladeY - halfH);
-          c.lineTo(sg.x0 + 68, bladeY - Math.max(4, halfH * 0.72));
-          c.lineTo(sg.x1 + 8, bladeY);
-          c.lineTo(sg.x0 + 68, bladeY + Math.max(4, halfH * 0.72));
-          c.lineTo(sg.x0, bladeY + halfH);
-        } else {
-          c.moveTo(sg.x0, bladeY - halfH);
-          c.lineTo(sg.x1, bladeY - halfH);
-          c.lineTo(sg.x1, bladeY + halfH);
-          c.lineTo(sg.x0, bladeY + halfH);
-        }
-        c.closePath();
-        c.fill();
-        c.stroke();
-
-        // Central fuller / spine glint line
-        c.strokeStyle = "rgba(255, 252, 232, 0.45)";
-        c.lineWidth = 1.2;
-        c.beginPath(); c.moveTo(sg.x0 + 6, bladeY); c.lineTo(sg.idx === 2 ? sg.x1 - 12 : sg.x1 - 6, bladeY); c.stroke();
-
-        // Preview ghost outline showing exact post-blow contour!
-        if (craftMinigame.forgePhase === "shape" && !craftMinigame.forgeDone && prev.delta[sg.idx] !== 0) {
-          const pHalf = Math.max(4, 11 + prev.next[sg.idx] * 10);
-          c.strokeStyle = prev.next[sg.idx] < 0 ? "#ff5252" : "#70ffe6";
-          c.lineWidth = 2;
-          c.setLineDash([4, 3]);
-          c.strokeRect(sg.x0 + 3, bladeY - pHalf, (sg.idx === 2 ? 96 : sg.x1 - sg.x0 - 6), pHalf * 2);
-          c.setLineDash([]);
-        }
-
-        // Segment name & thickness readout pill underneath blade
-        c.fillStyle = "rgba(6, 15, 22, 0.84)";
-        c.beginPath(); c.roundRect(sg.cx - 48, bladeY + 52, 96, 24, 5); c.fill();
-        c.fillStyle = isOver ? "#ff8b8b" : isFlat ? "#70ffe6" : "#ffe89e";
-        c.font = 'bold 11.5px "Songti SC", "STSong", serif';
-        c.textAlign = "center";
-        c.fillText(`${TIANGONG_SEG_NAMES[sg.idx]} · ${val === 0 ? "已平" : val < 0 ? `过锻${val}` : `余厚${val}`}`, sg.cx, bladeY + 68);
-      });
-
-      // Directional force spread arrow on heavy blows
-      if (craftMinigame.forgePhase === "shape" && !craftMinigame.forgeDone && craftMinigame.forgePower === "heavy") {
-        const sIdx = craftMinigame.forgeSelSeg;
-        const tIdx = sIdx === 0 ? 1 : sIdx === 2 ? 1 : (craftMinigame.forgeSpreadDir > 0 ? 2 : 0);
-        const xFrom = segRanges[sIdx].cx, xTo = segRanges[tIdx].cx;
-        c.strokeStyle = "#ffe28a";
-        c.lineWidth = 2;
-        c.beginPath(); c.moveTo(xFrom, bladeY - 46); c.quadraticCurveTo((xFrom + xTo) * 0.5, bladeY - 64, xTo, bladeY - 46); c.stroke();
-        c.fillStyle = "#ffe28a";
-        c.font = "10.5px sans-serif";
-        c.textAlign = "center";
-        c.fillText("余力传压 -1", (xFrom + xTo) * 0.5, bladeY - 62);
-      }
-
-      // Painterly Forge Hammer hovering & swinging down onto selected blade segment
-      const hImg = IMG_CACHE.ui_forge_hammer_head;
-      if (hImg && hImg.complete && hImg.naturalWidth > 0 && craftMinigame.forgePhase === "shape" && !craftMinigame.forgeDone) {
-        const hx = segRanges[craftMinigame.hammerAnim > 0 ? craftMinigame.hammerSeg : craftMinigame.forgeSelSeg].cx;
-        const swing = craftMinigame.hammerAnim > 0 ? Math.sin(craftMinigame.hammerAnim * Math.PI) : 0;
+      if (isIdleDisplay) {
+        // Showcase the currently mounted weapon/gear on the anvil with its painted Jian silhouette & tier aura!
+        const rIdx = tgtItem ? rarityNum(tgtItem.rarity) : 0;
+        const rCol = (RARITIES[rIdx] || RARITIES[0]).color;
+        const isForged = Boolean(tgtItem && tgtItem.taixuForged);
+        const stageRow = isForged || rIdx >= 4 ? 2 : rIdx >= 2 ? 1 : 0;
         c.save();
-        c.translate(hx + 30, 44 + swing * 52);
-        c.rotate(-0.32 - swing * 0.62);
-        c.drawImage(hImg, -44, -44, 88, 88);
+        c.globalCompositeOperation = "screen";
+        const auraG = c.createRadialGradient(W * 0.5, bladeY, 16, W * 0.5, bladeY, 195);
+        auraG.addColorStop(0, rCol + "55");
+        auraG.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = auraG;
+        c.beginPath(); c.ellipse(W * 0.5, bladeY, 220, 74, 0, 0, Math.PI * 2); c.fill();
         c.restore();
-      }
 
-      // Quench Timing Ribbon at bottom when in quench phase!
-      if (craftMinigame.forgePhase === "quench") {
-        const qx = 90, qy = 204, qw = 420, qh = 22;
-        c.fillStyle = "rgba(6, 18, 28, 0.92)";
-        c.strokeStyle = "#70ffe6";
-        c.lineWidth = 1.6;
-        c.beginPath(); c.roundRect(qx, qy, qw, qh, 11); c.fill(); c.stroke();
-        c.fillStyle = "rgba(112, 255, 230, 0.48)";
-        c.beginPath(); c.roundRect(qx + qw * 0.36, qy + 2, qw * 0.28, qh - 4, 8); c.fill();
-        const nx = qx + (craftMinigame.quenchPos || 0.5) * qw;
-        c.fillStyle = "#fff8dc";
-        c.beginPath(); c.roundRect(nx - 4, qy - 5, 8, qh + 10, 4); c.fill();
+        if (hasBladeSheet && (!tgtItem || tgtItem.slot === "weapon")) {
+          const shW = bladeSheet.naturalWidth, shH = bladeSheet.naturalHeight / 3;
+          c.drawImage(bladeSheet, 0, stageRow * shH, shW, shH, 54, bladeY - 46, W - 108, 92);
+        } else if (tgtItem && hasOwn(IMG_CACHE, tgtItem.art) && IMG_CACHE[tgtItem.art].complete) {
+          c.drawImage(IMG_CACHE[tgtItem.art], W * 0.5 - 52, bladeY - 52, 104, 104);
+        }
+
+        // Top nameplate pill for mounted item
+        c.fillStyle = "rgba(6, 15, 22, 0.84)";
+        c.strokeStyle = rCol;
+        c.lineWidth = 1.4;
+        c.beginPath(); c.roundRect(14, 12, W - 28, 30, 6); c.fill(); c.stroke();
+        c.fillStyle = rCol;
+        c.font = 'bold 12.5px "Songti SC", "STSong", serif';
+        c.textAlign = "left";
+        const lvTxt = tgtItem && tgtItem.lvl > 0 ? ` +${tgtItem.lvl}` : "";
+        c.fillText(tgtItem ? `铁砧在锻：【${tgtItem.name}${lvTxt}】${isForged ? " ★天工开锋" : ""}` : "请在下方点选一件装备放上铁砧", 24, 31);
+        c.textAlign = "right";
         c.fillStyle = "#9de8dc";
         c.font = "11px sans-serif";
-        c.textAlign = "center";
-        c.fillText("淬水收锋 · 盯准中央青玉水纹落剑入池！", W * 0.5, qy - 7);
-      }
+        c.fillText(tgtItem ? formatGearStats(tgtItem) : "", W - 24, 31);
+      } else {
+        // Live 3-blow molten blade shaping + quench using real painted 3-stage sword art!
+        const prev = computeForgeBlowPreview(billet, craftMinigame.forgeSelSeg, craftMinigame.forgePower, craftMinigame.forgeSpreadDir);
+        const segRanges = [
+          { idx: 0, x0: 112, x1: 244, cx: 178 },
+          { idx: 1, x0: 244, x1: 382, cx: 313 },
+          { idx: 2, x0: 382, x1: 520, cx: 451 }
+        ];
+        const zeroCnt = billet.filter(v => v === 0).length;
+        const stageRow = craftMinigame.forgeDone ? 2 : (craftMinigame.forgePhase === "quench" || zeroCnt >= 2) ? 1 : 0;
 
-      // Quench cooling flash veil
-      if (craftMinigame.quenchFlash > 0) {
-        c.fillStyle = `rgba(128, 255, 234, ${craftMinigame.quenchFlash * 0.32})`;
-        c.fillRect(0, 0, W, H);
+        if (hasBladeSheet) {
+          const shW = bladeSheet.naturalWidth, shH = bladeSheet.naturalHeight / 3;
+          c.drawImage(bladeSheet, 0, stageRow * shH, shW, shH, 42, bladeY - 48, W - 84, 96);
+        }
+
+        // Overlay glowing thickness bulge indicators & clickable segment frames over the painted sword!
+        segRanges.forEach(sg => {
+          const val = billet[sg.idx];
+          const halfH = Math.max(8, 12 + Math.max(0, val) * 7);
+          const isSel = craftMinigame.forgePhase === "shape" && !craftMinigame.forgeDone && craftMinigame.forgeSelSeg === sg.idx;
+          const isFlat = val === 0;
+          const isOver = val < 0;
+
+          if (!craftMinigame.forgeDone) {
+            c.fillStyle = isOver ? "rgba(255, 76, 76, 0.34)" : isFlat ? "rgba(112, 255, 230, 0.16)" : `rgba(255, 160, 62, ${0.18 + Math.min(0.32, val * 0.08)})`;
+            c.strokeStyle = isSel ? "#fff6cc" : isOver ? "#ff6b6b" : isFlat ? "rgba(112,255,230,0.72)" : "rgba(255, 214, 130, 0.48)";
+            c.lineWidth = isSel ? 2.4 : 1.2;
+            c.beginPath(); c.roundRect(sg.x0 + 2, bladeY - halfH, sg.x1 - sg.x0 - 4, halfH * 2, 6); c.fill(); c.stroke();
+
+            if (craftMinigame.forgePhase === "shape" && prev.delta[sg.idx] !== 0) {
+              const pHalf = Math.max(6, 12 + Math.max(0, prev.next[sg.idx]) * 7);
+              c.strokeStyle = prev.next[sg.idx] < 0 ? "#ff5252" : "#70ffe6";
+              c.lineWidth = 2;
+              c.setLineDash([4, 3]);
+              c.strokeRect(sg.x0 + 5, bladeY - pHalf, sg.x1 - sg.x0 - 10, pHalf * 2);
+              c.setLineDash([]);
+            }
+          }
+
+          c.fillStyle = "rgba(6, 15, 22, 0.86)";
+          c.beginPath(); c.roundRect(sg.cx - 50, bladeY + 46, 100, 24, 5); c.fill();
+          c.fillStyle = isOver ? "#ff8b8b" : isFlat ? "#70ffe6" : "#ffe89e";
+          c.font = 'bold 11.5px "Songti SC", "STSong", serif';
+          c.textAlign = "center";
+          c.fillText(`${TIANGONG_SEG_NAMES[sg.idx]} · ${val === 0 ? "已平" : val < 0 ? `过锻${val}` : `余厚${val}`}`, sg.cx, bladeY + 62);
+        });
+
+        if (craftMinigame.forgePhase === "shape" && !craftMinigame.forgeDone && craftMinigame.forgePower === "heavy") {
+          const sIdx = craftMinigame.forgeSelSeg;
+          const tIdx = sIdx === 0 ? 1 : sIdx === 2 ? 1 : (craftMinigame.forgeSpreadDir > 0 ? 2 : 0);
+          const xFrom = segRanges[sIdx].cx, xTo = segRanges[tIdx].cx;
+          c.strokeStyle = "#ffe28a";
+          c.lineWidth = 2;
+          c.beginPath(); c.moveTo(xFrom, bladeY - 46); c.quadraticCurveTo((xFrom + xTo) * 0.5, bladeY - 64, xTo, bladeY - 46); c.stroke();
+          c.fillStyle = "#ffe28a";
+          c.font = "10.5px sans-serif";
+          c.textAlign = "center";
+          c.fillText("余力传压 -1", (xFrom + xTo) * 0.5, bladeY - 62);
+        }
+
+        const hImg = IMG_CACHE.ui_forge_hammer_head;
+        if (hImg && hImg.complete && hImg.naturalWidth > 0 && craftMinigame.forgePhase === "shape" && !craftMinigame.forgeDone) {
+          const hx = segRanges[craftMinigame.hammerAnim > 0 ? craftMinigame.hammerSeg : craftMinigame.forgeSelSeg].cx;
+          const swing = craftMinigame.hammerAnim > 0 ? Math.sin(craftMinigame.hammerAnim * Math.PI) : 0;
+          c.save();
+          c.translate(hx + 30, 44 + swing * 52);
+          c.rotate(-0.32 - swing * 0.62);
+          c.drawImage(hImg, -44, -44, 88, 88);
+          c.restore();
+        }
+
+        if (craftMinigame.forgePhase === "quench") {
+          const qx = 90, qy = 204, qw = 420, qh = 22;
+          c.fillStyle = "rgba(6, 18, 28, 0.92)";
+          c.strokeStyle = "#70ffe6";
+          c.lineWidth = 1.6;
+          c.beginPath(); c.roundRect(qx, qy, qw, qh, 11); c.fill(); c.stroke();
+          c.fillStyle = "rgba(112, 255, 230, 0.48)";
+          c.beginPath(); c.roundRect(qx + qw * 0.36, qy + 2, qw * 0.28, qh - 4, 8); c.fill();
+          const nx = qx + (craftMinigame.quenchPos || 0.5) * qw;
+          c.fillStyle = "#fff8dc";
+          c.beginPath(); c.roundRect(nx - 4, qy - 5, 8, qh + 10, 4); c.fill();
+          c.fillStyle = "#9de8dc";
+          c.font = "11px sans-serif";
+          c.textAlign = "center";
+          c.fillText("寒泉淬锋 · 盯准中央青玉水纹落剑入池！", W * 0.5, qy - 7);
+        }
+
+        if (craftMinigame.quenchFlash > 0) {
+          c.fillStyle = `rgba(128, 255, 234, ${craftMinigame.quenchFlash * 0.32})`;
+          c.fillRect(0, 0, W, H);
+        }
       }
     }
 

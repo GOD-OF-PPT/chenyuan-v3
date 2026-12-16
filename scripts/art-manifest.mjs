@@ -143,6 +143,17 @@ for (const key of v7CombatAtlasKeys) {
     license: "Project artwork, no separate public licence",
   };
 }
+const v72SanctumCraftKeys = [
+  "ui_workbench_jade_desk_clean",
+  "ui_jade_boulders_sheet",
+  "ui_forge_blades_sheet",
+];
+for (const key of v72SanctumCraftKeys) {
+  PROVENANCE_OVERRIDES[key] = {
+    origin: "V7.2 · Tingyu Sanctum artisan workbench matte & chroma-cut VP8X RGBA sprite sheets (jade appraisal desk, rough/cleaved jade boulders, 3-stage forged Jian blades)",
+    license: "Project artwork, no separate public licence",
+  };
+}
 
 const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "item_rough_jade",
@@ -157,6 +168,8 @@ const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "spirit_carp_glow",
   "spirit_dragon_glow",
   ...v7CombatAtlasKeys,
+  "ui_jade_boulders_sheet",
+  "ui_forge_blades_sheet",
 ]);
 
 function parseWebpHeader(buf, label = "webp") {

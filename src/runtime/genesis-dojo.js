@@ -514,18 +514,26 @@
     { id: "locked_target",   label: "优先当前锁定", desc: "优先协同打击你正在集火的目标" }
   ];
 
+  function getExpeditionBankedStonesCap(g) {
+    const ex = g && g.expeditions;
+    const hasAcolyte = Boolean(ex && ex.assignments && Object.values(ex.assignments).includes("acolyte"));
+    return hasAcolyte ? 800 : EXPEDITION_BANKED_STONES_CAP;
+  }
+
   function computeExpeditionNodeCycleStones(g, nd) {
     if (!nd) return 0;
     const syn = getExpeditionNodeStageSynergy(g, nd.id);
-    return Math.round(nd.stoneRate * 0.35 * syn.mult);
+    const assigned = g && g.expeditions && g.expeditions.assignments && g.expeditions.assignments[nd.id];
+    const luBonus = assigned === "lu" ? 1.25 : 1.0;
+    return Math.round(nd.stoneRate * 0.35 * syn.mult * luBonus);
   }
 
   const GARRISON_ROSTER = [
-    { id: "shen",    name: "沈清禾",   role: "青云药庐 · 悬壶医修" },
-    { id: "pei",     name: "裴照",     role: "青云剑阁 · 同辈剑首" },
-    { id: "lu",      name: "陆玄松",   role: "青云山门 · 传功执事" },
-    { id: "yan",     name: "砚尘",     role: "照影古境 · 守碑老人" },
-    { id: "acolyte", name: "金甲丹童", role: "护法仙童" }
+    { id: "shen",    name: "沈清禾",   role: "青云药庐 · 悬壶医修", specialty: "征收军资额外采回凝气草×2 + 灵露×1" },
+    { id: "pei",     name: "裴照",     role: "青云剑阁 · 同辈剑首", specialty: "秘境护道天雷伤害与削韧提升 +35%" },
+    { id: "lu",      name: "陆玄松",   role: "青云山门 · 传功执事", specialty: "所驻灵脉每轮灵石产出提升 +25%" },
+    { id: "yan",     name: "砚尘",     role: "照影古境 · 守碑老人", specialty: "观星凝取鸿蒙星魄概率 25%→38%" },
+    { id: "acolyte", name: "金甲丹童", role: "护法仙童",           specialty: "军资库灵石上限 600→800 · 征收满葫" }
   ];
 
   function isGarrisonHeroUnlocked(g, heroId) {
@@ -563,7 +571,7 @@
       }
     });
     ex.assignments = cleanAsgn;
-    ex.bankedStones = Math.min(EXPEDITION_BANKED_STONES_CAP, Math.max(0, Math.floor(num(ex.bankedStones, 0))));
+    ex.bankedStones = Math.min(getExpeditionBankedStonesCap(g), Math.max(0, Math.floor(num(ex.bankedStones, 0))));
     ex.bankedStars = Math.min(EXPEDITION_BANKED_STARS_CAP, Math.max(0, Math.floor(num(ex.bankedStars, 0))));
     ex.supportThunderCount = Math.max(0, Math.floor(num(ex.supportThunderCount, 0)));
     ex.tickTimer = Math.max(0, Math.min(EXPEDITION_YIELD_SEC, num(ex.tickTimer, EXPEDITION_YIELD_SEC)));
@@ -765,7 +773,9 @@
     if (!guardNotPracticeMode("征收远征军资")) return null;
     const ex = ensureExpeditionState(game);
     const activeNodes = EXPEDITION_NODES.filter(nd => ex.assignments && ex.assignments[nd.id]);
-    const bankedSt = Math.min(EXPEDITION_BANKED_STONES_CAP, Math.max(0, Math.floor(num(ex.bankedStones, 0))));
+    const assignedHeroes = new Set(activeNodes.map(nd => ex.assignments[nd.id]));
+    const stonesCap = getExpeditionBankedStonesCap(game);
+    const bankedSt = Math.min(stonesCap, Math.max(0, Math.floor(num(ex.bankedStones, 0))));
     const bankedSr = Math.min(EXPEDITION_BANKED_STARS_CAP, Math.max(0, Math.floor(num(ex.bankedStars, 0))));
     if (bankedSt <= 0 && bankedSr <= 0) {
       showToast(activeNodes.length > 0
@@ -779,14 +789,30 @@
     const gainedStars = Math.round(bankedSr * (sb.expMult >= 1.4 ? 1.5 : 1));
     game.stones = (game.stones || 0) + gainedStones;
     game.bonusStarPts = (game.bonusStarPts || 0) + gainedStars;
+    let specNote = "";
+    if (assignedHeroes.has("shen")) {
+      game.inventory.herb = (game.inventory.herb || 0) + 2;
+      game.inventory.dew = (game.inventory.dew || 0) + 1;
+      specNote += " · 清禾采回凝气草×2+灵露×1";
+    }
+    if (assignedHeroes.has("acolyte")) {
+      refillImmortalGourd();
+      specNote += " · 丹童灌满仙葫";
+    }
     ex.bankedStones = 0;
     ex.bankedStars = 0;
     Sound.fanfare();
     const scLv = getSanctumLevel(game, "scripture_hall");
-    showToast(`🎁 远征军资入库${scLv > 1 ? `（藏经阁Lv.${scLv} ×${sb.expMult.toFixed(1)}）` : ""}${game.cloudSeaCleared ? "·破云印+15%" : ""}：灵石 +${gainedStones}、鸿蒙星魄 +${gainedStars}！`);
+    showToast(`🎁 远征军资入库${scLv > 1 ? `（藏经阁Lv.${scLv} ×${sb.expMult.toFixed(1)}）` : ""}${game.cloudSeaCleared ? "·破云印+15%" : ""}：灵石 +${gainedStones}、鸿蒙星魄 +${gainedStars}${specNote}！`);
     saveGame();
     updateHud();
-    if (document.getElementById("modal-backdrop").classList.contains("open")) openExpeditionSandboxModal();
+    if (document.getElementById("modal-backdrop").classList.contains("open")) {
+      if (typeof openSanctumWorkbench === "function" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "council_hall") {
+        openSanctumWorkbench("council_hall", "expedition");
+      } else {
+        openExpeditionSandboxModal();
+      }
+    }
     return { gainedStones, gainedStars };
   }
 
@@ -1149,10 +1175,12 @@
       const activeNodes = EXPEDITION_NODES.filter(nd => ex.assignments && ex.assignments[nd.id] && isGarrisonHeroUnlocked(game, ex.assignments[nd.id]));
       if (activeNodes.length > 0) {
         const {collect, support} = advanceExpeditionClocks(ex, dt);
+        const assignedSet = new Set(activeNodes.map(nd => ex.assignments[nd.id]));
         if (collect) {
-          const tickStones = activeNodes.reduce((s, n) => s + Math.round(n.stoneRate * 0.35 * getExpeditionNodeStageSynergy(game, n.id).mult), 0);
-          ex.bankedStones = Math.min(EXPEDITION_BANKED_STONES_CAP, (ex.bankedStones || 0) + tickStones);
-          if (Math.random() < 0.25) {
+          const tickStones = activeNodes.reduce((s, n) => s + computeExpeditionNodeCycleStones(game, n), 0);
+          ex.bankedStones = Math.min(getExpeditionBankedStonesCap(game), (ex.bankedStones || 0) + tickStones);
+          const starChance = assignedSet.has("yan") ? 0.38 : 0.25;
+          if (Math.random() < starChance) {
             ex.bankedStars = Math.min(EXPEDITION_BANKED_STARS_CAP, (ex.bankedStars || 0) + 1);
           }
         }
@@ -1170,10 +1198,11 @@
           }
           if (foe) {
             ex.supportThunderCount = (ex.supportThunderCount || 0) + 1;
-            arena.skyBolts.push({ x: foe.x, y: foe.y, t: 0, color: "#80ffea" });
-            damageEnemy(foe, Math.round(st.atk * (0.52 + activeNodes.length * 0.12)), false, 10, 0, 2, false);
+            const peiBoost = assignedSet.has("pei") ? 1.35 : 1.0;
+            arena.skyBolts.push({ x: foe.x, y: foe.y, t: 0, color: assignedSet.has("pei") ? "#ffe28a" : "#80ffea" });
+            damageEnemy(foe, Math.round(st.atk * (0.52 + activeNodes.length * 0.12) * peiBoost), false, Math.round(10 * peiBoost), 0, 2, false);
             if (typeof getBattleScenePhase !== "function" || getBattleScenePhase() !== "counter_urgent") {
-              addFloat("护道雷援", foe.x, foe.y - 54, "#80ffea", 13, false);
+              addFloat(assignedSet.has("pei") ? "裴照雷剑援" : "护道雷援", foe.x, foe.y - 54, assignedSet.has("pei") ? "#ffe28a" : "#80ffea", 13, false);
             }
           }
         }
@@ -2229,11 +2258,24 @@
 
     const meta = DOJO_MODE_META[arena.dojoMode] || DOJO_MODE_META.static;
     const isMarkDrill = arena.dojoMode === "drill_mark_detonate" || arena.dojoMode === "carp_shield";
-    const dummyArt = arena.dojoMode === "pei_spar" ? "actor_pei" : arena.dojoMode === "yan_mirror" ? "actor_yan" : "prop_puppet_dummy";
+    const courseArchetypeMap = {
+      pei_spar:    { id: "pei_spar", art: "actor_pei",      name: "裴照 · 三合论剑" },
+      wolf_triple: { id: "wolf",     art: "enemy_wolf",     name: "青岚妖狼幻影 · 三段连扑" },
+      gold_parry:  { id: "warden",   art: "enemy_warden",   name: "重锤魔卫幻影 · 金芒识破" },
+      low_sweep:   { id: "serpent",  art: "enemy_serpent",  name: "寒渊玄蛇幻影 · 青跃踏波" },
+      blade_clash: { id: "sentinel", art: "enemy_sentinel", name: "天门巡狩幻影 · 紫擒拼刀" },
+      red_peril:   { id: "puppet",   art: "enemy_puppet",   name: "机关剑傀幻影 · 红危凝时" }
+    };
+    const mirrorId = arena.yanMirrorArchetype || "warden";
+    const mirrorNames = { wolf: "古镜妖狼影", warden: "古镜魔卫影", serpent: "古镜玄蛇影", puppet: "古镜剑傀影", sentinel: "古镜巡狩影" };
+    const specD = arena.dojoMode === "yan_mirror"
+      ? { id: mirrorId, art: "enemy_" + mirrorId, name: `砚尘古镜 · ${mirrorNames[mirrorId] || "强敌镜影"}`, isMirror: true }
+      : (courseArchetypeMap[arena.dojoMode] || { id: "puppet", art: "prop_puppet_dummy", name: `试剑机关 · ${meta.name}` });
     const dummy = {
       uid: "dojo_dummy_main",
-      id: "puppet", art: dummyArt,
-      name: arena.dojoMode === "pei_spar" ? "裴照 · 三式馈招" : arena.dojoMode === "yan_mirror" ? "砚尘 · 镜影复盘" : `试剑木人 · ${meta.name}`,
+      id: specD.id, art: specD.art,
+      name: specD.name,
+      isMirrorPhantom: Boolean(specD.isMirror || (arena.dojoMode !== "pei_spar" && arena.dojoMode !== "static" && arena.dojoMode !== "carp_shield" && arena.dojoMode !== "drill_mark_detonate")),
       isBoss: false, isDummy: true, isTreasure: false, enraged: false,
       mech: null, wardHp: isMarkDrill ? 140 : 0, maxWardHp: isMarkDrill ? 140 : 0, frontShieldHp: arena.dojoMode === "carp_shield" ? 90 : 0, mirrorTimer: 0, blinkCd: 999,
       x: dPos.x, y: dPos.y, vx: 0, vy: 0, kx: 0, ky: 0, sx: 1, sy: 1,
@@ -2300,7 +2342,8 @@
       e.perilous = false;
       return;
     }
-    const witchMult = arena.witchTime > 0 ? 0.28 : 1.0;
+    const dojoSlow = (arena && arena.dojoEnemyTimeScale) ? arena.dojoEnemyTimeScale : 1.0;
+    const witchMult = (arena.witchTime > 0 ? 0.28 : 1.0) * dojoSlow;
     if (e.state === "chase") {
       e.timer -= dt * witchMult;
       if (e.timer <= 0) {
@@ -2309,8 +2352,25 @@
         let isLowMode = arena.dojoMode === "low_sweep";
         let isClashMode = arena.dojoMode === "blade_clash";
         let isPeril = false;
+        let peiBanter = "";
         if (arena.dojoMode === "pei_spar") {
-          isPeril = false;
+          const bout = ((e.dojoCycle - 1) % 3) + 1;
+          if (bout === 1) {
+            isPeril = false; isLowMode = false;
+            peiBanter = "裴照：「一合·惊鸿金芒刺！接剑！」";
+          } else if (bout === 2) {
+            isPeril = true; isLowMode = false;
+            peiBanter = "裴照：「二合·裂岳红危劈！莫硬扛，闪！」";
+          } else {
+            isPeril = false; isLowMode = true;
+            peiBanter = "裴照：「三合·回风青跃斩！按 Z 踏剑破之！」";
+          }
+          if (e.dojoCycle === 4 && game && !game.peiSparInsight) {
+            game.peiSparInsight = true;
+            if (arena.dojoSession) arena.dojoSession.completed = true;
+            saveGame();
+            showToast("★ 裴照三合论剑过招圆满！领悟【裴氏破势剑意】：下场首领战破势反击伤害 +20%！");
+          }
         } else if (arena.dojoMode === "wolf_triple") {
           isPeril = (e.dojoCycle % 3 === 0);
         } else if (arena.dojoMode === "yan_mirror") {
@@ -2327,7 +2387,10 @@
         e.timer = isClashMode ? 1.35 : isLowMode ? 1.05 : (e.perilous ? 1.05 : 0.95);
         e.curWindupTotal = e.timer;
         e.aimX = arena.player.x; e.aimY = arena.player.y;
-        if (isClashMode) {
+        if (peiBanter) {
+          if (isPeril || isLowMode) Sound.perilousGong();
+          addFloat(peiBanter, e.x, e.y - 76, isPeril ? "#ff7b7b" : isLowMode ? "#70ffe6" : "#ffe89e", 15, true);
+        } else if (isClashMode) {
           Sound.perilousGong();
           addFloat("🤜【擒】暗金夺命投 · 按右键/重击迎击拼刀！", e.x, e.y - 74, "#ffae33", 15, true);
         } else if (isLowMode) {
@@ -2335,9 +2398,9 @@
           addFloat("🌊【下段危】地裂横扫 · 按 Z 凌空踏剑借力！", e.x, e.y - 74, "#38f9d7", 15, true);
         } else if (e.perilous) {
           Sound.perilousGong();
-          addFloat("【危】木人横扫 · 练习空格太虚凝时！", e.x, e.y - 72, "#ff6b6b", 15, true);
+          addFloat("【危】重招蓄势 · 练习空格太虚凝时！", e.x, e.y - 72, "#ff6b6b", 15, true);
         } else {
-          addFloat("✦ 金芒喂招 · 按空格或切手右键剑反！", e.x, e.y - 72, "#ffe89e", 15, true);
+          addFloat("✦ 金芒起手 · 按空格或切手右键剑反！", e.x, e.y - 72, "#ffe89e", 15, true);
         }
       }
     } else if (e.state === "windup") {
@@ -3047,6 +3110,46 @@
     Object.keys(g.sanctumLevels).forEach(k => {
       g.sanctumLevels[k] = Math.max(1, Math.min(5, Math.floor(num(g.sanctumLevels[k], 1))));
     });
+    // V7.2 Tingyu Sanctum Deep-Play Persistence Defaults (100% backward-compatible with V5/V6/V7.0/V7.1 saves)
+    const validLeyFocus = new Set(["cauldron", "sword_forge", "scripture_hall", "guard_array"]);
+    g.sanctumLeylineFocus = validLeyFocus.has(raw.sanctumLeylineFocus) ? raw.sanctumLeylineFocus : "cauldron";
+    const validTribNpc = new Set(["shen", "pei", "lu", "yan"]);
+    g.tribulationGuardianNpcId = (typeof raw.tribulationGuardianNpcId === "string" && validTribNpc.has(raw.tribulationGuardianNpcId) && getCompanionBondTier(g, raw.tribulationGuardianNpcId) >= 1)
+      ? raw.tribulationGuardianNpcId : "";
+    const validGateBanners = new Set(["bulwark", "breaker", "seeker"]);
+    g.sanctumGateBanner = (typeof raw.sanctumGateBanner === "string" && validGateBanners.has(raw.sanctumGateBanner)) ? raw.sanctumGateBanner : "";
+    g.peiSparInsight = !!raw.peiSparInsight;
+    g.meridianPulsesByRealm = safeAssignPlain({}, raw.meridianPulsesByRealm);
+    Object.keys(g.meridianPulsesByRealm).forEach(rk => {
+      g.meridianPulsesByRealm[rk] = Math.max(0, Math.min(2, Math.floor(num(g.meridianPulsesByRealm[rk], 0))));
+    });
+    if (raw.shenSachetBuff && typeof raw.shenSachetBuff === "object" && !Array.isArray(raw.shenSachetBuff)) {
+      g.shenSachetBuff = {
+        primary: safeText(raw.shenSachetBuff.primary, "chamomile").slice(0, 24),
+        helper: safeText(raw.shenSachetBuff.helper, "dew").slice(0, 24),
+        name: safeText(raw.shenSachetBuff.name, "青囊护脉香囊").slice(0, 32),
+        desc: safeText(raw.shenSachetBuff.desc, "").slice(0, 80)
+      };
+    } else {
+      g.shenSachetBuff = null;
+    }
+    if (raw.jadeDeskWindowState && typeof raw.jadeDeskWindowState === "object" && !Array.isArray(raw.jadeDeskWindowState)) {
+      const js = raw.jadeDeskWindowState;
+      const gradeOk = ["ice_emerald", "imperial_violet", "vein_mineral"].includes(js.grade);
+      const stoneIdxOk = Number.isInteger(js.stoneIdx) && js.stoneIdx >= 0 && js.stoneIdx <= 2;
+      g.jadeDeskWindowState = (gradeOk && stoneIdxOk) ? {
+        stoneIdx: js.stoneIdx,
+        grade: js.grade,
+        paidWindow: Math.max(0, Math.floor(num(js.paidWindow, 20))),
+        remainCut: Math.max(0, Math.floor(num(js.remainCut, 40))),
+        preferCats: Array.isArray(js.preferCats) ? js.preferCats.filter(c => typeof c === "string").slice(0, 4) : [],
+        stoneName: safeText(js.stoneName, "青霄灵石").slice(0, 28)
+      } : null;
+    } else {
+      g.jadeDeskWindowState = null;
+    }
+    const validDefDoc = new Set(["sword_rain", "xuanwu_rock", "thunder_bond"]);
+    g.sanctumDefenseDoctrine = (typeof raw.sanctumDefenseDoctrine === "string" && validDefDoc.has(raw.sanctumDefenseDoctrine)) ? raw.sanctumDefenseDoctrine : "sword_rain";
     g.tutorialDismissed = !!raw.tutorialDismissed;
     if (typeof raw.tutorialStep === "number" && Number.isFinite(raw.tutorialStep)) {
       g.tutorialStep = Math.max(0, Math.min(4, Math.floor(raw.tutorialStep)));

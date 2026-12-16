@@ -363,40 +363,61 @@
     props.push({
       id: "sanctum_craft_wing", kind: "sanctum_craft_wing", art: "world_sanctum_craft_wing",
       name: `百工院 · 丹Lv.${lvMap.cauldron} 剑Lv.${lvMap.sword_forge}`,
-      badge: "紫微丹鼎 · 太虚控温 · 天工锻剑 · 仙葫 · 切玉",
+      badge: "紫微丹房 · 天工剑炉 · 法宝 · 仙葫 · 相玉",
       x: craftPos.x, y: craftPos.y, r: 52, sanctumKey: "cauldron"
     });
     props.push({
       id: "sanctum_council_hall", kind: "sanctum_council_hall", art: "world_sanctum_council_hall",
       name: `议事堂 · 藏经Lv.${lvMap.scripture_hall}`,
-      badge: "藏经构筑 · 宗门悬赏 · 商旅 · 九州远征 · 护山布阵",
+      badge: "藏经创招 · 宗门悬赏 · 坊市 · 远征沙盘 · 护山布阵",
       x: councilPos.x, y: councilPos.y, r: 52, sanctumKey: "scripture_hall"
     });
+    const bondedList = ["shen", "pei", "lu", "yan"].filter(cid => getCompanionBondTier(game, cid) >= 1);
+    const verandaGuests = bondedList.length ? bondedList : [visitorId];
     props.push({
       id: "sanctum_friends_veranda", kind: "sanctum_friends_veranda", art: "world_sanctum_friends_veranda",
-      name: `故人廊 · ${visitorMeta.name}在座`,
-      badge: "邀约四位故人 · 茶叙 · 赠礼 · 专属切磋",
+      name: `故人廊 · ${verandaGuests.length > 1 ? `${verandaGuests.length}位故人在座` : `${visitorMeta.name}在座`}`,
+      badge: "清禾配囊 · 裴照论剑 · 玄松星图 · 砚尘慢镜",
       npcId: visitorId,
       x: verandaPos.x, y: verandaPos.y, r: 48
     });
-    // Single featured companion standing gracefully beside the veranda (NO 4 overlapping nameplates/bubbles)
-    const npcPos = clampToPlaza(verandaPos.x + 74, verandaPos.y + 8, w, h);
-    props.push({
-      id: "hub_featured_visitor", kind: "companion_npc", npcId: visitorId, art: "actor_" + visitorId,
-      name: `${visitorMeta.name} · ${COMPANION_KEEPSAKES[visitorId].tierTitles[visitorTier]}`,
-      badge: "点击或按 Enter 叙话 · 邀约其余故人",
-      x: npcPos.x, y: npcPos.y, r: 36, progress: 0
+    // V7.2 Living Courtyard: all bonded companions gather naturally around the veranda at non-overlapping spots!
+    const guestOffsets = [
+      { dx: 88, dy: 10 },
+      { dx: -94, dy: 18 },
+      { dx: 132, dy: -22 },
+      { dx: -128, dy: -24 }
+    ];
+    verandaGuests.forEach((cid, idx) => {
+      const cMeta = NPC_META[cid] || NPC_META.shen;
+      const cTier = getCompanionBondTier(game, cid);
+      const off = guestOffsets[idx] || { dx: 82 + idx * 36, dy: 8 };
+      const gPos = clampToPlaza(verandaPos.x + off.dx, verandaPos.y + off.dy, w, h);
+      props.push({
+        id: idx === 0 ? "hub_featured_visitor" : ("hub_visitor_" + cid),
+        kind: "companion_npc",
+        npcId: cid,
+        art: "actor_" + cid,
+        name: `${cMeta.name} · ${COMPANION_KEEPSAKES[cid].tierTitles[cTier]}`,
+        badge: cid === "shen" ? "青囊君臣配药 · 清茶赠礼"
+          : cid === "pei" ? "试剑坪三合真身论剑 · 清茶赠礼"
+          : cid === "lu" ? "九州星图推演 · 山门插旗"
+          : "太虚古镜0.75×慢镜拆招",
+        x: gPos.x, y: gPos.y, r: 34, progress: 0
+      });
     });
     props.push({
       id: "sanctum_dojo_terrace", kind: "sanctum_dojo_terrace", art: "world_sanctum_dojo_rack",
       name: "东侧 · 试剑坪",
-      badge: "选课演武 · 危招反制 · 故人切磋 · 临时试装",
+      badge: "真怪动作演武 · 0.75×慢镜 · 原装/试装双栏对比",
       x: dojoPos.x, y: dojoPos.y, r: 48
     });
+    const gateBannerNames = { bulwark: "镇岳护脉旗(减伤+10%)", breaker: "破军斩将旗(首领破势+18%)", seeker: "百宝寻踪旗(掉落+20%)" };
+    const activeBannerTag = game.sanctumGateBanner && gateBannerNames[game.sanctumGateBanner] ? ` · ${gateBannerNames[game.sanctumGateBanner]}` : "";
     props.push({
       id: "sanctum_mountain_gate", kind: "sanctum_mountain_gate", art: "world_sanctum_mountain_gate",
       name: `重新出征 · ${departureName}`,
-      badge: "点击直赴本卷，或按 M 展九州舆图",
+      badge: `点击直赴本卷，或按 M 展九州舆图${activeBannerTag}`,
       nextIdx: departureStage, toTower: false,
       x: gatePos.x, y: gatePos.y, r: 54
     });
@@ -659,6 +680,27 @@
       refillImmortalGourd();
       // Apply active Sanctum companion preparation blessings cleanly at sortie start
       const stInit = getCombatStats(game);
+      if (game.shenSachetBuff && game.shenSachetBuff.primary) {
+        const sb = game.shenSachetBuff;
+        if (sb.primary === "chamomile") arena.player.shieldHp = Math.max(arena.player.shieldHp || 0, Math.round(stInit.maxHp * 0.22));
+        else if (sb.primary === "lingzhi") arena.player.gourdCritTimer = Math.max(arena.player.gourdCritTimer || 0, 16.0);
+        else if (sb.primary === "snow_lotus") { game.mp = stInit.maxMp; arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 40); }
+        if (sb.helper === "pine") arena.player.shieldHp = (arena.player.shieldHp || 0) + 80;
+        else if (sb.helper === "amber") arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 25);
+        game.shenSachetBuff = null;
+      }
+      if (game.sanctumGateBanner) {
+        if (game.sanctumGateBanner === "bulwark") {
+          arena.player.shieldHp = Math.max(arena.player.shieldHp || 0, Math.round(stInit.maxHp * 0.16));
+        } else if (game.sanctumGateBanner === "breaker") {
+          arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 45);
+        } else if (game.sanctumGateBanner === "seeker") {
+          game.stones = (game.stones || 0) + 20;
+        }
+      }
+      if (game.peiSparInsight) {
+        arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 35);
+      }
       if (game.shenSortieBuff && game.shenSortieBuff.kind) {
         if (game.shenSortieBuff.kind === "shen_ward") {
           arena.player.shieldHp = Math.max(arena.player.shieldHp || 0, Math.round(stInit.maxHp * 0.20));

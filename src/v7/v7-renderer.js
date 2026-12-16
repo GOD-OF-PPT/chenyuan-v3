@@ -196,7 +196,7 @@ const V7Renderer = (() => {
 
     // 5a. Lit Courtyard Backdrop
     const bgKey = (typeof sceneTransitionState !== "undefined" && sceneTransitionState.artKey)
-      || (arena.sanctumMode ? "arena_sanctum" : (typeof STAGES !== "undefined" && STAGES[arena.stageIdx]?.bg) || "arena_wilderness");
+      || (arena.sanctumMode ? "arena_sanctum_hub" : (typeof STAGES !== "undefined" && STAGES[arena.stageIdx]?.bg) || "arena_wilderness");
     const drewBg = drawSceneBackdrop(w, h, bgKey);
     const bgDom = document.getElementById("stage-bg-img");
     if (bgDom) bgDom.style.opacity = drewBg ? "0" : "1";
@@ -258,6 +258,7 @@ const V7Renderer = (() => {
 
     const actors = [
       ...(arena.props || []).map(pr => ({ kind: "prop", y: pr.y + 24, obj: pr })),
+      ...(arena.sectDefense && arena.sectDefense.active ? (arena.sectDefense.towers || []).map(tw => ({ kind: "defense_tower", y: tw.y + 26, obj: tw })) : []),
       ...(arena.activeAllies || []).map(al => ({ kind: "ally", y: al.y + 31, obj: al })),
       ...(arena.enemies || []).filter(e => e && e.hp > 0).map(e => ({ kind: "enemy", y: e.y + (e.r || 28) * 0.68, obj: e })),
       ...(heroSample ? [{ kind: "player", y: arena.player.y + 42, obj: arena.player }] : []),
@@ -268,6 +269,40 @@ const V7Renderer = (() => {
     const inSanctumRest = Boolean(typeof isSanctumRest === "function" && isSanctumRest());
     const dockHoverKind = (arena && arena._v7HoverPropKind) || null;
     const hoveredInteractive = (inSanctumRest && typeof pickInteractiveProp === "function") ? pickInteractiveProp("hover") : null;
+
+    // V7.2 Sanctum Courtyard Leyline Conduit Glow: visibly channels Spirit Eye qi toward active leyline focus!
+    if (inSanctumRest && game && Array.isArray(arena.props)) {
+      const leyFocus = game.sanctumLeylineFocus || "cauldron";
+      const targetKindMap = {
+        cauldron: "sanctum_craft_wing",
+        sword_forge: "sanctum_craft_wing",
+        scripture_hall: "sanctum_council_hall",
+        guard_array: "sanctum_mountain_gate"
+      };
+      const leyColorMap = {
+        cauldron: [1.0, 0.72, 0.32],
+        sword_forge: [1.0, 0.56, 0.28],
+        scripture_hall: [0.56, 0.94, 0.86],
+        guard_array: [0.96, 0.86, 0.44]
+      };
+      const eyePr = arena.props.find(p0 => p0 && p0.kind === "sanctum_spirit_eye");
+      const dstPr = arena.props.find(p0 => p0 && p0.kind === (targetKindMap[leyFocus] || "sanctum_craft_wing"));
+      if (eyePr && dstPr) {
+        const lc = leyColorMap[leyFocus] || [0.52, 0.96, 0.88];
+        const steps = 7;
+        for (let i = 1; i < steps; i++) {
+          const frac = i / steps;
+          const lx = eyePr.x + (dstPr.x - eyePr.x) * frac;
+          const ly = eyePr.y + 18 + ((dstPr.y + 18) - (eyePr.y + 18)) * frac;
+          const wave = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * sin(nowSec * 3.8 - frac * 5.2), 2);
+          V7GL.drawDiegeticFloor({
+            mode: 2, x: lx, y: ly, rx: 14 + wave * 6, ry: (14 + wave * 6) * 0.48,
+            progress: 0.65, readyFlag: 1.0, isSweep: 0.0, liveRatio: 0.92,
+            r: lc[0], g: lc[1], b: lc[2], a: (rm ? 0.28 : 0.42 * wave)
+          });
+        }
+      }
+    }
 
     // Dynamic Sanctum cursor: calm default in peaceful courtyard, crisp pointer over buildings/companions!
     const stageEl = document.getElementById("visual-stage");
@@ -290,49 +325,57 @@ const V7Renderer = (() => {
         let artKey = pr.art;
         let sz = 92;
         if (isSanctumZone) {
-          sz = pr.kind === "sanctum_mountain_gate" ? 162 : pr.kind === "sanctum_spirit_eye" ? 140 : (pr.kind === "sanctum_craft_wing" || pr.kind === "sanctum_council_hall") ? 154 : 132;
+          sz = pr.kind === "sanctum_mountain_gate" ? 272
+            : pr.kind === "sanctum_council_hall" ? 256
+            : pr.kind === "sanctum_craft_wing" ? 242
+            : pr.kind === "sanctum_friends_veranda" ? 216
+            : pr.kind === "sanctum_spirit_eye" ? 188
+            : 178;
           artKey = (pr.art && V7GL.getTexture(pr.art)) ? pr.art : "world_library";
           const focusNow = Boolean(pr.nearby || isHovered);
           // Progressive Architectural Growth Aura: buildings visibly shine brighter as Lv.1 -> Lv.5!
           const bLv = (game && pr.sanctumKey && typeof getSanctumLevel === "function") ? getSanctumLevel(game, pr.sanctumKey) : 1;
-          const hasVaultReady = pr.kind === "sanctum_council_hall" && game?.expedition && (game.expedition.bankedStones > 0 || game.expedition.bankedStars > 0);
+          const hasVaultReady = pr.kind === "sanctum_council_hall" && game?.expeditions && (game.expeditions.bankedStones > 0 || game.expeditions.bankedStars > 0);
           if (pr.kind === "sanctum_spirit_eye") {
             const pulse = 0.55 + 0.18 * sin(nowSec * 2.2);
-            const ringR = (pr.r || 48) + 8 + (bLv - 1) * 7;
+            const ringR = (pr.r || 48) + 22 + (bLv - 1) * 9;
             V7GL.drawDiegeticFloor({
               mode: 2, x: pr.x, y: pr.y + 22, rx: ringR, ry: ringR * 0.48,
               progress: 0.45 + bLv * 0.1, readyFlag: bLv >= 3 ? 1.0 : 0.0, isSweep: 1.0, liveRatio: 0.92,
               r: 0.44, g: 0.96, b: 0.88, a: (0.28 + bLv * 0.10) * pulse
             });
             if (bLv >= 3) {
-              V7GL.pushLight(pr.x, pr.y - 16, 175 + bLv * 24, 0.48, 0.96, 0.88, 0.32 + bLv * 0.06, 1.2);
+              V7GL.pushLight(pr.x, pr.y - 24, 210 + bLv * 24, 0.48, 0.96, 0.88, 0.34 + bLv * 0.06, 1.2);
             }
           } else if (pr.kind === "sanctum_craft_wing") {
             const fLv = (game && typeof getSanctumLevel === "function") ? Math.max(getSanctumLevel(game, "cauldron"), getSanctumLevel(game, "sword_forge")) : 1;
             const hearthPulse = 0.72 + 0.28 * sin(nowSec * 3.4);
-            V7GL.pushLight(pr.x - 16, pr.y - 18, 145 + fLv * 22, 1.0, 0.68, 0.30, (0.28 + fLv * 0.07) * hearthPulse, 1.2);
+            V7GL.pushLight(pr.x - 18, pr.y - 36, 185 + fLv * 24, 1.0, 0.68, 0.30, (0.30 + fLv * 0.07) * hearthPulse, 1.2);
           } else if (pr.kind === "sanctum_council_hall" && (bLv >= 2 || hasVaultReady)) {
-            V7GL.pushLight(pr.x, pr.y - 26, 165, 0.96, 0.84, 0.48, hasVaultReady ? 0.58 : 0.34, 1.2);
+            V7GL.pushLight(pr.x, pr.y - 44, 200, 0.96, 0.84, 0.48, hasVaultReady ? 0.62 : 0.36, 1.2);
+          } else if (pr.kind === "sanctum_mountain_gate" && game && game.sanctumGateBanner) {
+            const bCol = game.sanctumGateBanner === "bulwark" ? [0.46, 0.94, 0.84] : game.sanctumGateBanner === "breaker" ? [1.0, 0.62, 0.34] : [1.0, 0.88, 0.44];
+            V7GL.pushLight(pr.x + 86, pr.y - 54, 145, bCol[0], bCol[1], bCol[2], 0.54, 1.2);
           }
 
           // Ground selection halo & warm illumination when hovered or approached in Sanctum!
           if (focusNow) {
             V7GL.drawDiegeticFloor({
-              mode: 2, x: pr.x, y: pr.y + 22, rx: (pr.r || 50) + 22, ry: ((pr.r || 50) + 22) * 0.50,
+              mode: 2, x: pr.x, y: pr.y + 22, rx: (pr.r || 50) + 46, ry: ((pr.r || 50) + 46) * 0.48,
               progress: 0.85, readyFlag: 1.0, isSweep: 1.0, liveRatio: 0.90,
               r: 0.52, g: 0.96, b: 0.88, a: 0.88
             });
-            V7GL.pushLight(pr.x, pr.y - 30, 210, 0.96, 0.84, 0.52, 0.62, 1.3);
+            V7GL.pushLight(pr.x, pr.y - 48, 250, 0.96, 0.84, 0.52, 0.64, 1.3);
           } else {
             // Subtle calm golden ground plinth shimmer so all 6 courtyard facilities read as interactive!
             V7GL.drawDiegeticFloor({
-              mode: 2, x: pr.x, y: pr.y + 22, rx: (pr.r || 48) + 8, ry: ((pr.r || 48) + 8) * 0.48,
+              mode: 2, x: pr.x, y: pr.y + 22, rx: (pr.r || 48) + 28, ry: ((pr.r || 48) + 28) * 0.48,
               progress: 0.35, readyFlag: 0.0, isSweep: 1.0, liveRatio: 0.92,
-              r: 0.88, g: 0.76, b: 0.52, a: 0.30
+              r: 0.88, g: 0.76, b: 0.52, a: 0.28
             });
           }
           // Always show sleek architectural plaque in Sanctum rest (expands with subtitle & [点击/E] on hover/nearby!)
-          sanctumOverlays.push({ pr, yOff: -sz * 0.92 - 6, focus: focusNow, isSanctumZone: true });
+          sanctumOverlays.push({ pr, yOff: -sz * 0.88 - 8, focus: focusNow, isSanctumZone: true });
         } else if (pr.art && pr.art.startsWith("actor_")) {
           const facing = (game && arena.player && arena.player.x < pr.x) ? -1 : 1;
           const comp = V7Anim.sampleCompanion(pr.art, pr.x, pr.y + 24, facing, arena.sanctumMode ? 128 : 146, nowSec, false, false, pr.kind === "npc_ward" && !pr.rescued);
@@ -386,6 +429,26 @@ const V7Renderer = (() => {
             rimA: (pr.nearby || isHovered) ? 0.70 : 0.22
           });
         }
+      } else if (ac.kind === "defense_tower") {
+        const tw = ac.obj;
+        const docId = (game && game.sanctumDefenseDoctrine) || "sword_rain";
+        const tc = docId === "xuanwu_rock" ? [0.96, 0.82, 0.44] : docId === "thunder_bond" ? [0.76, 0.56, 1.0] : [0.44, 0.96, 0.86];
+        const firing = (tw.cd || 0) > 0.75;
+        drawContactShadowGL(tw.x, tw.y + 24, 42, 18, 0.54);
+        V7GL.drawDiegeticFloor({
+          mode: 2, x: tw.x, y: tw.y + 22, rx: 46, ry: 22,
+          progress: firing ? 0.95 : 0.45, readyFlag: firing ? 1.0 : 0.0, isSweep: 1.0, liveRatio: 0.90,
+          r: tc[0], g: tc[1], b: tc[2], a: firing ? 0.82 : 0.44
+        });
+        const tArt = V7GL.getTexture("world_defense_sword_tower") ? "world_defense_sword_tower" : "prop_guardian_sword_pylon";
+        const tSz = 162;
+        const twW = cellWidth(tArt, 1, 1, tSz);
+        V7GL.drawSprite(tArt, {
+          x: tw.x, y: tw.y + 24, w: twW, h: tSz, px: 0.5, py: 0.92,
+          flashR: tc[0], flashG: tc[1], flashB: tc[2], flashA: firing ? 0.35 : 0,
+          rimR: tc[0], rimG: tc[1], rimB: tc[2], rimA: firing ? 0.85 : 0.42
+        });
+        V7GL.pushLight(tw.x, tw.y - 84, firing ? 185 : 120, tc[0], tc[1], tc[2], firing ? 0.72 : 0.34, 1.2);
       } else if (ac.kind === "ally" || ac.kind === "coop2p") {
         const al = ac.obj;
         const artKey = ac.kind === "coop2p" ? ((typeof PLAYABLE_COMPANIONS !== "undefined" && PLAYABLE_COMPANIONS[al.partnerId]?.sprite) || "actor_shen") : al.art;
@@ -686,6 +749,48 @@ const V7Renderer = (() => {
     V7Hud.drawEnemyLifeThreads2D(ctx2d, arena.enemies, stableTransform, w, h);
     V7Hud.drawQuietFloats2D(ctx2d, arena.floats, stableTransform);
     V7Telegraph.drawAssistOverlay2D(ctx2d, signals, stableTransform, w, h);
+
+    // V7.2 Sect Defense Top Spirit-Vein Core Status Bar (visible during 3-wave defense!)
+    if (arena.sectDefense && arena.sectDefense.active) {
+      const sd = arena.sectDefense;
+      const pct = Math.max(0, Math.min(1, (sd.coreHp || 0) / Math.max(1, sd.maxCoreHp || 1)));
+      const remainFoes = (arena.enemies || []).filter(e => e && e.hp > 0 && !e.isDummy && !e.isTreasure).length;
+      const docNameMap = { sword_rain: "飞剑星雨阵", xuanwu_rock: "玄武磐石阵", thunder_bond: "紫霄雷链阵" };
+      const docTitle = docNameMap[(game && game.sanctumDefenseDoctrine) || "sword_rain"] || "护山剑阵";
+      const barW = Math.min(440, w - 180);
+      const bx = (w - barW) * 0.5;
+      const by = 56;
+      ctx2d.save();
+      ctx2d.fillStyle = "rgba(8, 20, 30, 0.86)";
+      ctx2d.strokeStyle = sd.coreHitFlash > 0 ? "rgba(255, 118, 108, 0.92)" : "rgba(224, 194, 136, 0.58)";
+      ctx2d.lineWidth = 1.4;
+      ctx2d.beginPath();
+      if (ctx2d.roundRect) ctx2d.roundRect(bx - 14, by - 22, barW + 28, 52, 8);
+      else ctx2d.rect(bx - 14, by - 22, barW + 28, 52);
+      ctx2d.fill();
+      ctx2d.stroke();
+      ctx2d.font = '700 12.5px "Noto Serif SC", "Songti SC", serif';
+      ctx2d.fillStyle = "#ffe8b4";
+      ctx2d.textAlign = "left";
+      ctx2d.textBaseline = "middle";
+      ctx2d.fillText(`护山灵脉中枢 · 第 ${sd.wave}/${sd.maxWaves} 波`, bx, by - 7);
+      ctx2d.textAlign = "right";
+      ctx2d.font = '600 11px "PingFang SC", sans-serif';
+      ctx2d.fillStyle = "#9cf4e6";
+      ctx2d.fillText(`${docTitle} · 剩余妖敌 ${remainFoes} · 灵脉 ${Math.ceil(sd.coreHp)}/${sd.maxCoreHp}`, bx + barW, by - 7);
+      // Core HP gauge
+      ctx2d.fillStyle = "rgba(18, 36, 48, 0.92)";
+      ctx2d.fillRect(bx, by + 9, barW, 10);
+      const grad = ctx2d.createLinearGradient(bx, 0, bx + barW, 0);
+      if (pct > 0.45) { grad.addColorStop(0, "#46c8b6"); grad.addColorStop(1, "#9effea"); }
+      else { grad.addColorStop(0, "#d64e44"); grad.addColorStop(1, "#ffaa68"); }
+      ctx2d.fillStyle = grad;
+      ctx2d.fillRect(bx, by + 9, barW * pct, 10);
+      ctx2d.strokeStyle = "rgba(255, 240, 200, 0.35)";
+      ctx2d.lineWidth = 1;
+      ctx2d.strokeRect(bx, by + 9, barW, 10);
+      ctx2d.restore();
+    }
 
     // Low-HP crimson pulse vignette
     if (game && typeof getCombatStats === "function") {

@@ -1878,6 +1878,12 @@
         const waveIdx = (tb.totalBolts || 3) - tb.boltsLeft;
         tb.boltsLeft -= 1;
         tb.cooldown = tb.hardcore ? 0.84 : 1.25;
+        if (waveIdx > 0 && tb.aid && tb.aid.guardianId === "shen" && game.hp > 0 && game.hp < st.maxHp) {
+          const healAmt = Math.max(12, Math.round(st.maxHp * 0.18));
+          game.hp = Math.min(st.maxHp, game.hp + healAmt);
+          addFloat(`沈清禾护坛回春 +${healAmt}`, p.x, p.y - 68, "#70ffe6", 15, true);
+          updateHud();
+        }
         const sp = clampToPlaza(p.x + (Math.random() - 0.5) * 40, p.y + (Math.random() - 0.5) * 35, w, h);
         tb.strikes.push({ x: sp.x, y: sp.y, r: tb.hardcore ? 84 : 74, t: 0, hit: false, parried: false });
         const extraMax = tb.hardcore ? 4 : 2;
@@ -1889,7 +1895,8 @@
       }
       for (let i = tb.strikes.length - 1; i >= 0; i--) {
         const s = tb.strikes[i];
-        s.t += dt * (tb.hardcore ? 1.24 : 0.92);
+        const yanSlow = (tb.aid && tb.aid.slowTelegraph) ? 0.85 : 1.0;
+        s.t += dt * (tb.hardcore ? 1.24 : 0.92) * yanSlow;
         if (s.t >= 1.0 && !s.hit) {
           s.hit = true;
           Sound.drum(0.26);

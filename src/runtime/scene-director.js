@@ -208,13 +208,17 @@
       const candidates = arena.props
         .filter(pr => pr && !pr.destructible && canInteractPropNow(pr, mode))
         .map(pr => {
-          // Generous full-silhouette hit testing for tall Sanctum pavilions & companions!
+          // Generous full-silhouette hit testing for architectural Sanctum pavilions & companions!
           if (pr.kind && V6_SANCTUM_BUILDING_KINDS.has(pr.kind)) {
-            const halfW = pr.kind === "sanctum_mountain_gate" ? 96 : 86;
-            const topY = pr.y - 156;
-            const botY = pr.y + 34;
+            const halfW = pr.kind === "sanctum_mountain_gate" ? 132
+              : (pr.kind === "sanctum_council_hall" || pr.kind === "sanctum_craft_wing") ? 122
+              : 108;
+            const topY = pr.kind === "sanctum_mountain_gate" ? (pr.y - 246)
+              : (pr.kind === "sanctum_council_hall" || pr.kind === "sanctum_craft_wing") ? (pr.y - 224)
+              : (pr.y - 192);
+            const botY = pr.y + 38;
             const inBox = Math.abs(pointer.x - pr.x) <= halfW && pointer.y >= topY && pointer.y <= botY;
-            const d = inBox ? Math.hypot(pointer.x - pr.x, (pointer.y - (pr.y - 54)) * 0.72) : 9999;
+            const d = inBox ? Math.hypot(pointer.x - pr.x, (pointer.y - (pr.y - 84)) * 0.72) : 9999;
             return { pr, d, hit: inBox };
           }
           if (pr.art && pr.art.startsWith("actor_")) {

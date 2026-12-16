@@ -384,6 +384,9 @@ const V7Anim = (() => {
   // ── Enemy Multi-Frame Atlas Mapper ──
   function resolveEnemyAtlasSpec(e) {
     if (!e) return null;
+    if ((e.id === "pei_spar" || e.art === "actor_pei") && hasAtlas("v7_pei_anim")) {
+      return { kind: "pei_spar", sheet: "v7_pei_anim", rim: [0.56, 0.96, 0.90, 0.86] };
+    }
     if (e.isInnerDemon && hasAtlas("v7_hero_combo_a")) {
       return { kind: "inner_demon", rim: [0.85, 0.36, 1.0, 0.92], tint: [0.76, 0.62, 0.98, 1.0] };
     }
@@ -449,14 +452,26 @@ const V7Anim = (() => {
     const spec = resolveEnemyAtlasSpec(e);
 
     // Base display height tuned for crisp commercial silhouette proportions on 1440×900 stage
-    let height = e.isTitan ? 320 : e.isBoss ? 196 : e.isTreasure ? 68 : e.isDummy ? 108 : (e.id === "wolf" ? 116 : 132);
+    let height = e.isTitan ? 320 : e.isBoss ? 196 : e.isTreasure ? 68 : (e.id === "pei_spar" ? 146 : e.isDummy ? 128 : (e.id === "wolf" ? 116 : 132));
     let sheet = e.art || "enemy_wolf";
     let cols = 1, rows = 1, frame = 0, ax = 0.5, ay = 0.94;
     let flipX = facing < 0;
     let rim = [0.85, 0.45, 0.35, 0.35];
     let tint = [1, 1, 1, 1];
 
-    if (spec && spec.kind === "wolf") {
+    if (spec && spec.kind === "pei_spar") {
+      sheet = spec.sheet;
+      rim = spec.rim;
+      const d = ATLAS[sheet];
+      cols = d.cols; rows = d.rows; ax = d.ax; ay = d.ay;
+      if (st === "stun") frame = 5;
+      else if (st === "windup") {
+        frame = 2;
+        rim = e.perilous ? [1.0, 0.25, 0.25, 0.98] : e.lowSweepWindup ? [0.32, 0.96, 0.86, 0.96] : [1.0, 0.82, 0.32, 0.96];
+      } else if (st === "lunge" || st === "recover") frame = es.t < 0.2 ? 3 : 4;
+      else frame = Math.floor(es.t * 4.5) % 2;
+      height *= d.hScale;
+    } else if (spec && spec.kind === "wolf") {
       rim = spec.rim;
       if (st === "stun" && hasAtlas("v7_wolf_react")) {
         sheet = "v7_wolf_react";
@@ -562,7 +577,11 @@ const V7Anim = (() => {
       flipX = isLeftNative ? (facing >= 0) : (facing < 0);
     }
 
-    // Status tint adjustments (chill frost, hex violet, stun gold)
+    // Status tint adjustments (mirror phantom, chill frost, hex violet, stun gold)
+    if (e.isMirrorPhantom) {
+      tint = [0.68, 0.96, 0.98, 0.82];
+      if (st !== "windup") rim = [0.46, 0.94, 0.96, 0.88];
+    }
     if (e.chillTimer > 0) {
       tint = [0.76, 0.94, 1.0, 1.0];
       rim = [0.48, 0.92, 1.0, 0.85];
