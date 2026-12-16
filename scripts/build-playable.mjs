@@ -102,6 +102,7 @@ export const RUNTIME_MODULE_ORDER = [
   "src/runtime/persistence-sandbox.js",
   "src/runtime/scheduler-rewards.js",
   "src/runtime/sanctum-ecosystem.js",
+  "src/runtime/sanctum-craft-stage.js",
   "src/runtime/sanctum-workbenches.js",
   "src/runtime/stage-expedition.js",
   "src/runtime/combat-skills.js",

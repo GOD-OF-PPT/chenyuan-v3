@@ -237,3 +237,264 @@ body.sanctum-rest #prop-interact-hud {
   }
   .sanctum-dock-sep { display: none; }
 }
+
+/* ==================== V7.1 SANCTUM DEEP WORKBENCH ARTISAN STYLING ==================== */
+.wb-canvas-card {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(226, 195, 147, 0.38);
+  background: #07131c;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
+}
+
+.wb-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(12, 30, 42, 0.88), rgba(8, 20, 30, 0.94));
+  border: 1px solid rgba(226, 195, 147, 0.25);
+  color: #fff5d6;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 110ms ease, box-shadow 140ms ease;
+}
+
+.wb-choice-card:hover:not(:disabled) {
+  border-color: rgba(130, 244, 226, 0.65);
+  background: linear-gradient(180deg, rgba(18, 46, 58, 0.92), rgba(11, 29, 40, 0.96));
+  transform: translateY(-1px);
+}
+
+.wb-choice-card.active {
+  border-color: #70ffe6;
+  background: linear-gradient(180deg, rgba(22, 62, 72, 0.94), rgba(12, 36, 46, 0.96));
+  box-shadow: 0 0 14px rgba(112, 255, 230, 0.18);
+}
+
+.wb-choice-card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.wb-equipped-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wb-eq-mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: rgba(8, 22, 31, 0.86);
+  border: 1px solid rgba(226, 195, 147, 0.28);
+}
+
+.wb-eq-mini img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.wb-affix-line {
+  font-size: 11px;
+  color: #cfece6;
+  line-height: 1.45;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(6, 18, 26, 0.72);
+  border-left: 2.5px solid #70ffe6;
+}
+
+.wb-affix-line.mythic {
+  border-left-color: #ff9eff;
+  color: #ffe2ff;
+}
+
+.wb-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wb-check-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(6, 16, 24, 0.68);
+  border: 1px solid rgba(226, 195, 147, 0.16);
+  font-size: 11px;
+  color: #c8dcd7;
+}
+
+.wb-check-row.ok {
+  border-color: rgba(112, 255, 230, 0.38);
+  color: #80ffea;
+}
+
+.wb-prosperity-track {
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 245, 214, 0.10);
+  border: 1px solid rgba(226, 195, 147, 0.24);
+}
+
+.wb-prosperity-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4ad2b8 0%, #80ffea 55%, #ffe28a 100%);
+  transition: width 260ms ease;
+}
+
+/* Interactive Nine-Provinces Painted Expedition Map Board (Zero Native <select>!) */
+.wb-map-board {
+  position: relative;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(226, 195, 147, 0.42);
+  background: #07131c;
+  min-height: 240px;
+}
+
+.wb-map-board img {
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  object-fit: cover;
+  display: block;
+  filter: brightness(0.84) contrast(1.06);
+}
+
+.wb-map-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(7, 19, 28, 0.88);
+  border: 1px solid rgba(226, 195, 147, 0.50);
+  color: #fff5d6;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  transition: transform 130ms ease, border-color 130ms ease, background 130ms ease;
+  z-index: 3;
+}
+
+.wb-map-pin:hover {
+  transform: translate(-50%, -56%) scale(1.05);
+  border-color: #80ffea;
+}
+
+.wb-map-pin.occupied {
+  border-color: rgba(112, 255, 230, 0.72);
+  background: rgba(12, 36, 46, 0.92);
+}
+
+.wb-map-pin.selected {
+  border-color: #ffe28a;
+  background: rgba(24, 58, 66, 0.96);
+  box-shadow: 0 0 18px rgba(255, 226, 138, 0.42);
+  z-index: 5;
+}
+
+.wb-pin-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e2c393;
+}
+
+.wb-map-pin.occupied .wb-pin-dot {
+  background: #70ffe6;
+  box-shadow: 0 0 8px #70ffe6;
+}
+
+.wb-pin-label {
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff6dc;
+  white-space: nowrap;
+}
+
+.wb-pin-sub {
+  font-size: 9.5px;
+  color: #9de8dc;
+  white-space: nowrap;
+}
+
+.wb-map-footer {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(6, 14, 21, 0.88);
+  border: 1px solid rgba(226, 195, 147, 0.30);
+  font-size: 10.5px;
+  color: #dff3ef;
+  z-index: 4;
+}
+
+/* Unified Loot Triage Responsive Two-Column Layout */
+.triage-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(280px, 1.25fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.triage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.triage-item-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(9, 22, 33, 0.86);
+  border: 1px solid rgba(226, 195, 147, 0.22);
+  color: #fff5d6;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 130ms ease, background 130ms ease;
+}
+
+.triage-item-btn:hover {
+  border-color: rgba(112, 255, 230, 0.50);
+  background: rgba(15, 40, 52, 0.92);
+}
+
+.triage-item-btn.selected {
+  border-color: #70ffe6;
+  background: rgba(20, 54, 66, 0.95);
+}
+
+@media (max-width: 860px) {
+  .wb-equipped-bar,
+  .triage-grid {
+    grid-template-columns: 1fr;
+  }
+}

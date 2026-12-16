@@ -1625,6 +1625,52 @@
       soakTags.push("剑意+35%");
     }
 
+    // V7.1 Active Gourd Soak Synergies (`仙酿共鸣秘方`)
+    const gourdSyns = typeof getActiveGourdSynergies === "function" ? getActiveGourdSynergies(soaks) : [];
+    for (const syn of gourdSyns) {
+      if (syn.id === "thunder_fire_brew") {
+        soakTags.push("雷火焚天");
+        arena.fireZones.push({ x: p.x, y: p.y, r: 105, life: 3.2, tickCd: 0.16 });
+        triggerElectroPoolReaction(p.x, p.y, st.atk * 1.45);
+        spawnDistortionRing(p.x, p.y, 210, "#ff9e5e");
+        arena.enemies.slice().forEach(e => {
+          if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 210) {
+            e.burnTimer = Math.max(e.burnTimer || 0, 3.0);
+            damageEnemy(e, Math.round(st.atk * 1.85), true, 26, Math.atan2(e.y - p.y, e.x - p.x), 8, false);
+          }
+        });
+      } else if (syn.id === "mountain_ward_brew") {
+        soakTags.push("不动如山");
+        p.shieldHp = Math.min(Math.round(st.maxHp * 0.60), (p.shieldHp || 0) + Math.round(st.maxHp * 0.16));
+        if (game.gourd) game.gourd.parryChargeProg = Math.max(game.gourd.parryChargeProg || 0, 1);
+      } else if (syn.id === "crimson_gale_brew") {
+        soakTags.push("惊鸿血沸");
+        p.gourdHasteTimer = Math.max(p.gourdHasteTimer || 0, 6.5);
+        p.gourdCritTimer = Math.max(p.gourdCritTimer || 0, 7.0);
+        p.dashCd = 0;
+      } else if (syn.id === "lotus_thunder_brew") {
+        soakTags.push("莲华雷甲");
+        p.shieldHp = Math.min(Math.round(st.maxHp * 0.60), (p.shieldHp || 0) + Math.round(st.maxHp * 0.14));
+        if (p.slowTimer) p.slowTimer = 0;
+      } else if (syn.id === "plum_fire_brew") {
+        soakTags.push("寒梅真火");
+        arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 20);
+        p.samadhiExtraMarks = 2;
+      } else if (syn.id === "gale_plum_brew") {
+        soakTags.push("青鸾龙吟");
+        p.gourdHasteTimer = Math.max(p.gourdHasteTimer || 0, 6.0);
+        for (let gk = 0; gk < 3; gk++) {
+          const ga = (p.facing >= 0 ? 0 : Math.PI) + (gk - 1) * 0.34;
+          arena.projectiles.push({
+            friendly: true, kind: "crescent", x: p.x, y: p.y - 10,
+            vx: Math.cos(ga) * 14.5, vy: Math.sin(ga) * 10.5, ang: ga, r: 44,
+            dmg: Math.round(st.atk * 1.15), heavyPosture: true, postureDmg: 16, knock: 5, addMark: 1, life: 0.52,
+            pierced: new Set(), color: "#80ecff"
+          });
+        }
+      }
+    }
+
     const ks = getKarmaState(game);
     if (ks.mode === "righteous") {
       p.shieldHp = Math.min(Math.round(st.maxHp * 0.50), (p.shieldHp || 0) + Math.round(st.maxHp * 0.22));
@@ -2449,7 +2495,15 @@
     }
     const unownedLaws = Object.values(DAO_LAWS).filter(l => !game.laws.includes(l.id));
     const freshLaws = isReroll ? unownedLaws.filter(l => !activeDraftMeta.lastIds.includes(l.id)) : unownedLaws;
-    const lawPool = shuffleFisherYates(freshLaws.length >= 2 ? freshLaws : unownedLaws).map(l => {
+    const preferCats = (opts && Array.isArray(opts.preferCats) && opts.preferCats.length)
+      ? opts.preferCats
+      : (isReroll && activeDraftMeta && Array.isArray(activeDraftMeta.preferCats) ? activeDraftMeta.preferCats : []);
+    const baseShuffled = shuffleFisherYates(freshLaws.length >= 2 ? freshLaws : unownedLaws);
+    // If rough jade appraisal identified a preferred elemental vein, softly elevate matching laws to the front!
+    const orderedLaws = preferCats.length > 0
+      ? [...baseShuffled.filter(l => preferCats.includes(l.cat)), ...baseShuffled.filter(l => !preferCats.includes(l.cat))]
+      : baseShuffled;
+    const lawPool = orderedLaws.map(l => {
       const completesSyn = SYNERGIES.find(syn => !syn.active(game) && syn.active(Object.assign({}, game, { laws: game.laws.concat(l.id) })));
       const liveNote = getLawLiveContributionText(game, l.id);
       return {
@@ -2470,7 +2524,7 @@
       if (picks.length >= 3) break;
       if (!picks.some(p => p.id === c.id)) picks.push(c);
     }
-    activeDraftMeta = { titleText, lastIds: picks.map(c => c.id), source: draftSource };
+    activeDraftMeta = { titleText, lastIds: picks.map(c => c.id), source: draftSource, preferCats };
 
     if (picks.length === 0) {
       const fallbackStones = (activeDraftMeta && activeDraftMeta.source === "jade_wager") ? 30 : 120;

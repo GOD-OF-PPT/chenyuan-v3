@@ -655,7 +655,33 @@
     arena.blinkStreaks = [];
     arena.player.z = 0; arena.player.vz = 0; arena.player.plunging = false;
     arena.player.animState = "idle"; arena.player.animT = 0; arena.player.hitFlash = 0;
-    if (game) refillImmortalGourd();
+    if (game) {
+      refillImmortalGourd();
+      // Apply active Sanctum companion preparation blessings cleanly at sortie start
+      const stInit = getCombatStats(game);
+      if (game.shenSortieBuff && game.shenSortieBuff.kind) {
+        if (game.shenSortieBuff.kind === "shen_ward") {
+          arena.player.shieldHp = Math.max(arena.player.shieldHp || 0, Math.round(stInit.maxHp * 0.20));
+        } else if (game.shenSortieBuff.kind === "shen_fury") {
+          arena.player.gourdCritTimer = Math.max(arena.player.gourdCritTimer || 0, 14.0);
+        } else if (game.shenSortieBuff.kind === "shen_calm") {
+          game.mp = stInit.maxMp;
+          arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 35);
+        }
+        game.shenSortieBuff = null;
+      }
+      if (game.luDoctrine && game.luDoctrine.id) {
+        arena.activeLuDoctrine = game.luDoctrine.id;
+        if (game.luDoctrine.id === "steady_flank") {
+          arena.player.shieldHp = Math.max(arena.player.shieldHp || 0, Math.round(stInit.maxHp * 0.14));
+        } else if (game.luDoctrine.id === "spearhead_elite") {
+          arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 45);
+        } else if (game.luDoctrine.id === "omen_harvest") {
+          game.stones = (game.stones || 0) + 18;
+        }
+        game.luDoctrine = null;
+      }
+    }
     arena.camFocusT = 0;
     arena.tribulation = null;
     hideDojoControlBar();

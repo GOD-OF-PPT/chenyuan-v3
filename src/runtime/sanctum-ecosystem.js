@@ -477,23 +477,30 @@
     Sound.fanfare();
     Sound.clang(1.25, 0.14);
     if (arena.sanctumMode) {
-      // Refresh Sanctum prop labels immediately so Lv.N shows on courtyard landmarks!
+      // Refresh Sanctum courtyard landmark plaques immediately so Lv.N reflects live!
       arena.props.forEach(pr => {
+        if (pr.id === "sanctum_spirit_eye") pr.name = `聚气灵眼 · Lv.${lvMap.spirit_eye}`;
+        if (pr.id === "sanctum_craft_wing") pr.name = `百工院 · 丹Lv.${lvMap.cauldron} 剑Lv.${lvMap.sword_forge}`;
+        if (pr.id === "sanctum_council_hall") pr.name = `议事堂 · 藏经Lv.${lvMap.scripture_hall}`;
         if (pr.id === "cauldron_main") pr.name = `紫微丹鼎 · Lv.${lvMap.cauldron}`;
         if (pr.id === "sanctum_tiangong_forge") pr.name = `天工星火剑炉 · Lv.${lvMap.sword_forge}`;
         if (pr.id === "hub_sect_defense") pr.name = `护山大阵 · Lv.${lvMap.guard_array}`;
         if (pr.id === "hub_scripture_hall") pr.name = `藏经阁 · Lv.${lvMap.scripture_hall}`;
       });
       addRipple(arena.player.x, arena.player.y + 18, 150, spec.color);
-      addFloat(`🏛 ${spec.name} 升阶 Lv.${nextLv}！`, arena.player.x, arena.player.y - 62, spec.color, 21, true);
+      addFloat(`${spec.name} 升阶 Lv.${nextLv}`, arena.player.x, arena.player.y - 62, spec.color, 18, true);
     }
-    showToast(`🏛 【${spec.name}】升至 Lv.${nextLv}！${cost.eff}`);
+    showToast(`【${spec.name}】升至 Lv.${nextLv}！${cost.eff}`);
     recordVol1PrepUpgradeDelta(beforeStats, `${spec.name} Lv.${nextLv}`);
     saveGame();
     updateHud();
     if (drawerOpen) renderDrawerContent();
     if (document.getElementById("modal-backdrop").classList.contains("open")) {
-      openSanctumUpgradeModal();
+      if (arena && arena.sanctumMode && typeof openSanctumWorkbench === "function") {
+        openSanctumWorkbench("spirit_eye", "build");
+      } else {
+        openSanctumUpgradeModal();
+      }
     }
     return true;
   }

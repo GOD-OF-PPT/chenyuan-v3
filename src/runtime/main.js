@@ -47,5 +47,6 @@
     if (typeof syncSceneVisualClasses === "function") syncSceneVisualClasses();
     if (drawerOpen && currentTab === "cultivate") renderWardrobePreviewCanvas();
     if (craftMinigame.open) renderCraftMinigameCanvas(dt);
+    if (typeof SanctumStage !== "undefined") SanctumStage.tick(dt);
     requestAnimationFrame(mainLoop);
   }

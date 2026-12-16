@@ -77,12 +77,38 @@
         }
         return;
       }
+      if (craftMinigame.open && craftMinigame.mode === "alchemy" && ev.code === "KeyQ" && !ev.repeat && !isTypingTarget(ev.target)) {
+        ev.preventDefault();
+        if (typeof ventTaixuAlchemySteam === "function") ventTaixuAlchemySteam();
+        return;
+      }
+      if (craftMinigame.open && craftMinigame.mode === "forge" && craftMinigame.forgePhase === "shape" && !ev.repeat && !isTypingTarget(ev.target)) {
+        if (ev.code === "Digit1" || ev.code === "Digit2" || ev.code === "Digit3") {
+          ev.preventDefault();
+          craftMinigame.forgeSelSeg = Number(ev.code.slice(5)) - 1;
+          refreshTaixuCraftPanelUi();
+          return;
+        }
+      }
       if (craftMinigame.open && craftMinigame.mode === "forge" && (ev.code === "Enter" || ev.code === "NumpadEnter") && !isTypingTarget(ev.target)) {
         ev.preventDefault();
         if (!ev.repeat) strikeTaixuCraftMinigame(false);
         return;
       }
-      // GAP-15 / UX-06: Space (一闪) must NEVER trigger auto-focused modal buttons outside the craft minigame
+      // Interactive Sanctum Canvas Space triggers (Spirit Eye 3-Breath & Purple-Star Cauldron Fire-Control)
+      if (!craftMinigame.open && ev.code === "Space" && !ev.repeat && !isTypingTarget(ev.target) && typeof SanctumStage !== "undefined") {
+        if (SanctumStage.state.breath.active) {
+          ev.preventDefault();
+          SanctumStage.pulseSpiritBreath();
+          return;
+        }
+        if (SanctumStage.state.pillFurnace.active) {
+          ev.preventDefault();
+          SanctumStage.strikeInlinePillFire();
+          return;
+        }
+      }
+      // GAP-15 / UX-06: Space (一闪) must NEVER trigger auto-focused modal buttons outside interactive craft/ritual stages
       if (!craftMinigame.open && ev.code === "Space" && !isTypingTarget(ev.target)) {
         ev.preventDefault();
         return;
@@ -1117,7 +1143,11 @@
           lastModalTriggerEl = refreshedTrigger;
         }
       }
-      closeModal();
+      if (arena && arena.sanctumMode && typeof v6CurrentWorkbench !== "undefined" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "spirit_eye") {
+        openSanctumWorkbench("spirit_eye", "pet_soul");
+      } else {
+        closeModal();
+      }
       return;
     }
     if (t.hasAttribute("data-roadmap-sys")) {
@@ -2280,12 +2310,19 @@
     if (t.hasAttribute("data-recall-exp-node")) {
       if (game) {
         assignExpeditionNode(game, t.getAttribute("data-recall-exp-node"), "");
-        openExpeditionSandboxModal();
+        if (arena && arena.sanctumMode && typeof v6CurrentWorkbench !== "undefined" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "council_hall") {
+          openSanctumWorkbench("council_hall", "expedition");
+        } else {
+          openExpeditionSandboxModal();
+        }
       }
       return;
     }
     if (t.id === "btn-claim-expedition" || t.getAttribute("data-action") === "claim-expedition") {
       claimExpeditionRewards();
+      if (arena && arena.sanctumMode && typeof v6CurrentWorkbench !== "undefined" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "council_hall") {
+        openSanctumWorkbench("council_hall", "expedition");
+      }
       return;
     }
     if (t.id === "btn-export-cloud-save" || t.getAttribute("data-action") === "copy-cloud-save") {
@@ -2671,6 +2708,9 @@
       Sound.fanfare();
       showToast(`🌌 鸿蒙紫气灌顶！【${eq.name}】觉醒太初词条【${awSpec.name}】！`);
       saveGame(); updateHud(); renderDrawerContent();
+      if (arena && arena.sanctumMode && typeof v6CurrentWorkbench !== "undefined" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "craft_wing") {
+        openSanctumWorkbench("craft_wing", "forge");
+      }
       return;
     }
     if (t.id === "btn-photo-mode") { togglePhotoMode(); return; }
@@ -3190,7 +3230,11 @@
           lastModalTriggerEl = refreshedTrigger;
         }
       }
-      closeModal();
+      if (arena && arena.sanctumMode && typeof v6CurrentWorkbench !== "undefined" && v6CurrentWorkbench && v6CurrentWorkbench.zone === "craft_wing") {
+        openSanctumWorkbench("craft_wing", "forge");
+      } else {
+        closeModal();
+      }
       return;
     }
     if (t.hasAttribute("data-toggle-pact")) {
@@ -4107,6 +4151,10 @@
       v6LootTransferToggle = !!t.checked;
       openUnifiedLootTriageModal(v6LootTriageTab, v6LootSelectedUid);
     }
+    if (t.hasAttribute && t.hasAttribute("data-wb-relic-core-toggle") && game) {
+      v6RelicUseCoreToggle = !!t.checked;
+      openSanctumWorkbench("craft_wing", "forge");
+    }
   });
 
   // V6.0 Pointer-Hold for Taixu Continuous Thermal Alchemy Fire Button
@@ -4242,12 +4290,26 @@
       triageEquipItem(t.getAttribute("data-triage-equip"), t.getAttribute("data-triage-transfer") === "1");
       return;
     }
+    if (t.hasAttribute("data-triage-lock")) {
+      triageToggleLockItem(t.getAttribute("data-triage-lock"));
+      return;
+    }
     if (t.hasAttribute("data-triage-smelt")) {
       triageSmeltItem(t.getAttribute("data-triage-smelt"));
       return;
     }
     if (t.hasAttribute("data-triage-trial")) {
       enterSanctumDojoScene("static", { trialItemUid: t.getAttribute("data-triage-trial") });
+      return;
+    }
+    if (t.hasAttribute("data-wb-consume-pill")) {
+      const pid = t.getAttribute("data-wb-consume-pill");
+      if (typeof consumeInventoryItem === "function") consumeInventoryItem(pid);
+      if (v6CurrentWorkbench && v6CurrentWorkbench.zone === "craft_wing") {
+        openSanctumWorkbench("craft_wing", "alchemy");
+      } else {
+        openUnifiedLootTriageModal("pills");
+      }
       return;
     }
     if (act === "triage-smelt-low") { triageSmeltLowRarityBatch(); return; }
@@ -4271,7 +4333,15 @@
     if (act === "dojo-commit-gear") { commitDojoTrialLoadout(); return; }
     if (act === "dojo-exit-rest") { exitSanctumDojoScene(); return; }
 
-    // 5. Spirit Eye Workbench
+    // 5. Spirit Eye Workbench (3-Breath Qi, 5-Building Growth, Pets & Soul Seals)
+    if (t.hasAttribute("data-spirit-eye-tab")) {
+      openSanctumWorkbench("spirit_eye", t.getAttribute("data-spirit-eye-tab"));
+      return;
+    }
+    if (act === "wb-spirit-breath") {
+      if (typeof SanctumStage !== "undefined") SanctumStage.pulseSpiritBreath();
+      return;
+    }
     if (t.hasAttribute("data-med-goal")) {
       const m = t.getAttribute("data-med-goal");
       game.meditateGoalMode = m;
@@ -4280,7 +4350,7 @@
         game.meditateTargetXp = Math.min(cap, Math.floor(num(game.xp, 0) + cap * 0.25));
       }
       saveGame();
-      openSanctumWorkbench("spirit_eye");
+      openSanctumWorkbench("spirit_eye", "meditate");
       return;
     }
     if (act === "wb-start-meditate") {
@@ -4296,14 +4366,85 @@
     if (t.hasAttribute("data-wb-upgrade-building")) {
       const bid = t.getAttribute("data-wb-upgrade-building");
       if (upgradeSanctumBuilding(bid)) {
-        openSanctumWorkbench("spirit_eye");
+        openSanctumWorkbench("spirit_eye", "build");
       }
       return;
     }
+    if (t.hasAttribute("data-wb-pick-pet")) {
+      if (!guardEcosystemAccess("spirit_pet")) return;
+      const pid = t.getAttribute("data-wb-pick-pet");
+      if (!hasOwn(SPIRIT_PETS, pid)) return;
+      if (!game.pet) game.pet = { id: null, level: 1, skills: { tier3: null, tier5: null } };
+      game.pet.id = pid;
+      if (!game.pet.level) game.pet.level = 1;
+      if (!game.pet.skills || typeof game.pet.skills !== "object") game.pet.skills = { tier3: null, tier5: null };
+      queueNewUnlockCardsForState(game);
+      Sound.fanfare();
+      saveGame(); updateHud();
+      showToast(`已携本命灵宠【${SPIRIT_PETS[pid].name}】随行！`);
+      openSanctumWorkbench("spirit_eye", "pet_soul");
+      return;
+    }
+    if (act === "wb-feed-pet" && game.pet && game.pet.id) {
+      if (!guardNotInTribulation("灵宠喂养进阶")) return;
+      if (!guardNotPracticeMode("灵宠喂养进阶")) return;
+      const curLv = Math.max(1, Math.min(5, Math.floor(num(game.pet.level, 1))));
+      if (curLv >= 5) { showToast("灵兽已臻化境 Lv.5"); return; }
+      const cost = getPetNextFeedCost(curLv);
+      if (!cost || !canAffordPetFeed(game)) {
+        showToast(`灵材不足：缺 ${getPetFeedMissingSummary(game)}`);
+        return;
+      }
+      Object.entries(cost.mats).forEach(([mk, req]) => {
+        game.inventory[mk] = Math.max(0, Math.floor(num(game.inventory[mk], 0)) - req);
+      });
+      game.pet.level = cost.nextLevel;
+      if (!game.pet.skills || typeof game.pet.skills !== "object") game.pet.skills = { tier3: null, tier5: null };
+      if (game.pet.level >= 3) unlockAchievement("ach_pet3");
+      Sound.fanfare();
+      saveGame(); updateHud();
+      showToast(`本命灵宠晋升至 Lv.${game.pet.level}！`);
+      if (game.pet.level === 3 && !game.pet.skills.tier3) {
+        openPetSkillChoiceModal(3);
+      } else if (game.pet.level === 5 && !game.pet.skills.tier5) {
+        openPetSkillChoiceModal(5);
+      } else {
+        openSanctumWorkbench("spirit_eye", "pet_soul");
+      }
+      return;
+    }
+    if (t.hasAttribute("data-wb-equip-soul")) {
+      if (!guardEcosystemAccess("soul_seal")) return;
+      const sid = t.getAttribute("data-wb-equip-soul");
+      const sp = hasOwn(SOUL_SPIRITS, sid) ? SOUL_SPIRITS[sid] : null;
+      if (!sp) return;
+      if (!Array.isArray(game.unlockedSouls)) game.unlockedSouls = ["blood_warden"];
+      if (!game.unlockedSouls.includes(sid)) {
+        if (!guardNotInTribulation("镇妖魂印炼化")) return;
+        if (!guardNotPracticeMode("镇妖魂印炼化")) return;
+        if (game.stones < 80) { showToast(`需击败对应妖王或消耗 80 灵石炼化【${sp.shortLbl}】`); return; }
+        openSoulSealRefineConfirmModal(sid);
+        return;
+      }
+      game.equippedSoul = sid;
+      Sound.soulManifestRoar();
+      showToast(`已佩带镇妖魂印【${sp.name}】（战中按 C 化妖破招）`);
+      saveGame(); updateHud();
+      openSanctumWorkbench("spirit_eye", "pet_soul");
+      return;
+    }
 
-    // 6. Baigong Courtyard & Taixu Thermal / Tiangong 3-Blow Forge
+    // 6. Baigong Courtyard & Taixu Thermal / Tiangong Molten Blade / Gourd Synergies / Jade Appraisal
     if (t.hasAttribute("data-craft-wing-tab")) {
       openSanctumWorkbench("craft_wing", t.getAttribute("data-craft-wing-tab"));
+      return;
+    }
+    if (t.hasAttribute("data-wb-fire-craft")) {
+      if (typeof SanctumStage !== "undefined") SanctumStage.startInlinePillFire(t.getAttribute("data-wb-fire-craft"));
+      return;
+    }
+    if (act === "wb-strike-pill-fire") {
+      if (typeof SanctumStage !== "undefined") SanctumStage.strikeInlinePillFire();
       return;
     }
     if (t.hasAttribute("data-wb-quick-craft")) {
@@ -4323,7 +4464,21 @@
       openSanctumWorkbench("craft_wing", "alchemy");
       return;
     }
+    if (t.hasAttribute("data-craft-catalyst")) {
+      craftMinigame.catalystId = t.getAttribute("data-craft-catalyst");
+      Sound.pluck(659.25, 0.08, 0.035, "sine");
+      refreshTaixuCraftPanelUi();
+      return;
+    }
     if (act === "craft-start-thermal") { startTaixuThermalAlchemy(); return; }
+    if (act === "craft-vent-steam") {
+      if (typeof ventTaixuAlchemySteam === "function") ventTaixuAlchemySteam();
+      return;
+    }
+    if (act === "craft-quench-blade") {
+      if (typeof executeTiangongQuench === "function") executeTiangongQuench();
+      return;
+    }
     if (act === "craft-fire-toggle") {
       craftMinigame.heatToggle = !craftMinigame.heatToggle;
       refreshTaixuCraftPanelUi();
@@ -4381,14 +4536,18 @@
       const rid = t.getAttribute("data-wb-relic-star");
       const curSt = Math.max(1, Math.floor(num(game.relicStars && game.relicStars[rid], 1)));
       if (curSt >= 5) return;
-      const fairDisc = currentOmen(game).id === "fair" ? 0.8 : 1.0;
-      const cost = Math.round((85 + curSt * 45) * fairDisc);
-      if ((game.stones || 0) < cost) { showToast(`升星需 ${cost} 灵石`); return; }
-      game.stones -= cost;
+      const temper = typeof getRelicTemperCost === "function"
+        ? getRelicTemperCost(game, curSt, v6RelicUseCoreToggle)
+        : { finalStones: 85 + curSt * 45, applyCore: false };
+      if ((game.stones || 0) < temper.finalStones) { showToast(`升星需 ${temper.finalStones} 灵石`); return; }
+      game.stones -= temper.finalStones;
+      if (temper.applyCore && (game.inventory.core || 0) > 0) {
+        game.inventory.core -= 1;
+      }
       game.relicStars[rid] = curSt + 1;
       syncFlyingSwords();
       Sound.fanfare();
-      showToast(`【${RELICS[rid].name}】晋升至 ★${curSt + 1}`);
+      showToast(`【${RELICS[rid].name}】晋升至 ★${curSt + 1}${temper.applyCore ? "（妖核抵扣 30 石）" : ""}`);
       saveGame(); updateHud();
       openSanctumWorkbench("craft_wing", "forge");
       return;
@@ -4404,13 +4563,29 @@
         while (game.gourd.soaks.length >= maxSoaks) game.gourd.soaks.shift();
         game.gourd.soaks.push(sid);
       }
+      if (typeof SanctumStage !== "undefined") SanctumStage.triggerGourdSplash(sid);
       Sound.qiOrb(3);
+      saveGame(); updateHud();
+      openSanctumWorkbench("craft_wing", "gourd");
+      return;
+    }
+    if (t.hasAttribute("data-wb-gourd-preset")) {
+      const pid = t.getAttribute("data-wb-gourd-preset");
+      const pr = typeof GOURD_PRESETS !== "undefined" ? GOURD_PRESETS.find(x => x.id === pid) : null;
+      if (!pr) return;
+      if (!game.gourd) refillImmortalGourd();
+      const maxSoaks = getMaxGourdSoaks(game);
+      game.gourd.soaks = pr.soaks.slice(0, maxSoaks);
+      if (typeof SanctumStage !== "undefined") SanctumStage.triggerGourdSplash(game.gourd.soaks[0]);
+      Sound.gourdSipChime();
+      showToast(`已载入仙酿配伍【${pr.name}】`);
       saveGame(); updateHud();
       openSanctumWorkbench("craft_wing", "gourd");
       return;
     }
     if (act === "wb-gourd-refill") {
       refillImmortalGourd();
+      if (typeof SanctumStage !== "undefined") SanctumStage.triggerGourdSplash("iron_lotus");
       Sound.gourdSipChime();
       saveGame(); updateHud();
       openSanctumWorkbench("craft_wing", "gourd");
@@ -4420,20 +4595,21 @@
       enterSanctumDojoScene("static", { forGourd: true, spawnWaterPool: true });
       return;
     }
+    if (t.hasAttribute("data-wb-pick-jade")) {
+      const ji = Math.max(0, Math.min(2, Number(t.getAttribute("data-wb-pick-jade")) || 0));
+      if (typeof SanctumStage !== "undefined") SanctumStage.state.jade.selectedIdx = ji;
+      Sound.pluck(523.25 + ji * 65, 0.08, 0.035, "sine");
+      openSanctumWorkbench("craft_wing", "jade");
+      return;
+    }
     if (act === "wb-cut-jade") {
-      if (isAllDaoLawsCollected(game)) return;
-      const cost = currentOmen(game).id === "fair" ? 48 : 60;
-      if ((game.stones || 0) < cost) { showToast(`切玉需 ${cost} 灵石`); return; }
-      game.stones -= cost;
-      game.jadeCuts = (game.jadeCuts || 0) + 1;
-      unlockAchievement("ach_jade");
-      saveGame(); updateHud();
-      Sound.clang(1.45, 0.14);
-      openIconicUpgradeDraft("断玉见髓 · 大道法则三选一", false, { source: "jade_wager" });
+      if (typeof SanctumStage !== "undefined") {
+        SanctumStage.beginJadeSwordCut();
+      }
       return;
     }
 
-    // 7. Council Hall: Shortage Return, Scripture Builds, Bounties, Market, Expedition, Defense Plan
+    // 7. Council Hall: Shortage Return, Scripture Forge, Bounties, Market+Karma, Interactive Map Expedition, Defense Doctrine
     if (t.hasAttribute("data-council-tab")) {
       openSanctumWorkbench("council_hall", t.getAttribute("data-council-tab"));
       return;
@@ -4470,6 +4646,40 @@
       }
       return;
     }
+    if (t.hasAttribute("data-wb-stance")) {
+      const idx = Number(t.getAttribute("data-wb-stance"));
+      if (idx >= 0 && idx < SWORD_STANCES.length) {
+        arena.stanceIdx = idx;
+        syncFlyingSwords();
+        Sound.pluck(659.25, 0.09, 0.04, "triangle");
+        saveGame(); updateHud();
+        openSanctumWorkbench("council_hall", "scripture");
+      }
+      return;
+    }
+    if (t.hasAttribute("data-wb-skill")) {
+      const sid = t.getAttribute("data-wb-skill");
+      const sk = SKILLS[sid];
+      if (!sk) return;
+      const owned = (game.learned || []).includes(sid);
+      if (!owned) {
+        if (rankOf(game.realm) < rankOf(sk.min)) { showToast(`需晋升至【${REALMS[sk.min].name}期】方可研习`); return; }
+        if ((game.stones || 0) < (sk.price || 0)) { showToast(`研习需 ${sk.price} 灵石`); return; }
+        game.stones -= (sk.price || 0);
+        game.learned.push(sid);
+        showToast(`参悟功法【${sk.name}】并已佩带！`);
+      }
+      game.loadout[sk.slot] = sid;
+      Sound.fanfare();
+      saveGame(); updateHud();
+      openSanctumWorkbench("council_hall", "scripture");
+      return;
+    }
+    if (t.hasAttribute("data-wb-weapon-form")) {
+      cycleWeaponArsenalForm(t.getAttribute("data-wb-weapon-form"));
+      openSanctumWorkbench("council_hall", "scripture");
+      return;
+    }
     if (t.hasAttribute("data-build-save")) {
       const sk = t.getAttribute("data-build-save");
       if (!game.savedBuildDrafts) game.savedBuildDrafts = { A: null, B: null };
@@ -4478,8 +4688,12 @@
         name: sk === "A" ? "方案甲" : "方案乙",
         school: game.school,
         stance: stId,
+        weaponForm: game.weaponForm || "sword",
         seqEnabled: !!ensureCustomComboSeq(game).enabled,
-        relic: game.loadout ? game.loadout.relic : null
+        relic: game.loadout ? game.loadout.relic : null,
+        mind: game.loadout ? game.loadout.mind : null,
+        builder: game.loadout ? game.loadout.builder : null,
+        finisher: game.loadout ? game.loadout.finisher : null
       };
       saveGame();
       showToast(`已将当前构筑录入【${game.savedBuildDrafts[sk].name}】`);
@@ -4493,8 +4707,12 @@
         if (SCHOOLS[d.school]) game.school = d.school;
         const stIdx = SWORD_STANCES.findIndex(x => x.id === d.stance);
         if (stIdx >= 0) arena.stanceIdx = stIdx;
+        if (d.weaponForm && hasOwn(WEAPON_ARSENAL_SPECS, d.weaponForm)) game.weaponForm = d.weaponForm;
         ensureCustomComboSeq(game).enabled = !!d.seqEnabled;
         if (d.relic && game.ownedRelics.includes(d.relic)) game.loadout.relic = d.relic;
+        ["mind", "builder", "finisher"].forEach(sl => {
+          if (d[sl] && game.learned.includes(d[sl])) game.loadout[sl] = d[sl];
+        });
         syncFlyingSwords();
         Sound.fanfare();
         saveGame(); updateHud();
@@ -4531,16 +4749,26 @@
       openSanctumWorkbench("council_hall", "bounty");
       return;
     }
+    if (t.hasAttribute("data-wb-buy-karma")) {
+      if (buyKarmaSpecialItem(t.getAttribute("data-wb-buy-karma"))) {
+        openSanctumWorkbench("council_hall", "market");
+      }
+      return;
+    }
     if (t.hasAttribute("data-wb-buy-mat")) {
       const mk = t.getAttribute("data-wb-buy-mat");
+      const qty = Math.max(1, Math.min(10, Number(t.getAttribute("data-buy-qty")) || 1));
       const sp = ITEMS[mk];
       if (!sp) return;
-      const fairDisc = currentOmen(game).id === "fair" ? 0.8 : 1.0;
-      const price = Math.max(8, Math.round((sp.price || 20) * fairDisc));
-      if ((game.stones || 0) < price) { showToast(`灵石不足（需 ${price} 灵石）`); return; }
-      game.stones -= price;
-      game.inventory[mk] = (game.inventory[mk] || 0) + 1;
+      const ks = getKarmaState(game);
+      const fairDisc = (currentOmen(game).id === "fair" ? 0.8 : 1.0) * (ks.mode === "righteous" ? 0.9 : 1.0);
+      const unitPrice = Math.max(4, Math.round((sp.buy || 12) * fairDisc));
+      const totalPrice = unitPrice * qty;
+      if ((game.stones || 0) < totalPrice) { showToast(`灵石不足（需 ${totalPrice} 灵石）`); return; }
+      game.stones -= totalPrice;
+      game.inventory[mk] = (game.inventory[mk] || 0) + qty;
       Sound.pluck(659.25, 0.1, 0.045, "triangle");
+      showToast(`购得【${sp.name}】×${qty}（消耗 ${totalPrice} 灵石）`);
       saveGame(); updateHud();
       openSanctumWorkbench("council_hall", "market");
       return;
@@ -4558,7 +4786,8 @@
       const idx = Number(t.getAttribute("data-wb-buy-gear"));
       const it = game.marketStock && game.marketStock[idx];
       if (!it) return;
-      const fairDisc = currentOmen(game).id === "fair" ? 0.8 : 1.0;
+      const ks = getKarmaState(game);
+      const fairDisc = (currentOmen(game).id === "fair" ? 0.8 : 1.0) * (ks.mode === "righteous" ? 0.9 : 1.0);
       const p = Math.round((it.price || 60) * fairDisc);
       if ((game.stones || 0) < p) { showToast(`灵石不足（需 ${p} 灵石）`); return; }
       game.stones -= p;
@@ -4569,11 +4798,33 @@
       openSanctumWorkbench("council_hall", "market");
       return;
     }
+    if (t.hasAttribute("data-wb-exp-pin")) {
+      v6ActiveExpNodeId = t.getAttribute("data-wb-exp-pin");
+      Sound.pluck(587.33, 0.08, 0.035, "sine");
+      openSanctumWorkbench("council_hall", "expedition");
+      return;
+    }
+    if (t.hasAttribute("data-wb-assign-exp-node")) {
+      const ndId = t.getAttribute("data-wb-assign-exp-node");
+      const heroId = t.getAttribute("data-wb-assign-hero");
+      const ex = ensureExpeditionState(game);
+      const nextHero = (ex.assignments && ex.assignments[ndId] === heroId) ? "" : heroId;
+      assignExpeditionNode(game, ndId, nextHero);
+      openSanctumWorkbench("council_hall", "expedition");
+      return;
+    }
     if (t.hasAttribute("data-exp-aid-pref")) {
       const ex = ensureExpeditionState(game);
       ex.aidTargetPref = t.getAttribute("data-exp-aid-pref");
       saveGame();
       openSanctumWorkbench("council_hall", "expedition");
+      return;
+    }
+    if (t.hasAttribute("data-wb-def-doctrine")) {
+      game.sanctumDefenseDoctrine = t.getAttribute("data-wb-def-doctrine");
+      Sound.pluck(659.25, 0.08, 0.04, "triangle");
+      saveGame();
+      openSanctumWorkbench("council_hall", "defense");
       return;
     }
     if (t.hasAttribute("data-plan-tower-idx")) {
@@ -4602,11 +4853,36 @@
 
     // 8. Friends Veranda & Mountain Gate
     if (t.hasAttribute("data-friends-npc")) {
+      v6ActiveFriendsSubView = "main";
       openSanctumWorkbench("friends_veranda", t.getAttribute("data-friends-npc"));
+      return;
+    }
+    if (t.hasAttribute("data-friend-subview")) {
+      v6ActiveFriendsSubView = t.getAttribute("data-friend-subview");
+      renderFriendsVerandaWorkbench(v6ActiveFriendsNpcId);
       return;
     }
     if (t.hasAttribute("data-friend-activity")) {
       runCompanionBespokeActivity(t.getAttribute("data-friend-activity"));
+      return;
+    }
+    if (t.hasAttribute("data-wb-friend-tea")) {
+      triggerCompanionHubAction(t.getAttribute("data-wb-friend-tea"), "tea");
+      return;
+    }
+    if (t.hasAttribute("data-wb-shen-rx")) {
+      applyShenPrescriptionChoice(t.getAttribute("data-wb-shen-rx"));
+      return;
+    }
+    if (t.hasAttribute("data-wb-lu-doc")) {
+      applyLuDoctrineChoice(t.getAttribute("data-wb-lu-doc"));
+      return;
+    }
+    if (t.hasAttribute("data-wb-yan-drill")) {
+      arena.yanMirrorReplayKind = t.getAttribute("data-wb-yan-drill");
+      const mode = t.getAttribute("data-wb-yan-mode") || "yan_mirror";
+      v6ActiveFriendsSubView = "main";
+      enterSanctumDojoScene(mode, { partnerNpcId: "yan" });
       return;
     }
     if (t.hasAttribute("data-wb-gift-npc")) {
@@ -4629,6 +4905,14 @@
       showToast(`与【${NPC_META[nid].name}】羁绊晋升至第 ${game.bondTiers[nid]} 阶`);
       saveGame(); updateHud();
       openSanctumWorkbench("friends_veranda", nid);
+      return;
+    }
+    if (act === "wb-enter-tower") {
+      if (!guardNotInTribulation("太虚锁妖古塔")) return;
+      if (!guardEcosystemAccess("demon_tower")) return;
+      closeModal();
+      initArenaStage(3, true);
+      saveGame();
       return;
     }
     if (act === "wb-depart-now") {

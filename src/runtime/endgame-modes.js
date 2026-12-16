@@ -950,18 +950,22 @@
       return;
     }
 
-    // Autonomous Guardian Sword-Array Towers (`护山剑阵灵塔`) honor per-tower priority mode!
+    // Autonomous Guardian Sword-Array Towers (`护山剑阵灵塔`) honor per-tower priority mode & defense array doctrine!
+    const defDoc = (game && game.sanctumDefenseDoctrine) || "sword_rain";
+    const towerCdMult = defDoc === "sword_rain" ? 0.82 : 1.0;
+    const towerDmgBoost = defDoc === "thunder_bond" ? 1.16 : 1.0;
+    const coreChipMult = defDoc === "xuanwu_rock" ? 0.75 : 1.0;
     for (const tw of sd.towers) {
       tw.cd -= dt;
       if (tw.cd <= 0 && arena.enemies.length > 0) {
         const tgt = pickDefenseTowerTarget(tw, sd);
         if (tgt) {
-          tw.cd = sb.towerCd;
+          tw.cd = Math.max(0.24, sb.towerCd * towerCdMult);
           tw.shotsFired = (tw.shotsFired || 0) + 1;
           const ang = Math.atan2(tgt.y - tw.y, tgt.x - tw.x);
           arena.lightnings.push({ x1: tw.x, y1: tw.y - 44, x2: tgt.x, y2: tgt.y - 10, t: 0, color: tw.mode === "focus_boss" ? "#ffe28a" : "#70ffe6" });
           Sound.pluck(659.25, 0.08, 0.025, "triangle", tw.x);
-          damageEnemy(tgt, Math.round(st.atk * sb.towerDmgMult), false, 12, ang, 3.0, false);
+          damageEnemy(tgt, Math.round(st.atk * sb.towerDmgMult * towerDmgBoost), false, defDoc === "thunder_bond" ? 18 : 12, ang, 3.0, false);
         }
       }
     }
@@ -969,7 +973,7 @@
     // Monsters near the Spirit Vein Core chip Core HP and record directional pressure
     for (const e of arena.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - sd.coreX, e.y - sd.coreY) < e.r + 54) {
-        const chip = dt * (e.isBoss ? 34 : 14);
+        const chip = dt * (e.isBoss ? 34 : 14) * coreChipMult;
         sd.coreHp = Math.max(0, sd.coreHp - chip);
         sd.minCoreHp = Math.min(sd.minCoreHp != null ? sd.minCoreHp : sd.maxCoreHp, sd.coreHp);
         sd.coreLastHitAng = Math.atan2(e.y - sd.coreY, e.x - sd.coreX);

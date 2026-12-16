@@ -293,6 +293,28 @@ const V7Renderer = (() => {
           sz = pr.kind === "sanctum_mountain_gate" ? 162 : pr.kind === "sanctum_spirit_eye" ? 140 : (pr.kind === "sanctum_craft_wing" || pr.kind === "sanctum_council_hall") ? 154 : 132;
           artKey = (pr.art && V7GL.getTexture(pr.art)) ? pr.art : "world_library";
           const focusNow = Boolean(pr.nearby || isHovered);
+          // Progressive Architectural Growth Aura: buildings visibly shine brighter as Lv.1 -> Lv.5!
+          const bLv = (game && pr.sanctumKey && typeof getSanctumLevel === "function") ? getSanctumLevel(game, pr.sanctumKey) : 1;
+          const hasVaultReady = pr.kind === "sanctum_council_hall" && game?.expedition && (game.expedition.bankedStones > 0 || game.expedition.bankedStars > 0);
+          if (pr.kind === "sanctum_spirit_eye") {
+            const pulse = 0.55 + 0.18 * sin(nowSec * 2.2);
+            const ringR = (pr.r || 48) + 8 + (bLv - 1) * 7;
+            V7GL.drawDiegeticFloor({
+              mode: 2, x: pr.x, y: pr.y + 22, rx: ringR, ry: ringR * 0.48,
+              progress: 0.45 + bLv * 0.1, readyFlag: bLv >= 3 ? 1.0 : 0.0, isSweep: 1.0, liveRatio: 0.92,
+              r: 0.44, g: 0.96, b: 0.88, a: (0.28 + bLv * 0.10) * pulse
+            });
+            if (bLv >= 3) {
+              V7GL.pushLight(pr.x, pr.y - 16, 175 + bLv * 24, 0.48, 0.96, 0.88, 0.32 + bLv * 0.06, 1.2);
+            }
+          } else if (pr.kind === "sanctum_craft_wing") {
+            const fLv = (game && typeof getSanctumLevel === "function") ? Math.max(getSanctumLevel(game, "cauldron"), getSanctumLevel(game, "sword_forge")) : 1;
+            const hearthPulse = 0.72 + 0.28 * sin(nowSec * 3.4);
+            V7GL.pushLight(pr.x - 16, pr.y - 18, 145 + fLv * 22, 1.0, 0.68, 0.30, (0.28 + fLv * 0.07) * hearthPulse, 1.2);
+          } else if (pr.kind === "sanctum_council_hall" && (bLv >= 2 || hasVaultReady)) {
+            V7GL.pushLight(pr.x, pr.y - 26, 165, 0.96, 0.84, 0.48, hasVaultReady ? 0.58 : 0.34, 1.2);
+          }
+
           // Ground selection halo & warm illumination when hovered or approached in Sanctum!
           if (focusNow) {
             V7GL.drawDiegeticFloor({
@@ -549,6 +571,35 @@ const V7Renderer = (() => {
     // Sanctum / Portal / Shen crisp architectural plaques (drawn directly in screen space — never dropped!)
     ctx2d.restore();
     if (typeof frameNameplates !== "undefined" && Array.isArray(frameNameplates)) frameNameplates.length = 0;
+
+    // Gentle living Sanctum atmosphere: drifting peach-blossom petals & warm lantern fireflies
+    if (inSanctumRest && !rm) {
+      ctx2d.save();
+      for (let i = 0; i < 16; i++) {
+        const seed = i * 137.5;
+        const fx = ((seed * 11 + nowSec * (14 + (i % 4) * 5)) % (w + 60)) - 30;
+        const fy = ((seed * 7 + nowSec * (9 + (i % 3) * 4) + sin(nowSec * 1.4 + i) * 24) % (h - 90)) + 20;
+        const alpha = 0.25 + 0.30 * (0.5 + 0.5 * sin(nowSec * 2.2 + i * 1.7));
+        if (i % 3 === 0) {
+          // Warm firefly mote
+          ctx2d.fillStyle = `rgba(255, 228, 148, ${alpha.toFixed(2)})`;
+          ctx2d.beginPath();
+          ctx2d.arc(fx, fy, 2.2, 0, PI * 2);
+          ctx2d.fill();
+        } else {
+          // Soft drifting blossom petal
+          ctx2d.save();
+          ctx2d.translate(fx, fy);
+          ctx2d.rotate(nowSec * 0.9 + i);
+          ctx2d.fillStyle = `rgba(255, 206, 224, ${(alpha * 0.85).toFixed(2)})`;
+          ctx2d.beginPath();
+          ctx2d.ellipse(0, 0, 4.2, 2.1, 0, 0, PI * 2);
+          ctx2d.fill();
+          ctx2d.restore();
+        }
+      }
+      ctx2d.restore();
+    }
 
     if (sanctumOverlays.length && !(inPhoto && photoMode.uiHidden)) {
       ctx2d.save();

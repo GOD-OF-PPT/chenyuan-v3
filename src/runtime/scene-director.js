@@ -360,21 +360,29 @@
     const bossGate = typeof getBreakthroughBossGate === "function" ? getBreakthroughBossGate(game) : null;
     const eyeReady = Boolean(
       (r && r.xpCap > 0 && game.xp >= r.xpCap && (!bossGate || !bossGate.locked)) ||
-      (typeof SANCTUM_BUILDINGS !== "undefined" && typeof canAffordSanctumUpgrade === "function" && SANCTUM_BUILDINGS.some(b => canAffordSanctumUpgrade(game, b.id)))
+      (typeof SANCTUM_BUILDINGS !== "undefined" && typeof canAffordSanctumUpgrade === "function" && SANCTUM_BUILDINGS.some(b => canAffordSanctumUpgrade(game, b.id))) ||
+      (typeof canAffordPetFeed === "function" && canAffordPetFeed(game))
     );
-    const craftReady = Boolean((game.inventory?.herb || 0) >= 2 || (game.inventory?.rough_jade || 0) >= 1);
+    const craftReady = Boolean(
+      (game.inventory?.herb || 0) >= 2 ||
+      ((game.stones || 0) >= 60 && typeof isAllDaoLawsCollected === "function" && !isAllDaoLawsCollected(game))
+    );
     const councilReady = Boolean(
-      (Array.isArray(game.bounties) && game.bounties.some(b => b && !b.claimed && b.progress >= b.target)) ||
-      (Array.isArray(game.expeditions) && game.expeditions.some(ex => ex && ex.done && !ex.claimed))
+      (typeof SECT_BOUNTY_CHAINS !== "undefined" && typeof getBountySpec === "function" && SECT_BOUNTY_CHAINS.some(ch => getBountySpec(game, ch).ready)) ||
+      (game.expedition && ((game.expedition.bankedStones || 0) > 0 || (game.expedition.bankedStars || 0) > 0))
     );
-    const sig = `${bagBadge}|${eyeReady ? 1 : 0}|${craftReady ? 1 : 0}|${councilReady ? 1 : 0}|${departureName}|${whisper ? whisper.tag + whisper.text : ""}|${game.realm}`;
+    const friendsReady = Boolean(
+      typeof isCompanionActivityDoneThisRealm === "function" &&
+      ["shen", "pei", "lu", "yan"].some(id => !isCompanionActivityDoneThisRealm(id))
+    );
+    const sig = `${bagBadge}|${eyeReady ? 1 : 0}|${craftReady ? 1 : 0}|${councilReady ? 1 : 0}|${friendsReady ? 1 : 0}|${departureName}|${whisper ? whisper.tag + whisper.text : ""}|${game.realm}`;
     if (sig === lastSanctumNavSig && cornerEl && !cornerEl.hidden) return;
     lastSanctumNavSig = sig;
 
     if (cornerEl) {
       cornerEl.hidden = false;
       cornerEl.classList.add("sanctum-unified-dock");
-      const readyMap = { spirit_eye: eyeReady, craft_wing: craftReady, council_hall: councilReady };
+      const readyMap = { spirit_eye: eyeReady, craft_wing: craftReady, council_hall: councilReady, friends_veranda: friendsReady };
       cornerEl.innerHTML = `
         <div class="sanctum-dock-zones">
           ${V6_SANCTUM_ZONES.filter(z => z.workbench !== "mountain_gate").map(z => `
