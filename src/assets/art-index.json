@@ -19,7 +19,13 @@
     "actor_player_heavy_cleave",
     "actor_player_spirit_cast",
     "actor_player_spirit_recast",
-    "actor_player_parry_guard"
+    "actor_player_parry_guard",
+    "actor_player_gather_wrist",
+    "actor_player_charge_coil",
+    "actor_player_recover_elbow",
+    "actor_player_settle_poise",
+    "actor_player_slash_follow",
+    "actor_player_step_stride"
   ],
   "assets": [
     {
@@ -58,6 +64,13 @@
       "sha256": "db2d0201b68dabc590fc9d880db7226004ac59643eba88a58aa0f5c469f28390"
     },
     {
+      "key": "actor_player_charge_coil",
+      "file": "src/assets/actors/actor_player_charge_coil.webp",
+      "mime": "image/webp",
+      "bytes": 78986,
+      "sha256": "8ecb22efbc2b68f587001d65cf7659a62a4f342f335ef8264f81c5fd16804524"
+    },
+    {
       "key": "actor_player_dash",
       "file": "src/assets/actors/actor_player_dash.webp",
       "mime": "image/webp",
@@ -70,6 +83,13 @@
       "mime": "image/webp",
       "bytes": 101510,
       "sha256": "5684313c5ab0d6b94a67ed364dca80a38555fab18b92d057ca788263c450a9a9"
+    },
+    {
+      "key": "actor_player_gather_wrist",
+      "file": "src/assets/actors/actor_player_gather_wrist.webp",
+      "mime": "image/webp",
+      "bytes": 63560,
+      "sha256": "aab930efd94bc6c505cef164cec8b2f04b8d92102dbc020be5e239fa53a3d02c"
     },
     {
       "key": "actor_player_heavy_cleave",
@@ -86,11 +106,32 @@
       "sha256": "c5b41b0d87d944135412eaa11b8ea0845c5491684baa2487c2379798b22630a6"
     },
     {
+      "key": "actor_player_recover_elbow",
+      "file": "src/assets/actors/actor_player_recover_elbow.webp",
+      "mime": "image/webp",
+      "bytes": 73346,
+      "sha256": "aae6d941d14041b5ce59e5dd5ae2fbd99bcc40b4d5de0ff1cf8405be0b382e86"
+    },
+    {
+      "key": "actor_player_settle_poise",
+      "file": "src/assets/actors/actor_player_settle_poise.webp",
+      "mime": "image/webp",
+      "bytes": 61480,
+      "sha256": "d2cc8ab9c6d03bb29d4b513abf13366fd9695e41489e58cbd1e6e6104afbfea4"
+    },
+    {
       "key": "actor_player_slash_draw",
       "file": "src/assets/actors/actor_player_slash_draw.webp",
       "mime": "image/webp",
       "bytes": 87304,
       "sha256": "79f12f0258d440814177b74e8c37bce494ed245d4f45d7cb60ce4ca28b68fedd"
+    },
+    {
+      "key": "actor_player_slash_follow",
+      "file": "src/assets/actors/actor_player_slash_follow.webp",
+      "mime": "image/webp",
+      "bytes": 74852,
+      "sha256": "4d736883e767a93315241a6129e04fc28c2255f2f6e6b4b4170d39ac0d0bb344"
     },
     {
       "key": "actor_player_spin_wheel",
@@ -112,6 +153,13 @@
       "mime": "image/webp",
       "bytes": 77800,
       "sha256": "8459912bef20aee8dd34a82bca610dacf6f00867e8e6f681cfd1060c7e05cb48"
+    },
+    {
+      "key": "actor_player_step_stride",
+      "file": "src/assets/actors/actor_player_step_stride.webp",
+      "mime": "image/webp",
+      "bytes": 74066,
+      "sha256": "182cce50cc224ed60c8f40f9b911320c0c9df096219ab5785f60a243769f7d06"
     },
     {
       "key": "actor_player_thrust_lunge",

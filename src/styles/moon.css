@@ -399,11 +399,31 @@ body:has(#modal-backdrop.open,#jade-panel.drawer-open,#story-dialogue-bar.open) 
   text-overflow: ellipsis;
 }
 #app-root #blade-cue .blade-cue-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font: 600 11px/1.1 var(--font-serif);
   color: var(--moon-gilt);
   letter-spacing: 0.16em;
   opacity: 0.92;
 }
+#app-root #blade-cue .cue-combo-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#app-root #blade-cue .cue-combo-pips[hidden] { display: none; }
+#app-root #blade-cue .cue-combo-pips i {
+  display: block;
+  width: 10px;
+  height: 3px;
+  border-radius: 1px;
+  background: rgba(153, 229, 219, 0.22);
+  border: 1px solid rgba(6, 20, 29, 0.72);
+}
+#app-root #blade-cue .cue-combo-pips i.on { background: #79fff1; }
+#app-root #blade-cue .cue-combo-pips.is-armed i.on { background: #ffd865; }
 #app-root #blade-cue .blade-cue-row {
   display: flex;
   align-items: center;
@@ -440,11 +460,11 @@ body:has(#modal-backdrop.open,#jade-panel.drawer-open,#story-dialogue-bar.open) 
   border-color: #ffd865;
   color: #ffd865;
   background: rgba(68, 44, 14, 0.92);
-  box-shadow: 0 0 10px rgba(255, 216, 101, 0.4);
+  box-shadow: 0 0 8px rgba(255, 216, 101, 0.35);
 }
 #app-root #blade-cue .cue-slot.cue-lit em {
   color: #ffd865;
-  text-shadow: 0 0 10px rgba(255, 216, 101, 0.45);
+  text-shadow: 0 0 8px rgba(255, 216, 101, 0.35);
 }
 #app-root #blade-cue .cue-slot.cue-dim { opacity: 0.46; }
 #app-root #blade-cue .link-line {
@@ -452,18 +472,68 @@ body:has(#modal-backdrop.open,#jade-panel.drawer-open,#story-dialogue-bar.open) 
   bottom: 0;
   left: 0;
   right: 0;
-  height: 2px;
-  background: rgba(153, 229, 219, 0.14);
+  height: 3px;
+  background: rgba(153, 229, 219, 0.16);
 }
 #app-root #blade-cue .link-line:after {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--tint);
-  box-shadow: 0 0 8px var(--tint);
+  box-shadow: 0 0 6px var(--tint);
   transform-origin: left;
   transform: scaleX(var(--link, 0));
 }
+#app-root #blade-cue .link-notch {
+  display: none;
+  position: absolute;
+  left: var(--notch, 43.1%);
+  top: -3px;
+  width: 2px;
+  height: 9px;
+  background: #fff5d6;
+  box-shadow: 0 0 0 1px rgba(6, 20, 29, 0.85);
+  z-index: 2;
+}
+#app-root #blade-cue.has-charge-notch .link-notch { display: block; }
+/* Steady non-flashing 2-tier charge gauge embedded inside existing #orb-recall button */
+#app-root #orb-recall .orb-charge-track {
+  display: none;
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(5, 16, 24, 0.88);
+  border: 1px solid rgba(226, 195, 147, 0.42);
+  overflow: visible;
+  pointer-events: none;
+  z-index: 4;
+}
+#app-root #orb-recall[data-charge-tier="0"] .orb-charge-track,
+#app-root #orb-recall[data-charge-tier="1"] .orb-charge-track,
+#app-root #orb-recall[data-charge-tier="2"] .orb-charge-track { display: block; }
+#app-root #orb-recall .orb-charge-fill {
+  position: absolute;
+  inset: 0;
+  background: #79fff1;
+  transform-origin: left;
+  transform: scaleX(var(--charge-fill, 0));
+}
+#app-root #orb-recall[data-charge-tier="2"] .orb-charge-fill { background: #ffd865; }
+#app-root #orb-recall .orb-charge-notch {
+  display: none;
+  position: absolute;
+  left: calc(var(--charge-notch, 0.431) * 100%);
+  top: -2px;
+  width: 2px;
+  height: 8px;
+  background: #fff5d6;
+  box-shadow: 0 0 0 1px rgba(5, 16, 24, 0.9);
+}
+#app-root #orb-recall[data-charge-notch="1"] .orb-charge-notch { display: block; }
+#app-root #orb-recall[data-morph-state="charge"] { animation: none !important; }
 body.sparring #blade-cue.blade-cue-dock {
   left: 24px;
   bottom: 22px;

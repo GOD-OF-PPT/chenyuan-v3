@@ -134,8 +134,12 @@
       const d = destination(auto);
       const p = arena.player;
       const stat = getCombatStats(game);
+      const liveFinger = (typeof actorMotion !== "undefined" && actorMotion.lastHeroSample && actorMotion.lastHeroSample.fingertipWorld)
+        ? { x: actorMotion.lastHeroSample.fingertipWorld.x, y: actorMotion.lastHeroSample.fingertipWorld.y }
+        : { x: p.x + Math.cos(d.angle) * 34, y: p.y - 36 + Math.sin(d.angle) * 18 };
       spell = {
         ...d,
+        originFinger: liveFinger,
         age: 0,
         hits: new Set(),
         echo: new Set(),
@@ -336,23 +340,29 @@
       }
     }
 
-    // Crisp, ink-backed targeting geometry matching v4-guide-timing.webp (readable on bright ice & dark rain)
-    function drawTargetArcs(targets, color) {
+    // Crisp near-side target short arc (matches v65-aim.webp: lights up ONLY enemies inside real hitbox!)
+    function drawTargetArcs(targets, color, originX, originY) {
       if (!targets || !targets.length) return;
+      const hc = typeof document !== "undefined" && document.documentElement.classList.contains("high-contrast");
       ctx.save();
       for (const e of targets) {
         if (!e || e.hp <= 0) continue;
         const r = (e.r || 24) + 10;
+        const ox = Number.isFinite(originX) ? originX : (arena.player ? arena.player.x : e.x - 1);
+        const oy = Number.isFinite(originY) ? originY : (arena.player ? arena.player.y : e.y);
+        const faceAng = Math.atan2((oy - e.y) / 0.56, ox - e.x);
+        const span = hc ? 1.15 : 0.92;
         ctx.save();
         ctx.translate(e.x, e.y + 16);
         ctx.scale(1, .56);
+        ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.arc(0, 0, r, -Math.PI * .78, Math.PI * .78);
-        ctx.strokeStyle = "#06141d";
-        ctx.lineWidth = 4.6;
+        ctx.arc(0, 0, r, faceAng - span, faceAng + span);
+        ctx.strokeStyle = "rgba(6,20,29,0.82)";
+        ctx.lineWidth = hc ? 5.4 : 4.4;
         ctx.stroke();
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2.1;
+        ctx.lineWidth = hc ? 2.8 : 2.1;
         ctx.stroke();
         ctx.restore();
       }
@@ -361,105 +371,156 @@
 
     function target(s, preview, dimFactor = 1) {
       const jade = "#99e5db";
-      const fillAlpha = (preview ? 0.08 : 0.06) * dimFactor;
+      const ivory = "#fff2c6";
+      const still = isReducedMotionActive();
+      const hc = typeof document !== "undefined" && document.documentElement.classList.contains("high-contrast");
+      const brightFloor = Boolean(arena.stageElement === "frost" || arena.stageIdx === 4 || arena.cloudFlight?.active || hc);
+      const nowSec = performance.now() * 0.001;
       ctx.save();
       if (s.k === "carp") {
-        // If pointer exceeds 370px range during preview, show distal hollow cursor + tether to real clamped center
+        // Carp water-vortex pool: preserves exact max 370, radius 165, aspect 0.71 (never applies crane corridor!)
         if (preview && s.clamped) {
           ctx.save();
-          ctx.strokeStyle = "rgba(153,229,219,0.34)";
-          ctx.lineWidth = 1.4;
-          ctx.setLineDash([6, 6]);
-          ctx.beginPath();
-          ctx.moveTo(s.tx, s.ty);
-          ctx.lineTo(s.rawX, s.rawY);
+          ctx.strokeStyle = "rgba(6,20,29,0.52)";
+          ctx.lineWidth = 3.0;
+          ctx.beginPath(); ctx.moveTo(s.tx, s.ty); ctx.lineTo(s.rawX, s.rawY); ctx.stroke();
+          ctx.strokeStyle = "rgba(153,229,219,0.42)";
+          ctx.lineWidth = 1.3;
           ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.strokeStyle = "#06141d";
-          ctx.lineWidth = 3.5;
-          ctx.beginPath(); ctx.arc(s.rawX, s.rawY, 7, 0, full); ctx.stroke();
-          ctx.strokeStyle = jade;
-          ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.arc(s.rawX, s.rawY, 7, 0, full); ctx.stroke();
+          ctx.strokeStyle = "#06141d"; ctx.lineWidth = 3.2;
+          ctx.beginPath(); ctx.arc(s.rawX, s.rawY, 6, 0, full); ctx.stroke();
+          ctx.strokeStyle = jade; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(s.rawX, s.rawY, 6, 0, full); ctx.stroke();
           ctx.restore();
         }
         ctx.translate(s.tx, s.ty);
         ctx.scale(1, .71);
+        // Subtle water surface tint inside exact 165 radius
         ctx.beginPath();
         ctx.arc(0, 0, s.r, 0, full);
-        ctx.fillStyle = `rgba(153,229,219,${fillAlpha.toFixed(3)})`;
+        ctx.fillStyle = `rgba(153,229,219,${((preview ? 0.055 : 0.045) * dimFactor).toFixed(3)})`;
         ctx.fill();
-        // Dark ink backing so boundary stays legible on white ice & cloud floors
-        ctx.strokeStyle = `rgba(6,20,29,${(0.74 * dimFactor).toFixed(2)})`;
-        ctx.lineWidth = 4.6;
-        if (preview) ctx.setLineDash([14, 8]);
+        // Continuous thin outer edge with local dark ink backing for snow/cloud legibility
+        ctx.strokeStyle = `rgba(6,20,29,${((brightFloor ? 0.72 : 0.48) * dimFactor).toFixed(2)})`;
+        ctx.lineWidth = hc ? 4.4 : 3.2;
         ctx.stroke();
         ctx.strokeStyle = jade;
-        ctx.globalAlpha = (preview ? 0.92 : 0.72) * dimFactor;
-        ctx.lineWidth = 2.0;
+        ctx.globalAlpha = (preview ? (hc ? 0.92 : 0.64) : 0.48) * dimFactor;
+        ctx.lineWidth = hc ? 2.2 : 1.5;
         ctx.stroke();
-        ctx.setLineDash([]);
-        // Cardinal inward pull chevrons (v ^ < >) & crisp center +
-        const chevR = s.r - 14;
-        ctx.lineWidth = 1.9;
-        ctx.strokeStyle = jade;
-        for (let i = 0; i < 4; i++) {
-          const a = i * Math.PI * 0.5;
-          ctx.save();
-          ctx.rotate(a);
+        // 3 flowing concentric swirl arcs strictly inside the pool showing inward pull
+        const spin = still ? 0 : nowSec * 1.15;
+        ctx.lineCap = "round";
+        for (let i = 0; i < 3; i++) {
+          const a0 = spin + i * (full / 3);
+          const rr = s.r * (0.86 - i * 0.07);
           ctx.beginPath();
-          ctx.moveTo(chevR + 6, -6);
-          ctx.lineTo(chevR - 3, 0);
-          ctx.lineTo(chevR + 6, 6);
+          ctx.arc(0, 0, rr, a0, a0 + 1.05);
+          ctx.strokeStyle = `rgba(6,20,29,${((brightFloor ? 0.56 : 0.34) * dimFactor).toFixed(2)})`;
+          ctx.lineWidth = 3.2;
           ctx.stroke();
-          ctx.restore();
+          ctx.strokeStyle = i === 0 ? ivory : jade;
+          ctx.globalAlpha = (preview ? 0.72 : 0.55) * dimFactor;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
         }
+        // Subtle center drop ripple (no mechanical crosshair)
         if (preview) {
-          ctx.beginPath();
-          ctx.moveTo(-7, 0); ctx.lineTo(7, 0);
-          ctx.moveTo(0, -7); ctx.lineTo(0, 7);
-          ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, 12, 0, full);
+          ctx.strokeStyle = `rgba(6,20,29,${(0.55 * dimFactor).toFixed(2)})`; ctx.lineWidth = 3.0; ctx.stroke();
+          ctx.strokeStyle = ivory; ctx.globalAlpha = 0.85 * dimFactor; ctx.lineWidth = 1.4; ctx.stroke();
         }
       } else {
-        // Crane 520 x 200 parallel corridor (non-tapering sides)
+        // Crane 520 x 200 parallel corridor (v65-aim.webp):
+        // Exact non-tapering real bounds P + t*u +/- 100*n (t in 0..520), zero CAD dashes / corner hooks / 4 chevrons!
         ctx.translate(s.x, s.y);
         ctx.rotate(s.angle);
         if (preview) {
-          // Aim preview ONLY: crisp parallel broken-brush side rails + end-cap corner hooks + directional chevrons (> > > >)
-          // Zero solid opaque rectangle; legible on both dark Qinglan rainfloor and bright ice/cloud arenas.
           const d = s.distance, r = s.r;
-          const hookLen = 22;
           ctx.lineCap = "round";
-          // Broken-brush top & bottom parallel rails (exact constant half-width = 100)
-          const strokeRails = (col, lw, a) => {
-            ctx.save();
-            ctx.strokeStyle = col;
-            ctx.lineWidth = lw;
-            ctx.globalAlpha = a;
-            ctx.setLineDash([34, 18]);
+          // 1. Subtle continuous outer edge thread along exact y = +/- 100 (ink-backed on bright arenas & HC)
+          const edgeBackAlpha = (brightFloor ? 0.62 : 0.32) * dimFactor;
+          const edgeLineAlpha = (hc ? 0.82 : brightFloor ? 0.58 : 0.38) * dimFactor;
+          for (const sgn of [-1, 1]) {
+            const ey = sgn * r;
             ctx.beginPath();
-            ctx.moveTo(18, -r); ctx.lineTo(d - 6, -r);
-            ctx.moveTo(18, r);  ctx.lineTo(d - 6, r);
+            ctx.moveTo(22, ey);
+            ctx.lineTo(d - 14, ey);
+            ctx.strokeStyle = `rgba(6,20,29,${edgeBackAlpha.toFixed(2)})`;
+            ctx.lineWidth = hc ? 4.2 : 2.8;
             ctx.stroke();
-            ctx.setLineDash([]);
-            // End-cap corner hooks at real reach = 520
-            ctx.beginPath();
-            ctx.moveTo(d - hookLen, -r); ctx.lineTo(d, -r); ctx.lineTo(d, -r + hookLen);
-            ctx.moveTo(d - hookLen, r);  ctx.lineTo(d, r);  ctx.lineTo(d, r - hookLen);
+            ctx.strokeStyle = jade;
+            ctx.globalAlpha = edgeLineAlpha;
+            ctx.lineWidth = hc ? 2.0 : 1.15;
             ctx.stroke();
-            ctx.restore();
-          };
-          strokeRails("rgba(6,20,29,0.78)", 4.6, dimFactor);
-          strokeRails(jade, 2.0, 0.92 * dimFactor);
-
-          // 4 subtle center directional chevrons (> > > >)
-          for (let i = 1; i <= 4; i++) {
-            const cx = i * d / 5;
-            ctx.beginPath();
-            ctx.moveTo(cx - 7, -9); ctx.lineTo(cx + 5, 0); ctx.lineTo(cx - 7, 9);
-            ctx.strokeStyle = "rgba(6,20,29,0.72)"; ctx.lineWidth = 4.0; ctx.globalAlpha = dimFactor; ctx.stroke();
-            ctx.strokeStyle = jade; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.85 * dimFactor; ctx.stroke();
           }
+
+          // 2. Two-to-three staggered unequal flowing wind/water filaments strictly INSIDE the +/-100 boundary
+          const flowShift = still ? 0 : (nowSec * 92) % 160;
+          const ribbons = [
+            { sgn: -1, yIn: 10, x0: 36, len: 138, bow: 5, col: jade, a: 0.56 },
+            { sgn: -1, yIn: 24, x0: 218, len: 162, bow: -6, col: ivory, a: 0.42 },
+            { sgn: -1, yIn: 12, x0: 392, len: 86, bow: 4, col: jade, a: 0.52 },
+            { sgn:  1, yIn: 14, x0: 62, len: 152, bow: -5, col: jade, a: 0.54 },
+            { sgn:  1, yIn: 26, x0: 248, len: 128, bow: 6, col: ivory, a: 0.40 },
+            { sgn:  1, yIn: 11, x0: 398, len: 82, bow: -4, col: jade, a: 0.50 }
+          ];
+          for (let i = 0; i < ribbons.length; i++) {
+            const rb = ribbons[i];
+            const shift = still ? 0 : ((flowShift + i * 37) % 120) - 40;
+            const xStart = Math.max(24, Math.min(d - 52, rb.x0 + shift * 0.42));
+            const xEnd = Math.min(d - 18, xStart + rb.len);
+            if (xEnd - xStart < 24) continue;
+            const yBase = rb.sgn * (r - rb.yIn);
+            const xm = (xStart + xEnd) * 0.5;
+            const ym = yBase + rb.bow;
+            ctx.beginPath();
+            ctx.moveTo(xStart, yBase);
+            ctx.quadraticCurveTo(xm, ym, xEnd, yBase - rb.sgn * 2);
+            if (brightFloor) {
+              ctx.strokeStyle = `rgba(6,20,29,${(0.42 * dimFactor).toFixed(2)})`;
+              ctx.lineWidth = 3.0;
+              ctx.globalAlpha = 1;
+              ctx.stroke();
+            }
+            ctx.strokeStyle = rb.col;
+            ctx.globalAlpha = rb.a * dimFactor * (hc ? 1.25 : 1);
+            ctx.lineWidth = hc ? 1.8 : 1.35;
+            ctx.stroke();
+          }
+
+          // 3. Single forward-converging feather-tip crest at exact reach = 520 (replaces right-angle brackets & 4 arrows!)
+          ctx.globalAlpha = 1;
+          for (const sgn of [-1, 1]) {
+            // Outer swept feather curve converging to exact limit (d, 0)
+            ctx.beginPath();
+            ctx.moveTo(d - 54, sgn * 48);
+            ctx.quadraticCurveTo(d - 16, sgn * 28, d - 2, 0);
+            ctx.strokeStyle = `rgba(6,20,29,${((brightFloor ? 0.78 : 0.58) * dimFactor).toFixed(2)})`;
+            ctx.lineWidth = hc ? 4.8 : 3.6;
+            ctx.stroke();
+            ctx.strokeStyle = jade;
+            ctx.globalAlpha = (hc ? 0.96 : 0.84) * dimFactor;
+            ctx.lineWidth = hc ? 2.2 : 1.65;
+            ctx.stroke();
+            // Inner delicate golden feather rib
+            ctx.beginPath();
+            ctx.moveTo(d - 34, sgn * 24);
+            ctx.quadraticCurveTo(d - 14, sgn * 13, d - 2, 0);
+            ctx.strokeStyle = ivory;
+            ctx.globalAlpha = (hc ? 0.92 : 0.72) * dimFactor;
+            ctx.lineWidth = 1.25;
+            ctx.stroke();
+          }
+          // Crisp jade-gold tip diamond right at x = 520
+          ctx.save();
+          ctx.translate(d, 0);
+          ctx.fillStyle = "rgba(6,20,29,0.85)";
+          ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(0, -5.5); ctx.lineTo(-7, 0); ctx.lineTo(0, 5.5); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = ivory;
+          ctx.globalAlpha = 0.95 * dimFactor;
+          ctx.beginPath(); ctx.moveTo(4.6, 0); ctx.lineTo(0, -3.4); ctx.lineTo(-4.6, 0); ctx.lineTo(0, 3.4); ctx.closePath(); ctx.fill();
+          ctx.restore();
         } else {
           // Post-cast: NO full-length corridor rectangle or flat horizontal progress bars!
           // Express real sweep span exclusively via transient ground-skimming feather-shear wakes at live front & rear wing positions.
@@ -504,27 +565,26 @@
       if (dist < 16) return;
       const ang = Math.atan2(dy, dx);
       ctx.save();
-      // Dashed return path line from live crane position to player's live position
+      ctx.lineCap = "round";
+      // Sleek calligraphy golden wind thread from live crane position to player's live position
       ctx.beginPath();
       ctx.moveTo(pos.x, pos.y);
       ctx.lineTo(p.x, p.y);
-      ctx.strokeStyle = `rgba(6,20,29,${(0.75 * dimFactor).toFixed(2)})`;
-      ctx.lineWidth = 4.6;
-      ctx.setLineDash([12, 8]);
+      ctx.strokeStyle = `rgba(6,20,29,${(0.58 * dimFactor).toFixed(2)})`;
+      ctx.lineWidth = 3.8;
       ctx.stroke();
       ctx.strokeStyle = "#ffdf8d";
-      ctx.globalAlpha = 0.92 * dimFactor;
-      ctx.lineWidth = 2.2;
+      ctx.globalAlpha = 0.78 * dimFactor;
+      ctx.lineWidth = 1.65;
       ctx.stroke();
-      ctx.setLineDash([]);
-      // Midpoint directional arrow pointing back to player
-      const mx = pos.x + dx * 0.55, my = pos.y + dy * 0.55;
+      // Refined swept golden return crest at midpoint
+      const mx = pos.x + dx * 0.56, my = pos.y + dy * 0.56;
       ctx.translate(mx, my);
       ctx.rotate(ang);
       ctx.beginPath();
-      ctx.moveTo(-11, -8); ctx.lineTo(4, 0); ctx.lineTo(-11, 8);
-      ctx.strokeStyle = "#06141d"; ctx.lineWidth = 4.4; ctx.stroke();
-      ctx.strokeStyle = "#fff5d6"; ctx.lineWidth = 2.2; ctx.stroke();
+      ctx.moveTo(-14, -9); ctx.quadraticCurveTo(-4, -4, 5, 0); ctx.quadraticCurveTo(-4, 4, -14, 9);
+      ctx.strokeStyle = "rgba(6,20,29,0.72)"; ctx.lineWidth = 4.0; ctx.stroke();
+      ctx.strokeStyle = "#fff5d6"; ctx.lineWidth = 1.8; ctx.stroke();
       ctx.restore();
 
       // Highlight enemies along the live return corridor (tolerance 65 + e.r)
@@ -534,25 +594,14 @@
         const u = clamp01(((e.x - pos.x) * dx + (e.y - pos.y) * dy) / (dist * dist));
         if (Math.hypot(e.x - pos.x - dx * u, e.y - pos.y - dy * u) <= 65 + (e.r || 16)) hitList.push(e);
       }
-      drawTargetArcs(hitList, "#ffdf8d");
+      drawTargetArcs(hitList, "#ffdf8d", pos.x, pos.y);
     }
 
     function floor(dangerWeight = 0) {
       if (photoMode.active) return;
-      const dim = 1 - Math.min(0.55, dangerWeight * 0.55);
+      const dim = 1 - Math.min(0.65, dangerWeight * 0.65);
       const reply = windowLeft();
-      // Hide foot reply gold arc when enemy danger overlaps (icon timer stays visible in bottom-right!)
-      if (reply > 0 && dangerWeight < 0.35) {
-        const p = arena.player;
-        pigment.place(p.x, p.y + 30, 0, dim);
-        ctx.scale(1, .52);
-        // Dark ink backing arc
-        ctx.lineWidth = 6.2; ctx.strokeStyle = "rgba(6,20,29,0.78)";
-        ctx.beginPath(); ctx.arc(0, 0, 46, -Math.PI * .5, -Math.PI * .5 + full * reply); ctx.stroke();
-        ctx.lineWidth = 3.2; ctx.strokeStyle = "#ffe38f";
-        ctx.beginPath(); ctx.arc(0, 0, 46, -Math.PI * .5, -Math.PI * .5 + full * reply); ctx.stroke();
-        ctx.restore();
-      }
+      // Foot reply ring removed per V6.6 clarity spec: reply duration stays exclusively on #crest-dock!
       // Live crane return trajectory preview while follow-up window is open
       if (reply > 0 && spell && spell.k === "crane" && stage === arena.stageEpoch) {
         drawReturnPreview(spell, arena.player, dim);
@@ -561,7 +610,7 @@
         const dest = destination(false);
         target(dest, true, dim);
         if (typeof combatIntent !== "undefined") {
-          drawTargetArcs(combatIntent.spiritPreviewTargets(dest), "#99e5db");
+          drawTargetArcs(combatIntent.spiritPreviewTargets(dest), "#99e5db", dest.x, dest.y);
         }
         return;
       }

@@ -19,8 +19,8 @@ from collections import deque
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ASSETS_IFACE = REPO_ROOT / "src/assets/interface"
 ASSETS_ACTORS = REPO_ROOT / "src/assets/actors"
-SCRATCH_DIR = Path("/Users/gordon/.gemini/antigravity/brain/d7698488-cae8-4db2-8f24-ff8094573747/scratch")
-SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
+DEFAULT_WORK_DIR = REPO_ROOT / "output/v65-motion-work"
+SCRATCH_DIR = DEFAULT_WORK_DIR
 
 
 def flood_exterior_dark(rgb: np.ndarray, bg_thresh: float = 16.0) -> np.ndarray:
@@ -359,10 +359,18 @@ def cut_chroma_pose(src_path: Path, out_path: Path, target_h: int = 620, chroma_
 
 
 def main():
+    global SCRATCH_DIR
     parser = argparse.ArgumentParser()
+    parser.add_argument("--work-dir", type=str, default=str(DEFAULT_WORK_DIR), help="Working/QA output directory (defaults to project-relative output/v65-motion-work)")
     parser.add_argument("--spirits", action="store_true", help="Separate spirit_crane/carp/dragon into true RGBA + glow")
-    parser.add_argument("--poses-json", type=str, default="", help="JSON mapping pose_key -> source image path")
+    parser.add_argument("--poses-json", type=str, default="", help="JSON mapping pose_key -> source image path & metadata")
+    parser.add_argument("--sheet-out", type=str, default="", help="Optional path to save WebP/PNG calibrated keyframe contact sheet")
+    parser.add_argument("--sheet-from-assets", type=str, default="", help="Render calibrated contact sheet directly from packed src/assets/actors/*.webp using an anchors recipe JSON (portable across any machine)")
     args = parser.parse_args()
+    SCRATCH_DIR = Path(args.work_dir)
+    if not SCRATCH_DIR.is_absolute():
+        SCRATCH_DIR = (REPO_ROOT / SCRATCH_DIR).resolve()
+    SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
 
     if args.spirits:
         # Back up original black-backed RGB spirits once into scratch so re-runs are 100% deterministic!
@@ -393,56 +401,96 @@ def main():
         build_spirit_qa_sheet(results)
 
     if args.poses_json:
-        spec = json.loads(Path(args.poses_json).read_text("utf8"))
+        spec_path = Path(args.poses_json)
+        if not spec_path.is_absolute():
+            spec_path = (REPO_ROOT / spec_path).resolve()
+        spec = json.loads(spec_path.read_text("utf8"))
         qa_tiles = []
         meta = {}
         for key, entry in spec.items():
             src = Path(entry["src"])
-            target_h = int(entry.get("h", 620))
+            if not src.is_absolute():
+                src = (REPO_ROOT / src).resolve()
+            target_h = int(entry.get("h", 540))
             mode = entry.get("chroma", "green")
             out_p = ASSETS_ACTORS / f"{key}.webp"
             im, foot = cut_chroma_pose(src, out_p, target_h=target_h, chroma_mode=mode)
-            qa_tiles.append((key, im, foot))
+            qa_tiles.append((key, im, foot, entry))
             meta[key] = {"w": im.width, "h": im.height, "foot": [round(foot[0], 3), round(foot[1], 3)]}
-        # Build QA sheet on dark & light ground stripes
-        cols = 4
-        rows = (len(qa_tiles) + cols - 1) // cols
-        cell_w, cell_h = 360, 420
-        sheet = Image.new("RGBA", (cols * cell_w, rows * cell_h), (20, 34, 46, 255))
-        draw = ImageDraw.Draw(sheet)
-        for idx, (key, im, foot) in enumerate(qa_tiles):
-            r_i, c_i = divmod(idx, cols)
-            x0, y0 = c_i * cell_w, r_i * cell_h
-            # Left half dark ground, right half bright ground
-            draw.rectangle([x0, y0, x0 + cell_w // 2, y0 + cell_h], fill=(12, 26, 38, 255))
-            draw.rectangle([x0 + cell_w // 2, y0, x0 + cell_w, y0 + cell_h], fill=(176, 194, 204, 255))
-            draw.line([x0, y0 + cell_h - 46, x0 + cell_w, y0 + cell_h - 46], fill=(226, 195, 147, 255), width=2)
-            sc = min((cell_w - 30) / im.width, (cell_h - 80) / im.height)
-            tw, th = round(im.width * sc), round(im.height * sc)
-            thumb = im.resize((tw, th), Image.Resampling.LANCZOS)
-            px = x0 + (cell_w - tw) // 2
-            py = y0 + (cell_h - 46) - round(th * foot[1])
-            # Draw subtle 0.2-step normalized coordinate grid over sprite box for grip calibration
-            for frac in (0.2, 0.4, 0.6, 0.8):
-                gx_l = px + round(tw * frac)
-                gy_l = py + round(th * frac)
-                draw.line([gx_l, py, gx_l, py + th], fill=(255, 255, 255, 70), width=1)
-                draw.line([px, gy_l, px + tw, gy_l], fill=(255, 255, 255, 70), width=1)
-            sheet.alpha_composite(thumb, (px, py))
-            fx = px + round(tw * foot[0])
-            fy = y0 + cell_h - 46
-            draw.ellipse([fx - 5, fy - 5, fx + 5, fy + 5], fill=(255, 80, 80, 255))
-            grip = spec[key].get("grip")
-            if grip:
-                gx = px + round(tw * grip[0])
-                gy = py + round(th * grip[1])
-                draw.ellipse([gx - 6, gy - 6, gx + 6, gy + 6], outline=(255, 230, 90, 255), width=2)
-                draw.ellipse([gx - 2, gy - 2, gx + 2, gy + 2], fill=(255, 230, 90, 255))
-            draw.text((x0 + 10, y0 + 10), f"{key} {im.width}x{im.height}", fill=(255, 245, 214, 255))
-        qa_path = SCRATCH_DIR / "qa_hero_poses_grid.png"
-        sheet.convert("RGB").save(qa_path, "PNG")
-        print(f"[QA] Wrote {qa_path}")
+        render_pose_contact_sheet(qa_tiles, Path(args.sheet_out) if args.sheet_out else (SCRATCH_DIR / "qa_hero_poses_grid.png"))
         (SCRATCH_DIR / "pose_metrics.json").write_text(json.dumps(meta, indent=2), "utf8")
+
+    if args.sheet_from_assets:
+        recipe_path = Path(args.sheet_from_assets)
+        if not recipe_path.is_absolute():
+            recipe_path = (REPO_ROOT / recipe_path).resolve()
+        recipe = json.loads(recipe_path.read_text("utf8"))
+        qa_tiles = []
+        for key, entry in recipe.get("poses", {}).items():
+            asset_p = ASSETS_ACTORS / f"{key}.webp"
+            if not asset_p.exists():
+                continue
+            im = Image.open(asset_p).convert("RGBA")
+            root = entry.get("root", entry.get("foot", [0.5, 0.98]))
+            qa_tiles.append((key, im, (root[0], root[1]), entry))
+        out_sheet = Path(args.sheet_out) if args.sheet_out else (REPO_ROOT / "docs/gallery/v66-motion-sheet.webp")
+        if not out_sheet.is_absolute():
+            out_sheet = (REPO_ROOT / out_sheet).resolve()
+        render_pose_contact_sheet(qa_tiles, out_sheet)
+
+
+def render_pose_contact_sheet(qa_tiles, qa_path: Path):
+    if not qa_tiles:
+        return
+    cols = 4
+    rows = (len(qa_tiles) + cols - 1) // cols
+    cell_w, cell_h = 360, 420
+    sheet = Image.new("RGBA", (cols * cell_w, rows * cell_h), (20, 34, 46, 255))
+    draw = ImageDraw.Draw(sheet)
+    for idx, (key, im, foot, entry) in enumerate(qa_tiles):
+        r_i, c_i = divmod(idx, cols)
+        x0, y0 = c_i * cell_w, r_i * cell_h
+        draw.rectangle([x0, y0, x0 + cell_w // 2, y0 + cell_h], fill=(12, 26, 38, 255))
+        draw.rectangle([x0 + cell_w // 2, y0, x0 + cell_w, y0 + cell_h], fill=(176, 194, 204, 255))
+        draw.line([x0, y0 + cell_h - 46, x0 + cell_w, y0 + cell_h - 46], fill=(226, 195, 147, 255), width=2)
+        sc = min((cell_w - 30) / im.width, (cell_h - 80) / im.height)
+        tw, th = round(im.width * sc), round(im.height * sc)
+        thumb = im.resize((tw, th), Image.Resampling.LANCZOS)
+        px = x0 + (cell_w - tw) // 2
+        py = y0 + (cell_h - 46) - round(th * foot[1])
+        for frac in (0.2, 0.4, 0.6, 0.8):
+            gx_l = px + round(tw * frac)
+            gy_l = py + round(th * frac)
+            draw.line([gx_l, py, gx_l, py + th], fill=(255, 255, 255, 70), width=1)
+            draw.line([px, gy_l, px + tw, gy_l], fill=(255, 255, 255, 70), width=1)
+        sheet.alpha_composite(thumb, (px, py))
+        # Plot root (gold diamond), leftSole & rightSole (red), shoulder->elbow->wrist->fingertip chain (cyan), grip (yellow)
+        root_pt = entry.get("root", foot)
+        rx, ry = px + round(tw * root_pt[0]), py + round(th * root_pt[1])
+        draw.polygon([(rx, ry - 6), (rx + 6, ry), (rx, ry + 6), (rx - 6, ry)], fill=(255, 216, 101, 255))
+        for sk in ("leftSole", "rightSole"):
+            sp = entry.get(sk)
+            if sp:
+                sx_p, sy_p = px + round(tw * sp[0]), py + round(th * sp[1])
+                draw.ellipse([sx_p - 4, sy_p - 4, sx_p + 4, sy_p + 4], fill=(255, 92, 92, 255))
+        chain_pts = [entry.get(k) for k in ("shoulder", "elbow", "wrist", "fingertip") if entry.get(k)]
+        if len(chain_pts) >= 2:
+            xy = [(px + round(tw * p[0]), py + round(th * p[1])) for p in chain_pts]
+            draw.line(xy, fill=(112, 255, 230, 230), width=2)
+            for cx, cy in xy:
+                draw.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=(112, 255, 230, 255))
+        grip = entry.get("grip")
+        if grip:
+            gx, gy = px + round(tw * grip[0]), py + round(th * grip[1])
+            draw.ellipse([gx - 6, gy - 6, gx + 6, gy + 6], outline=(255, 230, 90, 255), width=2)
+        tag = entry.get("label", key.replace("actor_player_", ""))
+        draw.text((x0 + 10, y0 + 10), f"{tag} ({im.width}x{im.height})", fill=(255, 245, 214, 255))
+    qa_path.parent.mkdir(parents=True, exist_ok=True)
+    if qa_path.suffix.lower() == ".webp":
+        sheet.convert("RGB").save(qa_path, "WEBP", quality=88, method=5)
+    else:
+        sheet.convert("RGB").save(qa_path, "PNG")
+    print(f"[QA] Wrote {qa_path}")
 
 
 if __name__ == "__main__":

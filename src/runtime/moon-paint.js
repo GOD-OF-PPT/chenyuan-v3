@@ -193,54 +193,68 @@
       ctx.restore();
     }
 
-    // 青鸾引风: crisp 0-0.19s forward-hand anticipation -> exact 0.19s front wing sweep -> 0.40s rear golden wing -> live return
-    // Directly consumes rainSpirits.travel() so wing root, visual silhouette, and collision segment stay locked in phase (0ms desync!).
+    // 青鸾引风: continuous two-layer launch (Layer 1 fingertip wind-stream + Layer 2 monotonic crane body).
+    // Solves the 0.19s 68px->11px backward jump while keeping real sweep collision locked to rainSpirits.travel() at 0.19s!
     function bird(s, still, low) {
       const age = s.age;
       const f = clamp(age / .11) * clamp((1.12 - age) / .28);
       if (f <= 0) return;
       const b = s.angle, ux = cos(b), uy = sin(b), side = ux < 0 ? -1 : 1;
 
-      // 0 - 0.19s: Hand-front wind gather & emerging wingtip ahead of forearm (never covers player face!)
-      if (age < .19) {
-        const p0 = clamp(age / .19);
-        const handDist = 30 + 26 * p0;
-        const hx = s.x + ux * handDist;
-        const hy = s.y + uy * handDist * 0.72 - 30;
-        const r0 = 56 + 44 * p0;
-        plate("vfx_crane_wing_gust", hx + ux * 16 * p0, hy + 4, r0 * 2.1, r0 * 1.12, b, 0.72 * p0, "source-over", false);
-        spiritPlate("spirit_crane", hx + ux * 12 * p0, hy - 14 * p0, 126 + 98 * p0, 86 + 66 * p0,
-          still ? 0 : sin(2 * b) * .10 - .05 * side, 0.88 * p0, side < 0, 0.30, low);
-        return;
-      }
-
-      const dist = rainSpirits.travel(s, age);
+      // Monotonic continuous forward distance across the 0.19s transition (0 -> 6px -> 14.8px -> ... -> 520px, ZERO backward snap!)
+      // Real simulation damage in rain-spirits.js stays locked strictly at travel(s, age) starting at 0.19s.
+      const p0 = clamp(age / .19);
+      const rawDist = age < .19 ? 0 : rainSpirits.travel(s, age);
+      const dist = age < .19
+        ? 6 * p0 * p0
+        : rawDist + 6 * (1 - clamp(rawDist / 36));
       const v = clamp(dist / Math.max(1, s.distance));
       const x = s.x + ux * dist;
       const y = s.y + uy * dist;
-      const arcLift = still ? 26 : (34 + Math.sin(v * Math.PI) * 32);
+      const arcLift = still ? 28 : (age < .19 ? (26 + 8 * p0) : (34 + Math.sin(v * Math.PI) * 32));
       const belly = y - arcLift;
 
-      // Painted crane wind-blade gale sweeping at the exact leading collision edge
-      const gustAlpha = f * clamp(1.28 - v * 0.62);
-      plate("vfx_crane_wing_gust", x - ux * 42, belly + 8, 295, 174, b, gustAlpha * 0.94, "source-over", false);
-      if (!low && !still) {
-        plate("vfx_crane_wing_gust", x - ux * 28, belly + 6, 255, 146, b, gustAlpha * 0.34, "lighter", false);
-        // Trailing jade & ivory feathers (restrained count, zero clutter)
-        for (let n = 0; n < 6; n++) {
-          const sign = n % 2 === 0 ? 1 : -1;
-          const lag = 28 + n * 24;
-          const fx = x - ux * lag - uy * sign * (20 + n * 7);
-          const fy = belly - uy * lag * .58 + ux * sign * (15 + n * 5);
-          shard(fx, fy, b + sign * 0.18, 11 + (n % 3) * 3, n % 3 ? "azure" : "ivory", f * 0.70 * (1 - n / 8));
+      // Layer 1 (0 - 0.26s): Fingertip wind-jet anchored to live hero fingertip -> bridging forward into emerging crane crest
+      if (age < .26) {
+        const liveTip = (typeof actorMotion !== "undefined" && actorMotion.lastHeroSample && actorMotion.lastHeroSample.fingertipWorld)
+          ? actorMotion.lastHeroSample.fingertipWorld
+          : s.originFinger;
+        const fx0 = liveTip ? liveTip.x : (s.x + ux * 28);
+        const fy0 = liveTip ? liveTip.y : (s.y - 36 + uy * 14);
+        const jetAlpha = clamp(age / .05) * clamp((.26 - age) / .11);
+        const tipX = x + ux * (22 + 28 * p0);
+        const tipY = belly + uy * (12 + 14 * p0);
+        silk(fx0, fy0, tipX, tipY, 16 + 10 * p0, "azure", jetAlpha * 0.72, true);
+        glow(fx0, fy0, 16 + 10 * p0, "ivory", jetAlpha * 0.56);
+        if (!low && !still) {
+          shard(fx0 + ux * 16, fy0 + uy * 10, b, 12 * (1 - age * 2.5), "ivory", jetAlpha * 0.82);
         }
       }
 
-      // True-RGBA crane body anchored to live sweep progress (zero black box on dark or bright ground!)
-      const craneW = 266 + (still ? 0 : 72 * Math.sin(v * Math.PI));
-      const craneH = 182 + (still ? 0 : 48 * Math.sin(v * Math.PI));
-      spiritPlate("spirit_crane", x, belly, craneW, craneH,
-        still ? 0 : sin(2 * b) * .15 - .07 * side, f * 0.98, side < 0, 0.34, low);
+      // Layer 2: Continuous unfurling crane body & leading wind-blade sweep
+      const unfurl = age < .19 ? lift(p0) : 1;
+      const gustAlpha = f * (age < .19 ? (0.35 + 0.59 * unfurl) : clamp(1.28 - v * 0.62));
+      const gustW = age < .19 ? (140 + 155 * unfurl) : 295;
+      const gustH = age < .19 ? (84 + 90 * unfurl) : 174;
+      plate("vfx_crane_wing_gust", x - ux * (14 + 28 * unfurl), belly + 6, gustW, gustH, b, gustAlpha * 0.92, "source-over", false);
+      if (!low && !still && age >= .12) {
+        const wakeBoost = clamp((age - .12) / .10);
+        plate("vfx_crane_wing_gust", x - ux * 28, belly + 6, 255 * (0.65 + 0.35 * wakeBoost), 146 * (0.65 + 0.35 * wakeBoost), b, gustAlpha * 0.32 * wakeBoost, "lighter", false);
+        for (let n = 0; n < 5; n++) {
+          const sign = n % 2 === 0 ? 1 : -1;
+          const lag = 26 + n * 24;
+          const fx = x - ux * lag - uy * sign * (20 + n * 7);
+          const fy = belly - uy * lag * .58 + ux * sign * (15 + n * 5);
+          shard(fx, fy, b + sign * 0.18, 10 + (n % 3) * 3, n % 3 ? "azure" : "ivory", f * wakeBoost * 0.68 * (1 - n / 7));
+        }
+      }
+
+      // True-RGBA crane silhouette (continuous size & angle across 0.19s boundary, zero pop!)
+      const craneW = age < .19 ? (142 + 124 * unfurl) : (266 + (still ? 0 : 72 * Math.sin(v * Math.PI)));
+      const craneH = age < .19 ? (98 + 84 * unfurl) : (182 + (still ? 0 : 48 * Math.sin(v * Math.PI)));
+      const craneTilt = still ? 0 : (sin(2 * b) * (.08 + .07 * unfurl) - (.04 + .03 * unfurl) * side);
+      const craneAlpha = age < .19 ? (0.42 + 0.56 * unfurl) * f : f * 0.98;
+      spiritPlate("spirit_crane", x, belly, craneW, craneH, craneTilt, craneAlpha, side < 0, 0.32, low);
 
       // 0.40 - 0.89s: Distinct 0.21s-delayed rear golden wing echo using exact travel(s, age - 0.21)
       const rearDist = rainSpirits.travel(s, age - .21);

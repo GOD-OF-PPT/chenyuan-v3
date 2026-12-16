@@ -131,10 +131,12 @@ const v65HeroKeyframeKeys = [
   "actor_player_twin_cross", "actor_player_thrust_lunge", "actor_player_slash_draw",
   "actor_player_spin_wheel", "actor_player_heavy_cleave", "actor_player_spirit_cast",
   "actor_player_spirit_recast", "actor_player_parry_guard",
+  "actor_player_gather_wrist", "actor_player_charge_coil", "actor_player_recover_elbow",
+  "actor_player_settle_poise", "actor_player_slash_follow", "actor_player_step_stride",
 ];
 for (const key of v65HeroKeyframeKeys) {
   PROVENANCE_OVERRIDES[key] = {
-    origin: "V6.5 · Gu Changqing bespoke combat keyframe sprites (chroma-cut RGBA + calibrated foot/grip anchors) · scripts/v65-spirit-motion-pack.py",
+    origin: "V6.5/V6.6 · Gu Changqing continuous combat keyframe sprites (chroma-cut RGBA + calibrated anatomical anchors) · scripts/v65-spirit-motion-pack.py & artwork/hero-motion-recipe.json",
     license: "Project artwork, no separate public licence",
   };
 }
@@ -159,6 +161,12 @@ const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "actor_player_spirit_cast",
   "actor_player_spirit_recast",
   "actor_player_parry_guard",
+  "actor_player_gather_wrist",
+  "actor_player_charge_coil",
+  "actor_player_recover_elbow",
+  "actor_player_settle_poise",
+  "actor_player_slash_follow",
+  "actor_player_step_stride",
 ]);
 
 function parseWebpHeader(buf, label = "webp") {

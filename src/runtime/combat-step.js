@@ -1250,6 +1250,8 @@
         p.bob += dt * 3.2;
       }
     }
+    p.isMoving = moving;
+    p.moveDirX = moveDirX;
     p.lean += ((moving ? moveDirX * 0.11 : 0) - p.lean) * 0.22;
     p.animT = (p.animT || 0) + dt;
     if ((p.hitFlash || 0) > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
@@ -1262,8 +1264,8 @@
     } else if (p.dashTimer > 0) {
       if (p.animState !== "dodge") setPlayerAnimState("dodge", 0.24);
     } else {
-      const timelineActive = typeof playerAction !== "undefined" && Boolean(playerAction.current);
-      const timedActive = timelineActive || (["light1", "light2", "light3", "light4", "slash", "heavy", "dodge", "hit"].includes(p.animState) && p.animT < (p.animDur || 0.24));
+      const timelineBusy = typeof playerAction !== "undefined" && playerAction.isOccupyingBody();
+      const timedActive = timelineBusy || (!moving && ["light1", "light2", "light3", "light4", "slash", "heavy", "dodge", "hit"].includes(p.animState) && p.animT < (p.animDur || 0.24));
       if (!timedActive) {
         const nextBase = moving ? "run" : "idle";
         if (p.animState !== nextBase) {
@@ -1397,20 +1399,40 @@
         if (sw.ringHitCd > 0) sw.ringHitCd -= dt;
 
         if (sw.state === "volley") {
+          sw.zDepth = 1;
           sw.x += sw.vx; sw.y += sw.vy;
           sw.timer -= dt;
           if (sw.timer <= 0) { sw.state = "orbit"; sw.timer = 0.24; }
         } else if (chargingVolley) {
           const aimAng = Math.atan2(pointer.y - p.y, pointer.x - p.x);
-          const arcOff = totalSw > 1 ? ((idx / (totalSw - 1)) - 0.5) * 1.4 : 0;
-          const hx = p.x - Math.cos(aimAng + arcOff) * 44;
-          const hy = p.y - 16 - Math.sin(aimAng + arcOff) * 34;
-          sw.x += (hx - sw.x) * 0.35;
-          sw.y += (hy - sw.y) * 0.35;
+          const spiritHolding = Boolean(duelControl.spiritAimed && rainSpirits.ready());
+          const backDir = -(Math.cos(aimAng) >= 0 ? 1 : -1);
+          const frac = totalSw > 1 ? ((idx / (totalSw - 1)) - 0.5) : 0;
+          if (spiritHolding) {
+            // Spirit aim: tuck idle swords cleanly into a poised crescent BEHIND Gu Changqing's back (zero face/hand/boot overlap!)
+            sw.zDepth = -1;
+            const hx = p.x + backDir * (44 + Math.abs(frac) * 18);
+            const hy = p.y - 46 + frac * 42;
+            sw.restAng = backDir < 0 ? (Math.PI - 0.34 - frac * 0.32) : (0.34 + frac * 0.32);
+            sw.x += (hx - sw.x) * 0.28;
+            sw.y += (hy - sw.y) * 0.28;
+          } else {
+            // Volley charge (0.25-0.58s): fan behind casting shoulder aligned with volley aim, well above boots
+            sw.zDepth = -0.65;
+            const arcOff = frac * 1.25;
+            const hx = p.x - Math.cos(aimAng + arcOff) * 46;
+            const hy = p.y - 38 - Math.sin(aimAng + arcOff) * 26;
+            sw.restAng = aimAng;
+            sw.x += (hx - sw.x) * 0.34;
+            sw.y += (hy - sw.y) * 0.34;
+          }
         } else if (curStance === "ring") {
+          // Physical intercept stance: visual position MUST stay 100% identical to real projectile/enemy collision coordinates!
+          const ringPhase = sw.angle + (idx * Math.PI * 2) / totalSw;
+          sw.zDepth = Math.sin(ringPhase);
           const ringR = 82;
-          const rx = p.x + Math.cos(sw.angle + (idx * Math.PI * 2) / totalSw) * ringR;
-          const ry = p.y - 6 + Math.sin(sw.angle + (idx * Math.PI * 2) / totalSw) * (ringR * 0.62);
+          const rx = p.x + Math.cos(ringPhase) * ringR;
+          const ry = p.y - 6 + Math.sin(ringPhase) * (ringR * 0.62);
           sw.x += (rx - sw.x) * 0.48;
           sw.y += (ry - sw.y) * 0.48;
 
@@ -1451,13 +1473,17 @@
             arena.currentDmgBucket = prevSwB;
           }
         } else if (sw.state === "orbit") {
+          // Hunt idle formation: lift cleanly above waist & behind back (p.y - 46 +/- 18 -> >= 62px above boots at p.y + 34!)
           const phase = sw.angle + (idx * Math.PI * 2) / totalSw;
-          sw.zDepth = Math.sin(phase);
-          const orbitR = 56 + (idx % 2) * 13;
-          const homeX = p.x + Math.cos(phase) * orbitR;
-          const homeY = p.y - 6 + Math.sin(phase) * (orbitR * 0.52);
-          sw.x += (homeX - sw.x) * 0.26;
-          sw.y += (homeY - sw.y) * 0.26;
+          const sinP = Math.sin(phase);
+          const backDir = -(p.facing || 1);
+          sw.zDepth = sinP - 0.34;
+          const orbitX = 46 + (idx % 2) * 14;
+          const homeX = p.x + backDir * 18 + Math.cos(phase) * orbitX;
+          const homeY = p.y - 46 + sinP * 18;
+          sw.restAng = backDir < 0 ? (Math.PI - 0.28) : 0.28;
+          sw.x += (homeX - sw.x) * 0.24;
+          sw.y += (homeY - sw.y) * 0.24;
           // Single slow probing sword every ~2.2s to seed sword marks; bulk sword launches come from active player LMB/RMB!
           if (!dojoIdle && !probeDispatchedThisFrame && (arena.autoProbeCd || 0) <= 0) {
             let best = null, bestDist = 290;

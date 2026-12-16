@@ -557,32 +557,9 @@
       }
 
       if (photoMode.active || arena.cloudFlight?.active || arena.bladeClash) return;
-      const p = arena.player;
-      const held = duelControl.heldSeconds;
-      // Clean thin charge gauge with distinct 0.25s (齐射) and 0.58s (唤灵) notches
-      if (held > .075) {
-        const spiritCan = rainSpirits.ready();
-        const maxT = spiritCan ? rainSpirits.threshold : duelControl.chargeSec;
-        const f = clamp(held / maxT);
-        const s = duelControl.spiritAimed;
-        const barW = 92, x0 = p.x - barW / 2, y0 = p.y + 46;
-        line(x0 - 2, y0, x0 + barW + 2, y0, 7, "#06141d", 0.88);
-        line(x0, y0, x0 + barW * f, y0, 3.2, s ? "ivory" : (held >= duelControl.chargeSec ? "#99e5db" : "azure"), 0.96);
-        if (spiritCan) {
-          // Notch at 0.25s volley threshold
-          const nx = x0 + barW * (duelControl.chargeSec / rainSpirits.threshold);
-          line(nx, y0 - 5, nx, y0 + 5, 2, "#fff5d6", 0.9);
-        }
-      } else if ((p.comboWindow || 0) > 0 && dw < 0.5) {
-        // Distinct horizontal 4-dash cadence pips under player (clearly different from vertical sword marks on enemies!)
-        const armed = duelControl.secondaryMode() === "follow";
-        for (let j = 0; j < 4; j++) {
-          const activeStep = j <= (p.comboStep || 0);
-          const sx = p.x - 24 + j * 16, sy = p.y + 46;
-          line(sx - 5, sy, sx + 5, sy, 4.4, "#06141d", activeStep ? 0.8 : 0.4);
-          line(sx - 4, sy, sx + 4, sy, 2.2, activeStep ? (armed ? "ivory" : "azure") : "#495968", activeStep ? 0.95 : 0.35);
-        }
-      }
+      // Boot-level gold charge bar & 4-step pips removed per V6.6 clarity spec:
+      // 2-tier charge readout (0.25s volley notch & 0.58s spirit fill) and combo pips now live inside
+      // existing right-click controls (#orb-recall and #blade-cue), keeping the hero's footing 100% clean!
     }
 
     // Unified Action Cue sync driven 100% by combatIntent (zero logic duplication!)
@@ -624,15 +601,34 @@
         : rightInfo.moveName;
       const dashDisplay = dashCd > 0.1 ? `调息 ${dashCd.toFixed(1)}s` : "一闪";
 
-      // Primary transient callout line (only when charging, follow-up, execute, spirit reply, or notice)
+      // Primary transient callout line & 2-tier charge readout inside existing #blade-cue & #orb-recall
+      const p = arena.player;
+      const held = duelControl.heldSeconds || 0;
+      const spiritCan = rainSpirits.ready();
+      const maxChargeT = spiritCan ? rainSpirits.threshold : duelControl.chargeSec;
+      const chargeRatio = held > 0.05 ? clamp(held / Math.max(0.05, maxChargeT)) : 0;
+      const showChargeNotch = Boolean(held > 0.05 && spiritCan);
+      const notchRatio = duelControl.chargeSec / Math.max(0.1, rainSpirits.threshold);
+      const comboAlive = Boolean(p && (p.comboWindow || 0) > 0);
+      const comboStepIdx = comboAlive ? (p.comboStep || 0) : -1;
+
+      const recBtn = document.getElementById("orb-recall");
+      if (recBtn) {
+        const tier = held >= rainSpirits.threshold && spiritCan ? "2" : held >= duelControl.chargeSec ? "1" : held > 0.05 ? "0" : "";
+        recBtn.dataset.chargeTier = tier;
+        recBtn.dataset.chargeNotch = showChargeNotch ? "1" : "0";
+        recBtn.style.setProperty("--charge-fill", chargeRatio.toFixed(3));
+        recBtn.style.setProperty("--charge-notch", notchRatio.toFixed(3));
+      }
+
       let headline = "", sub = "", tone = rightInfo.tone || "jade", progress = 1;
       if (duelControl.notice) {
         headline = "提示"; sub = duelControl.notice; tone = "red"; progress = 1;
       } else if (duelControl.charging) {
         headline = rightInfo.moveName;
-        sub = rightInfo.subLabel;
+        sub = (held >= rainSpirits.threshold && spiritCan) ? "松开唤灵" : rightInfo.subLabel;
         tone = rightInfo.tone;
-        progress = rightInfo.duration > 0 ? clamp(rightInfo.timeLeft / rightInfo.duration) : 1;
+        progress = chargeRatio;
       } else if (rightInfo.actionId === "grab_intercept" || rightInfo.actionId === "execute") {
         headline = rightInfo.moveName;
         sub = `${rightInfo.binding} · ${rightInfo.subLabel}`;
@@ -659,7 +655,8 @@
         leftInfo.binding, leftInfo.moveName,
         rightInfo.binding, rightDisplay, rightInfo.phase,
         dashKey, dashDisplay,
-        headline, sub, tone, progress.toFixed(2)
+        headline, sub, tone, progress.toFixed(2),
+        showChargeNotch ? 1 : 0, comboStepIdx
       ].join("|");
       if (sig === lastCueSig) return;
       lastCueSig = sig;
@@ -677,11 +674,23 @@
         dashSlot.textContent = dashDisplay;
         dashSlot.parentElement?.classList.toggle("cue-dim", dashCd > 0.1);
       }
+      const pipRow = document.getElementById("cue-combo-pips");
+      if (pipRow) {
+        pipRow.hidden = !comboAlive;
+        const armed = duelControl.secondaryMode() === "follow";
+        pipRow.classList.toggle("is-armed", armed);
+        const spans = pipRow.children;
+        for (let j = 0; j < spans.length; j++) {
+          spans[j].classList.toggle("on", j <= comboStepIdx);
+        }
+      }
       if (titleEl) { titleEl.textContent = headline; titleEl.hidden = !headline; }
       if (noticeEl) { noticeEl.textContent = sub; noticeEl.hidden = !sub; }
       box.dataset.tone = tone;
       box.classList.toggle("has-callout", Boolean(headline || sub));
+      box.classList.toggle("has-charge-notch", showChargeNotch);
       box.style.setProperty("--link", progress.toFixed(3));
+      box.style.setProperty("--notch", (notchRatio * 100).toFixed(1) + "%");
     }
 
     function projectile(pr) {

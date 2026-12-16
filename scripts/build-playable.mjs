@@ -43,7 +43,13 @@ const PROTECTED_RGBA_KEYS_REQUIRED = [
   "actor_player_heavy_cleave",
   "actor_player_spirit_cast",
   "actor_player_spirit_recast",
-  "actor_player_parry_guard"
+  "actor_player_parry_guard",
+  "actor_player_gather_wrist",
+  "actor_player_charge_coil",
+  "actor_player_recover_elbow",
+  "actor_player_settle_poise",
+  "actor_player_slash_follow",
+  "actor_player_step_stride"
 ];
 
 /**

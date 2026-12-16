@@ -490,13 +490,15 @@
     frameNameplates.push({ text, subText, x, y, accentCol, showSub });
   }
 
-  function drawSingleFlyingSwordWithTrail(sw, swordTint, isRing, alphaMult = 1.0, scaleMult = 1.0) {
-    artsEffects.flight(sw,swordTint,isRing,alphaMult,scaleMult);
-    const guide=sw.trail[sw.trail.length-2];
-    const a=guide?Math.atan2(sw.y-guide.y,sw.x-guide.x):sw.angle||0;
-    const skin=game?.cosmetics?.bladeSkin;
-    const c=skin==="crimson_demon"?"blood":skin==="gold_greatsword"?"ivory":pigment.tint(swordTint);
-    pigment.sabre(sw.x,sw.y,a,(sw.state==="orbit"&&!isRing?38:63)*scaleMult,c,alphaMult);
+  function drawSingleFlyingSwordWithTrail(sw, swordTint, isRing, alphaMult = 1.0, scaleMult = 1.0, suppressTrail = false) {
+    if (!suppressTrail) artsEffects.flight(sw, swordTint, isRing, alphaMult, scaleMult);
+    const guide = sw.trail[sw.trail.length - 2];
+    const dx = guide ? sw.x - guide.x : 0;
+    const dy = guide ? sw.y - guide.y : 0;
+    const a = Math.hypot(dx, dy) > 1.2 ? Math.atan2(dy, dx) : (Number.isFinite(sw.restAng) ? sw.restAng : (sw.angle || 0));
+    const skin = game?.cosmetics?.bladeSkin;
+    const c = skin === "crimson_demon" ? "blood" : skin === "gold_greatsword" ? "ivory" : pigment.tint(swordTint);
+    pigment.sabre(sw.x, sw.y, a, (sw.state === "orbit" && !isRing ? 36 : 63) * scaleMult, c, alphaMult);
   }
 
 
@@ -641,26 +643,25 @@
       ? worldArt.depthPass(artBiome, w, h, nowSec, bgPx, bgPy, degLvl)
       : null;
 
-    // 0b. V18 Real-Time Water & Polished White-Jade Planar Character Reflections (`水面/白玉台实时角色倒影`)
+    // 0b. V6.6 Unified Hero Pose Sample + Real-Time Water & Polished White-Jade Planar Character Reflections
+    // Computes ONE authoritative `frameHeroSample` used identically by reflections, shadows, hero render, and fingertip VFX!
+    let frameHeroSample = null;
+    if (game && arena.player) {
+      const pRef = arena.player;
+      const activeArt = getActivePlayableSpec().sprite;
+      const onMountRef = !!arena.mountState?.active;
+      const mountOffRef = onMountRef ? 36 : 0;
+      const liftRef = pRef.z || 0;
+      const pHitRef = pRef.hitFlash > 0 || (!rm && (pRef.hyperArmorTimer || 0) > 0 && Math.floor(nowSec * 14) % 2 === 0);
+      frameHeroSample = actorMotion.sampleHero(pRef, activeArt, pRef.y + 34 - mountOffRef - liftRef, nowSec, pHitRef, onMountRef);
+    }
     if (game && degLvl < 1) {
       const reflAlpha = (arena.sanctumMode || arena.stageIdx === 0 || arena.stageIdx === 2 || arena.stageIdx === 4) ? 0.19 : 0.12;
       ctx.save();
       const reflSkew = rm ? 0 : Math.sin(nowSec * 3.2) * 0.05;
       const pRef = arena.player;
-      const pPoseRef = computePlayerVisualPose(pRef, nowSec);
-      const activeArt=getActivePlayableSpec().sprite;
-      const reflectKey = pRef.meditating ? "char_player_seated" : activeArt!=="actor_player_battle"||arena.mountState?.active ? activeArt
-        : pRef.dashTimer>0?"actor_player_dash":(pRef.z||0)>10?"actor_player_flight":activeArt;
-      const pImg = IMG_CACHE[reflectKey];
-      if (pImg && pImg.complete) {
-        ctx.save();
-        ctx.globalAlpha = reflAlpha * Math.max(0.25, 1 - (pRef.z || 0) / 130);
-        ctx.translate(pRef.x + pPoseRef.ox, pRef.y + 36 + (pRef.z || 0) * 0.22);
-        ctx.transform((actorMotion.flip(reflectKey, pRef.facing < 0) ? -1 : 1) * pPoseRef.sx, 0, reflSkew, -0.44 * pPoseRef.sy, 0, 0);
-        const rh=pRef.meditating?83:pRef.dashTimer>0?108:141;
-        const dw = rh*pImg.naturalWidth/pImg.naturalHeight;
-        ctx.drawImage(pImg,-dw*.5,-rh,dw,rh);
-        ctx.restore();
+      if (frameHeroSample) {
+        actorMotion.drawHeroReflection(frameHeroSample, reflAlpha, reflSkew, pRef.z || 0);
       }
       for (const e of arena.enemies) {
         const eImg = IMG_CACHE["world_" + e.art] || IMG_CACHE[e.art];
@@ -678,13 +679,32 @@
       ctx.restore();
     }
 
-    // 1. Central Plaza Spirit Vein Eye
+    // 1. Central Plaza Spirit Vein Eye (on-demand only: subtle water ripple when distant, rune ONLY when near & idle/meditate-ready)
     const center = getPlazaCenter(w, h);
     const inEye = game && Math.hypot(arena.player.x - center.x, (arena.player.y - center.y) / 0.58) < 76;
-    if (game && !cutscene.active && !arena.sanctumMode && arena.enemies.length === 0) {
-      drawBaguaCircle(center.x, center.y, 68, inEye ? "#ffe28a" : "#8ce1d8", nowSec * 0.35, inEye ? 0.65 : 0.32, true);
-      if (inEye && !arena.player.meditating && !arena.drops.length && !arena.nearbyProp) {
-        drawNameplatePill("灵眼 · " + formatKeyCodeShort(keybinds.meditate.kb) + " 吐纳", "", center.x, center.y + 70);
+    const playerBusyEye = Boolean(
+      duelControl.holdingRight ||
+      (typeof playerAction !== "undefined" && playerAction.current) ||
+      (typeof rainSpirits !== "undefined" && (rainSpirits.windowLeft() > 0 || rainSpirits.current))
+    );
+    if (game && !cutscene.active && !arena.sanctumMode && arena.enemies.length === 0 && !playerBusyEye && !swordRoom.active) {
+      if (inEye) {
+        drawBaguaCircle(center.x, center.y, 58, "#ffe28a", nowSec * 0.30, 0.54, true);
+        if (!arena.player.meditating && !arena.drops.length && !arena.nearbyProp) {
+          drawNameplatePill("灵眼 · " + formatKeyCodeShort(keybinds.meditate.kb) + " 吐纳", "", center.x, center.y + 66);
+        }
+      } else {
+        // Distant empty plaza: faint water surface ripple only (zero distracting full Bagua floor seal!)
+        ctx.save();
+        ctx.translate(center.x, center.y);
+        ctx.scale(1, 0.56);
+        const rip = rm ? 0.5 : (nowSec * 0.42) % 1;
+        ctx.strokeStyle = "rgba(153, 229, 219, 0.20)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(0, 0, 18 + rip * 26, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "rgba(153, 229, 219, 0.11)";
+        ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -1634,14 +1654,15 @@
         ctx.restore();
       } else {
         const p = ac.obj;
+        const perilDimSw = dangerWeight > 0.4;
         if (!(curStance === "giant" && !chargingVolley && !stunnedBoss)) {
           for (const sw of arena.swords) {
             if (sw.state === "orbit" && (sw.zDepth ?? 1) < 0) {
-              drawSingleFlyingSwordWithTrail(sw, swordTint, curStance === "ring", 0.74, 0.90);
+              drawSingleFlyingSwordWithTrail(sw, swordTint, curStance === "ring", perilDimSw ? 0.52 : 0.70, 0.84, perilDimSw || curStance !== "ring");
             }
           }
         }
-        drawPointLight(p.x, p.y - 6, p.meditating ? 125 : 85, p.meditating ? "rgba(255, 224, 130, 0.28)" : "rgba(74, 210, 184, 0.16)");
+        drawPointLight(p.x, p.y - 6, p.meditating ? 115 : 64, p.meditating ? "rgba(255, 224, 130, 0.24)" : "rgba(74, 210, 184, 0.09)");
 
         const activeHeroSpec = getActivePlayableSpec();
         if (hasLaw(game, "void_haste") && !p.meditating && !rm) {
@@ -1657,48 +1678,26 @@
 
         const liftP = p.z || 0;
         const shadowScale = Math.max(0.45, 1 - liftP / 150);
+        const shCenterX = (frameHeroSample && frameHeroSample.leftSoleWorld && frameHeroSample.rightSoleWorld && !p.meditating)
+          ? (frameHeroSample.leftSoleWorld.x + frameHeroSample.rightSoleWorld.x) * 0.5
+          : p.x;
+        const shHalfSpan = (frameHeroSample && frameHeroSample.leftSoleWorld && frameHeroSample.rightSoleWorld && !p.meditating)
+          ? Math.max(30, Math.min(54, Math.abs(frameHeroSample.rightSoleWorld.x - frameHeroSample.leftSoleWorld.x) * 0.58 + 14))
+          : 34;
         ctx.save();
-        drawGroundedShadow(p.x, p.y + 34, 34 * shadowScale, 14 * shadowScale, 0.95 * shadowScale);
+        drawGroundedShadow(shCenterX, p.y + 34, shHalfSpan * shadowScale, 13 * shadowScale, 0.94 * shadowScale);
         if (liftP > 8) {
-          ctx.strokeStyle = "rgba(128, 236, 255, 0.55)";
+          ctx.strokeStyle = "rgba(128, 236, 255, 0.52)";
           ctx.setLineDash([4, 4]);
           ctx.lineWidth = 1.4;
           ctx.beginPath(); ctx.moveTo(p.x, p.y + 30); ctx.lineTo(p.x, p.y - liftP + 16); ctx.stroke();
           ctx.setLineDash([]);
         }
+        // Single-priority ground footing arbiter (replaces stacked 4 concentric rings while keeping critical state & wardrobe visibility!):
+        // Priority: meditate -> invuln -> heavy/hyperarmor -> active cast/aim short footing arc -> custom non-default wardrobe accent -> shadow only
         const fAura = (game.cosmetics && game.cosmetics.footAura) || "lotus_step";
-        const ksAura = getKarmaState(game);
-        const auraCol = ksAura.mode === "demonic" ? "#ff4d5e"
-          : fAura === "bagua_array" ? "#ffe28a"
-          : fAura === "star_ring" ? "#80ecff"
-          : fAura === "crimson_eclipse" ? "#ff5263" : "#70ffe6";
-        drawBaguaCircle(p.x, p.y + 34, 44, auraCol, nowSec * (fAura === "star_ring" ? -2.2 : 1.5), 0.66, fAura === "bagua_array");
         const swAuraId = (game.cosmetics && game.cosmetics.swordAura) || "azure_jade";
-        if (swAuraId !== "azure_jade") {
-          const swSpec = WARDROBE_OPTIONS.swordAura.find(o => o.id === swAuraId);
-          if (swSpec) {
-            drawBaguaCircle(p.x, p.y + 34, 58, swSpec.col, -nowSec * (swAuraId === "primordial_chaos" ? 2.4 : 1.6), 0.72, swAuraId === "primordial_chaos");
-            ctx.save();
-            ctx.globalCompositeOperation = "lighter";
-            const moteCount = swAuraId === "golden_lotus" ? 8 : 6;
-            for (let mk = 0; mk < moteCount; mk++) {
-              const ma = nowSec * (swAuraId === "crimson_calamity" ? 2.8 : 1.9) + (mk * Math.PI * 2) / moteCount;
-              const mx = p.x + Math.cos(ma) * 52;
-              const my = p.y - 10 - liftP + Math.sin(ma) * 24;
-              ctx.fillStyle = mk % 2 === 0 ? swSpec.col : swSpec.accent;
-              ctx.globalAlpha = 0.78;
-              ctx.beginPath();
-              ctx.arc(mx, my, swAuraId === "primordial_chaos" ? 3.8 : 3.0, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            ctx.restore();
-          }
-        }
-        const activeSet = getActiveSetBonus(game);
-        if (activeSet && activeSet.aura && !p.meditating) {
-          drawBaguaCircle(p.x, p.y + 34, 52, activeSet.aura, -nowSec * 1.2, 0.45, false);
-        }
-
+        const ksAura = getKarmaState(game);
         if (p.meditating) {
           drawBaguaCircle(p.x, p.y + 28, 56, "#ffe28a", nowSec * 1.5, 0.88, true);
           ctx.save();
@@ -1717,36 +1716,68 @@
           const levY = rm ? 0 : Math.sin(nowSec * 4) * 5;
           drawSprite("char_player_seated", p.x, p.y - 20 + levY, 148, p.facing < 0, false);
         } else {
-          ctx.strokeStyle = p.invuln > 0 ? "#8affea" : arena.weaponPosture === "xuanzhong" ? "#ffb84d" : SWORD_STANCES[arena.stanceIdx].color;
-          ctx.lineWidth = p.invuln > 0 ? 3 : 1.9;
-          ctx.beginPath(); ctx.ellipse(p.x, p.y + 34, 38, 16, 0, 0, Math.PI * 2); ctx.stroke();
+          const isCastingOrAim = Boolean(duelControl.holdingRight || (typeof playerAction !== "undefined" && playerAction.current));
+          if (p.invuln > 0) {
+            // Priority 1: Critical invulnerability rim
+            ctx.save();
+            ctx.strokeStyle = "#8affea";
+            ctx.lineWidth = 2.6;
+            ctx.globalAlpha = 0.88;
+            ctx.beginPath(); ctx.ellipse(p.x, p.y + 34, 38, 15, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          } else if (arena.weaponPosture === "xuanzhong" || (p.hyperArmorTimer || 0) > 0) {
+            // Priority 2: Heavy posture / hyperarmor short footing arc
+            ctx.save();
+            ctx.strokeStyle = "#ffb84d";
+            ctx.lineWidth = 2.2;
+            ctx.globalAlpha = 0.76;
+            ctx.beginPath(); ctx.ellipse(p.x, p.y + 34, 36, 14, 0, 0.25, Math.PI - 0.25); ctx.stroke();
+            ctx.restore();
+          } else if (isCastingOrAim) {
+            // Priority 3: Minimal short footing arc (matches v65-aim.webp panel 02)
+            ctx.save();
+            ctx.strokeStyle = "rgba(153, 229, 219, 0.44)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.ellipse(p.x, p.y + 34, 34, 13, 0, 0.35, Math.PI - 0.35); ctx.stroke();
+            ctx.restore();
+          } else if (swAuraId !== "azure_jade" || fAura !== "lotus_step" || ksAura.mode === "demonic") {
+            // Priority 4: Respect explicit wardrobe / karma customization with ONE clean single ring (never stacking 3 rings!)
+            const swSpec = swAuraId !== "azure_jade" ? WARDROBE_OPTIONS.swordAura.find(o => o.id === swAuraId) : null;
+            const customCol = swSpec ? swSpec.col
+              : ksAura.mode === "demonic" ? "#ff4d5e"
+              : fAura === "bagua_array" ? "#ffe28a"
+              : fAura === "star_ring" ? "#80ecff"
+              : "#ff5263";
+            drawBaguaCircle(p.x, p.y + 34, 42, customCol, nowSec * 1.2, 0.42, fAura === "bagua_array");
+          }
 
-          // V13 2.5D Isometric Destiny Compass Pointer (`脚底天命引路金针`)
+          // Subtle navigation needle ONLY when roaming Sanctum or looking for off-screen objective (suppressed during aiming & Free Spar!)
           let navTarget = null;
           let navCol = "#ffe28a";
-          const liveHostile = arena.enemies.find(e => !e.isTreasure && !e.isDummy);
-          if (liveHostile) {
-            navTarget = liveHostile;
-            navCol = "#ffbe76";
-          } else if (arena.sanctumMode) {
-            navTarget = isSanctumRest() ? arena.props.find(pr => pr.kind === "sanctum_mountain_gate") : null;
-            navCol = "#70ffe6";
-          } else {
-            // Only point to real remaining world targets (e.g. Shen awaiting thanks); NEVER point to removed portals!
-            navTarget = arena.props.find(pr => pr.kind === "shen_rescue_talk" || pr.kind === "branch_portal");
-            navCol = "#70ffe6";
+          if (!duelControl.holdingRight && !swordRoom.active) {
+            const liveHostile = arena.enemies.find(e => !e.isTreasure && !e.isDummy && Math.hypot(e.x - p.x, e.y - p.y) > 340);
+            if (liveHostile) {
+              navTarget = liveHostile;
+              navCol = "#ffbe76";
+            } else if (arena.sanctumMode && isSanctumRest()) {
+              navTarget = arena.props.find(pr => pr.kind === "sanctum_mountain_gate");
+              navCol = "#70ffe6";
+            } else if (!arena.enemies.length) {
+              navTarget = arena.props.find(pr => pr.kind === "shen_rescue_talk" || pr.kind === "branch_portal");
+              navCol = "#70ffe6";
+            }
           }
-          if (navTarget && Math.hypot(navTarget.x - p.x, navTarget.y - p.y) > 78) {
+          if (navTarget && Math.hypot(navTarget.x - p.x, navTarget.y - p.y) > 120) {
             const navAng = Math.atan2((navTarget.y - (p.y + 30)) / 0.54, navTarget.x - p.x);
-            const tipX = p.x + Math.cos(navAng) * 52;
-            const tipY = p.y + 34 + Math.sin(navAng) * 26;
-            const leftX = p.x + Math.cos(navAng - 0.24) * 40;
-            const leftY = p.y + 34 + Math.sin(navAng - 0.24) * 20;
-            const rightX = p.x + Math.cos(navAng + 0.24) * 40;
-            const rightY = p.y + 34 + Math.sin(navAng + 0.24) * 20;
+            const tipX = p.x + Math.cos(navAng) * 48;
+            const tipY = p.y + 34 + Math.sin(navAng) * 23;
+            const leftX = p.x + Math.cos(navAng - 0.22) * 38;
+            const leftY = p.y + 34 + Math.sin(navAng - 0.22) * 18;
+            const rightX = p.x + Math.cos(navAng + 0.22) * 38;
+            const rightY = p.y + 34 + Math.sin(navAng + 0.22) * 18;
             ctx.save();
+            ctx.globalAlpha = 0.72;
             ctx.fillStyle = navCol;
-            ctx.shadowColor = navCol;
             ctx.beginPath();
             ctx.moveTo(tipX, tipY);
             ctx.lineTo(leftX, leftY);
@@ -1761,8 +1792,12 @@
           const mountOffset = onMount ? 36 : 0;
           if (arena.astralForm?.active) artsEffects.astral(p, arena.astralForm, liftP);
           if (onMount) artsEffects.mount(p, arena.mountState, liftP);
-          const pHitFlash = p.hitFlash > 0 || (!rm && (p.hyperArmorTimer || 0) > 0 && Math.floor(nowSec * 14) % 2 === 0);
-          actorMotion.hero(p, activeHeroSpec.sprite, p.y + 34 - mountOffset - liftP, nowSec, pHitFlash, swordTint, onMount);
+          if (frameHeroSample) {
+            actorMotion.drawHeroSample(frameHeroSample);
+          } else {
+            const pHitFlash = p.hitFlash > 0 || (!rm && (p.hyperArmorTimer || 0) > 0 && Math.floor(nowSec * 14) % 2 === 0);
+            actorMotion.hero(p, activeHeroSpec.sprite, p.y + 34 - mountOffset - liftP, nowSec, pHitFlash, swordTint, onMount);
+          }
 
           if (arena.sanqingState?.active) artsEffects.clones(p, arena.sanqingState, liftP);
 
@@ -1818,7 +1853,10 @@
         if (!(curStance === "giant" && !chargingVolley && !stunnedBoss)) {
           for (const sw of arena.swords) {
             if ((sw.zDepth ?? 1) >= 0 || sw.state !== "orbit") {
-              drawSingleFlyingSwordWithTrail(sw, swordTint, curStance === "ring", 1.0, 1.04);
+              const isPassiveOrbit = sw.state === "orbit" && curStance !== "ring";
+              const alphaSw = isPassiveOrbit ? (perilDimSw ? 0.36 : 0.56) : 1.0;
+              const scaleSw = isPassiveOrbit ? 0.84 : 1.04;
+              drawSingleFlyingSwordWithTrail(sw, swordTint, curStance === "ring", alphaSw, scaleSw, isPassiveOrbit || perilDimSw);
             }
           }
         }

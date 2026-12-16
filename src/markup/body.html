@@ -381,13 +381,13 @@
   <div id="onboarding-coach-bar" aria-live="polite"></div>
   <div id="blade-cue" class="blade-cue-dock" hidden>
     <div class="blade-cue-callout"><strong id="blade-move"></strong><span id="blade-next"></span></div>
-    <div class="blade-cue-label">当前招式</div>
+    <div class="blade-cue-label"><span>当前招式</span><span id="cue-combo-pips" class="cue-combo-pips" hidden><i></i><i></i><i></i><i></i></span></div>
     <div class="blade-cue-row">
       <span class="cue-slot"><kbd id="cue-left-key">左键</kbd><em id="cue-left-move">斜月</em></span>
       <span class="cue-slot"><kbd id="cue-right-key">右键</kbd><em id="cue-right-move">回锋</em></span>
       <span class="cue-slot"><kbd id="cue-dash-key">空格</kbd><em id="cue-dash-move">一闪</em></span>
     </div>
-    <div class="link-line"></div>
+    <div class="link-line"><span class="link-notch" aria-hidden="true"></span></div>
   </div>
   <aside id="crest-dock" hidden>
     <button id="crest-cast" type="button" aria-label="唤灵" data-tip="唤灵 · 0 或长按右键|点击自动瞄准。按 0 或蓄满右键松开，按你指的方向唤灵。命中后金环亮起，再按 0 或点击追招。每次调息 8.4 秒。">
@@ -407,6 +407,7 @@
       <img id="orb-img-recall" alt="爆剑" />
       <span class="skill-key-cap" data-bind-cap="recall">右键</span>
       <span class="skill-orb-lbl" id="lbl-recall-marks">爆剑</span>
+      <div class="orb-charge-track" aria-hidden="true"><span class="orb-charge-fill"></span><span class="orb-charge-notch"></span></div>
       <div id="cd-recall" class="skill-cd-mask"></div>
     </button>
 
