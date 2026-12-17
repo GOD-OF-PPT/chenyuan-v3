@@ -61,12 +61,24 @@
 .atlas-scroll {overflow-x:auto}
 .atlas .dmap-stage {background:none;border:0;min-width:750px;padding:18px 10px}
 .atlas .dmap-layers-grid {gap:12px;align-items:stretch}
-.atlas .dmap-col {gap:24px;position:relative;justify-content:center;align-items:center;padding-top:36px}
+.atlas .dmap-col {gap:14px;position:relative;justify-content:center;align-items:center;padding-top:34px}
 .atlas .dmap-col-hdr {position:absolute;top:0;color:#d9ded2;font:15px var(--font-serif);text-shadow:0 1px 5px #000;letter-spacing:.2em}
 .atlas .dmap-node-card {
   color:#e7e3d0;border:0;background:none;display:flex;align-items:center;gap:0;
-  padding:0 4px 5px;box-shadow:none;opacity:1;line-height:1.52;
-  text-shadow:0 1px 4px #020b12,0 1px 10px #020b12;font-size:13px;
+  padding:0 4px 4px;box-shadow:none;opacity:1;line-height:1.45;
+  text-shadow:0 1px 4px #020b12,0 1px 10px #020b12;font-size:12.5px;
+}
+.atlas .dmap-affix-pill {
+  display:inline-block;margin-top:2px;padding:1px 7px;border-radius:10px;
+  font-size:10.5px;font-family:var(--font-serif);letter-spacing:.08em;
+  border:1px solid currentColor;background:rgba(6,22,30,0.82);
+}
+.run-boon-chip.tier2 {
+  border-color:#ffd865;color:#fff2bf;background:linear-gradient(135deg,rgba(78,56,18,0.86),rgba(32,24,10,0.86));
+}
+.run-boon-chip.synergy {
+  border-color:#70ffe6;color:#d6fff6;background:linear-gradient(135deg,rgba(16,66,68,0.88),rgba(10,32,40,0.88));
+  box-shadow:0 0 10px rgba(112,255,230,0.28);
 }
 .atlas .dmap-node-card strong {font:normal 18px/1.55 var(--script);letter-spacing:.1em;color:#ffebba}
 .atlas .dmap-node-card small {font-size:12px;color:#cbdbd4}

@@ -676,6 +676,18 @@
     if (arena.towerMode && arena.towerFloorCleared) {
       const actions = [];
       if (lootAction) actions.push(lootAction);
+      if (arena.towerBoonReady) {
+        actions.push({
+          id: "tower_boon",
+          label: "领悟古塔道韵",
+          shortLabel: "古塔道韵",
+          desc: "每通关 3 层锁妖古塔，可领悟或升阶一道局内道韵",
+          accent: true,
+          primary: false,
+          disabled: false,
+          confirm: false
+        });
+      }
       actions.push({ id: "go_sanctum", label: "回洞府", shortLabel: "回府", desc: "携战获返回听雨洞府休整", primary: false, disabled: false, confirm: false });
       actions.push({
         id: "tower_next",
@@ -693,7 +705,7 @@
         collapsed,
         collapseSide,
         title: `第 ${Math.max(1, (game.towerFloor || 2) - 1)} 层已破`,
-        summary: "",
+        summary: arena.towerLawName ? `${arena.towerLawName} · 已破` : "",
         lootCount,
         actions
       };
@@ -713,7 +725,7 @@
           id: "pick_boon",
           label: "择道韵",
           shortLabel: "道韵",
-          desc: "选取本房秘境道韵（支持消耗灵石重抽）",
+          desc: "选取或升阶本房秘境道韵（支持天机换韵）",
           accent: true,
           primary: false,
           disabled: false,
@@ -730,14 +742,37 @@
         confirm: true
       });
       if (selectableNext.length > 0) {
+        const luScouted = typeof isStageScoutedByLu === "function" && isStageScoutedByLu(game, dm.stageIdx);
+        const stgNow = STAGES[dm.stageIdx] || STAGES[0];
+        const isVanguard = dm.stageIdx === 4 && game.realm === "nascent";
+        // Direct 1-click next-node buttons right on the bottom strip for effortless room chaining
+        selectableNext.forEach((nid, idx) => {
+          const nd = dm.nodes[nid];
+          if (!nd) return;
+          const rSp = DUNGEON_ROOM_TYPES[nd.type] || { name: "秘境" };
+          const afSp = nd.affix && typeof DUNGEON_ROUTE_AFFIXES !== "undefined" ? DUNGEON_ROUTE_AFFIXES[nd.affix] : null;
+          const masked = Boolean(nd.affix === "mist_veil" && !nd.revealed && !luScouted);
+          const roomName = masked ? "迷雾奇域" : (nd.type === "boss" ? (isVanguard ? "道影先遣" : stgNow.bossName) : rSp.name);
+          const afTag = afSp ? `[${nd.affix === "mist_veil" && luScouted ? "勘破" : afSp.short}]` : "";
+          actions.push({
+            id: "direct_node_" + nid,
+            directNodeId: nid,
+            label: `${roomName}${afTag}`,
+            shortLabel: roomName,
+            desc: `${masked ? "迷雾奇域：入内显形 · 双倍灵材" : rSp.reward}${afSp ? " · " + afSp.badge : ""}${boonAvail ? "（提醒：当前尚有未取道韵）" : ""}`,
+            primary: idx === 0 && !boonAvail,
+            disabled: false,
+            confirm: false
+          });
+        });
         actions.push({
           id: "open_map",
-          label: "前往星图",
+          label: "星图",
           shortLabel: "星图",
-          desc: boonAvail ? "展开五层秘境星图择路（离开将放弃本房未取道韵）" : "展开五层秘境星图，选择下一层秘境",
+          desc: boonAvail ? "展开五层秘境星图择路（离开将放弃本房未取道韵）" : "展开五层秘境星图，查看全部路线与词缀",
           keyHint: keyHintMap("9", "Y"),
           warn: boonAvail ? "未取道韵" : "",
-          primary: true,
+          primary: false,
           disabled: false,
           confirm: false
         });
@@ -792,6 +827,12 @@
       openRunBoonDraftModal(curNode.id, false);
       return true;
     }
+    if (actionId === "tower_boon") {
+      if (!guardNotInTribulation("古塔道韵")) return false;
+      if (!arena.towerBoonReady) return false;
+      openRunBoonDraftModal("tower_" + Math.max(1, (game.towerFloor || 2) - 1), false);
+      return true;
+    }
     if (actionId === "open_map") {
       if (!guardNotInTribulation("秘境星图")) return false;
       openDungeonMapModal();
@@ -812,6 +853,14 @@
 
     // Scene transition actions: enforce single-commit lock per roomToken
     if (arena.departureCommitLock && arena.departureCommitLock === arena.roomToken) return false;
+
+    if (actionId.startsWith("direct_node_") && actSpec.directNodeId) {
+      if (!guardNotInTribulation("切换秘境节点")) return false;
+      arena.departureCommitLock = arena.roomToken;
+      const entered = typeof enterDungeonNode === "function" ? enterDungeonNode(actSpec.directNodeId) : false;
+      if (!entered) arena.departureCommitLock = null;
+      return Boolean(entered);
+    }
 
     if (actionId === "go_sanctum") {
       if (!guardNotInTribulation("返回听雨洞府")) return false;

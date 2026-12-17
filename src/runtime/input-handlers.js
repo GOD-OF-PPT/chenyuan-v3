@@ -5088,6 +5088,18 @@
       renderFriendsVerandaWorkbench("lu");
       return;
     }
+    if (t.hasAttribute("data-wb-lu-scout")) {
+      const sIdx = Math.max(0, Math.min(STAGES.length - 1, Number(t.getAttribute("data-wb-lu-scout")) || 0));
+      if (!game.luScoutedStages || typeof game.luScoutedStages !== "object") game.luScoutedStages = {};
+      game.luScoutedStages[String(sIdx)] = true;
+      grantCompanionActivityReward("lu", "陆玄松 · 星图勘破");
+      Sound.fanfare();
+      saveGame(); updateHud();
+      const sName = (STAGES[sIdx] && STAGES[sIdx].name) || "本卷秘境";
+      showToast(`玄松已为你勘破【${sName}】星图迷雾：入图直显全部迷雾房型！`);
+      renderFriendsVerandaWorkbench("lu");
+      return;
+    }
     if (t.hasAttribute("data-wb-gate-banner")) {
       const bid = t.getAttribute("data-wb-gate-banner");
       const bn = typeof V72_GATE_BANNERS !== "undefined" ? V72_GATE_BANNERS.find(x => x.id === bid) : null;
@@ -5161,7 +5173,7 @@
       return;
     }
 
-    // 9. Dungeon Blood Altar Confirm & Field Merchant Shop
+    // 9. Dungeon Blood Altar Confirm / Trial, Field Merchant Shop & Spirit Spring 3-Way Choice
     if (t.hasAttribute("data-confirm-blood-altar")) {
       const pid = t.getAttribute("data-confirm-blood-altar");
       const idx = arena.props.findIndex(p => p && p.id === pid);
@@ -5169,30 +5181,171 @@
       const costHp = Math.max(1, Math.round(game.hp * 0.25));
       if (!pr || game.hp - costHp < 10) { closeModal(); return; }
       game.hp -= costHp;
+      const beforeSw = typeof getSwordCount === "function" ? getSwordCount(game) : 2;
       game.bonusSwords = (game.bonusSwords || 0) + 2;
       syncFlyingSwords();
+      const afterSw = typeof getSwordCount === "function" ? getSwordCount(game) : beforeSw + 2;
       arena.props.splice(idx, 1);
       Sound.fanfare();
       arena.flash = 0.28; arena.flashColor = "#ff6b6b";
-      addFloat(`血祭成剑 (-${costHp} 血) · 飞剑 +2`, pr.x, pr.y - 42, "#ff9e9b", 18, true);
+      if (afterSw <= beforeSw) {
+        arena.bloodSwordFury = true;
+        addFloat("血煞剑狂", pr.x, pr.y - 42, "#ff9e9b", 18, true);
+        showToast("✦ 飞剑已臻满编，血祭化作【血煞剑狂】：本趟爆剑伤害 +32%！");
+      } else {
+        addFloat(`血祭成剑 (-${costHp} 血) · 飞剑 +2`, pr.x, pr.y - 42, "#ff9e9b", 18, true);
+      }
       closeModal();
       saveGame(); updateHud();
       return;
     }
+    if (t.hasAttribute("data-blood-altar-trial")) {
+      const pid = t.getAttribute("data-blood-altar-trial");
+      const idx = arena.props.findIndex(p => p && p.id === pid);
+      const pr = idx >= 0 ? arena.props[idx] : null;
+      if (!pr) { closeModal(); return; }
+      const tx = pr.x, ty = pr.y;
+      arena.props.splice(idx, 1);
+      closeModal();
+      const sc = (STAGE_SCALING[arena.stageIdx] || 1.0) * 1.22;
+      spawnSingleEnemy("puppet", tx, ty, sc, false, "血坛剑影护法");
+      const foe = arena.enemies[arena.enemies.length - 1];
+      if (foe) {
+        foe.isElite = true;
+        foe.isBloodTrial = true;
+        foe.trialTimer = 22.0;
+        foe.guaranteedGearRarity = Math.min(4, 2 + Math.floor((arena.stageIdx || 0) / 2));
+      }
+      if (typeof hideBattleClearStrip === "function") hideBattleClearStrip();
+      Sound.drum(0.24);
+      addRipple(tx, ty + 14, 130, "#ff7b7b");
+      addFloat("拔剑试炼", tx, ty - 54, "#ff9e9b", 19, true);
+      showToast("血坛剑影现身！22 秒内将其斩破即可无损获得剑坛机缘与原石！");
+      updateHud();
+      return;
+    }
     if (t.hasAttribute("data-field-shop-buy")) {
       const what = t.getAttribute("data-field-shop-buy");
-      const price = Math.max(1, Number(t.getAttribute("data-price")) || 20);
+      const price = Math.max(0, Number(t.getAttribute("data-price")) || 0);
+      const mProp = (arena.props || []).find(p => p && p.id === arena.activeMerchantPropId) || (arena.props || []).find(p => p && p.kind === "field_merchant_stall") || null;
+      const sp = mProp && mProp.specialStock ? mProp.specialStock : null;
+
+      if (what === "sell_junk_gear") {
+        const keep = [];
+        let soldCnt = 0, gain = 0;
+        for (const it of (game.gearBag || [])) {
+          if (it && (it.rarity || 0) <= 2) {
+            soldCnt++;
+            gain += 12 + (it.rarity || 0) * 10;
+          } else {
+            keep.push(it);
+          }
+        }
+        if (soldCnt === 0) { showToast("行囊内暂无可熔炼的低品冗余仙装"); return; }
+        game.gearBag = keep;
+        game.stones = (game.stones || 0) + gain;
+        Sound.fanfare();
+        showToast(`已一键熔炼 ${soldCnt} 件冗余仙装，获 +${gain} 灵石！`);
+        saveGame(); updateHud();
+        openFieldMerchantRoomModal(mProp);
+        return;
+      }
+      if (what === "wild_heal_pill") {
+        if (sp && sp.wildBrewDone) return;
+        if ((game.inventory.herb || 0) < 2) { showToast("凝气草不足（需 2 株）"); return; }
+        game.inventory.herb -= 2;
+        game.inventory.healing_pill = (game.inventory.healing_pill || 0) + 2;
+        grantPermanentStatBonus(game, { hp: 10, source: "alchemy" });
+        if (sp) sp.wildBrewDone = true;
+        Sound.fanfare();
+        showToast("战地野炼成功：回春丹 +2，丹道气血提升！");
+        saveGame(); updateHud();
+        openFieldMerchantRoomModal(mProp);
+        return;
+      }
+      if (what === "wild_tiger_elixir") {
+        if ((sp && sp.wildBrewDone) || arena.fieldTigerElixir) return;
+        if ((game.inventory.core || 0) >= 1) game.inventory.core -= 1;
+        else if ((game.inventory.herb || 0) >= 3) game.inventory.herb -= 3;
+        else { showToast("需妖核 ×1 或凝气草 ×3"); return; }
+        arena.fieldTigerElixir = true;
+        if (sp) sp.wildBrewDone = true;
+        Sound.fanfare();
+        addRipple(arena.player.x, arena.player.y + 18, 115, "#ffae66");
+        addFloat("虎狼剑威", arena.player.x, arena.player.y - 54, "#ffae66", 17, true);
+        showToast("炼服【虎狼剑威散】：本趟对首领伤害 +18%、破势 +20%！");
+        saveGame(); updateHud();
+        openFieldMerchantRoomModal(mProp);
+        return;
+      }
+
       if ((game.stones || 0) < price) { showToast("灵石不足"); return; }
       game.stones -= price;
-      if (what === "healing_pill") game.inventory.healing_pill = (game.inventory.healing_pill || 0) + 1;
-      else if (what === "herb2") game.inventory.herb = (game.inventory.herb || 0) + 2;
-      else if (what === "full_heal") {
+      if (what === "healing_pill") {
+        game.inventory.healing_pill = (game.inventory.healing_pill || 0) + 1;
+      } else if (what === "herb2") {
+        game.inventory.herb = (game.inventory.herb || 0) + 2;
+      } else if (what === "full_heal") {
         const stH = getCombatStats(game);
         game.hp = stH.maxHp; game.mp = stH.maxMp;
+      } else if (what === "special_gear" && sp && sp.gear && !sp.gearBought) {
+        sp.gearBought = true;
+        if (typeof acquireGearItem === "function") acquireGearItem(sp.gear, { source: "field_merchant" });
+        else game.gearBag.push(sp.gear);
+        showToast(`购入奇货仙装【${sp.gear.name}】！`);
+      } else if (what === "special_boon" && sp && !sp.boonBought) {
+        sp.boonBought = true;
+        Sound.fanfare();
+        saveGame(); updateHud();
+        openRunBoonDraftModal("field_merchant_boon", false);
+        return;
       }
       Sound.pluck(659.25, 0.11, 0.05, "triangle");
       saveGame(); updateHud();
-      openFieldMerchantRoomModal();
+      openFieldMerchantRoomModal(mProp);
+      return;
+    }
+    if (t.hasAttribute("data-spring-choice")) {
+      const choice = t.getAttribute("data-spring-choice");
+      const sid = t.getAttribute("data-spring-id");
+      const pr = (arena.props || []).find(p => p && p.id === sid) || (arena.props || []).find(p => p && p.kind === "immortal_spring");
+      const stS = getCombatStats(game);
+      if (pr) {
+        pr.used = true;
+        pr.badge = "灵泉已饮尽 · 泉眼余温尚存";
+      }
+      closeModal();
+      Sound.fanfare();
+      const fxX = pr ? pr.x : arena.player.x, fxY = pr ? pr.y : arena.player.y;
+      addRipple(fxX, fxY + 16, 150, "#70ffe6");
+      if (choice === "cleanse") {
+        game.hp = stS.maxHp; game.mp = stS.maxMp;
+        refillImmortalGourd();
+        arena.swordIntent = 100;
+        const atkRes = grantPermanentStatBonus(game, { atk: 8, source: "general" });
+        addFloat("清泉洗髓", fxX, fxY - 48, "#80ffea", 18, true);
+        showToast(atkRes.grantedAtk > 0
+          ? `清泉洗髓：状态全满、剑意满盈且永久剑攻 +${atkRes.grantedAtk}！`
+          : "清泉洗髓：气血、剑元、仙葫与剑意全满！");
+      } else if (choice === "temper_boon") {
+        game.hp = Math.min(stS.maxHp, game.hp + Math.round(stS.maxHp * 0.60));
+        game.mp = Math.min(stS.maxMp, game.mp + Math.round(stS.maxMp * 0.60));
+        addFloat("灵泉淬韵", fxX, fxY - 48, "#ffe28a", 18, true);
+        saveGame(); updateHud();
+        openRunBoonDraftModal("spring_temper", false);
+        return;
+      } else if (choice === "bottle_gourd") {
+        game.hp = stS.maxHp; game.mp = stS.maxMp;
+        arena.bonusGourdCap = (arena.bonusGourdCap || 0) + 1;
+        refillImmortalGourd();
+        if (game.gourd) game.gourd.charges = (game.gourd.maxCharges || 5) + arena.bonusGourdCap;
+        arena.player.gourdCritTimer = Math.max(arena.player.gourdCritTimer || 0, 18.0);
+        addFloat("凝露封葫", fxX, fxY - 48, "#d6b8ff", 18, true);
+        showToast(`凝露封葫：本趟仙葫容量临时 +1（满饮 ${game.gourd ? game.gourd.charges : 6} 缕）且获 18 秒剑暴增幅！`);
+      }
+      saveGame();
+      renderPropInteractHud();
+      updateHud();
       return;
     }
   });

@@ -34,7 +34,9 @@
     "v7_crane_flight",
     "v7_carp_swim",
     "ui_jade_boulders_sheet",
-    "ui_forge_blades_sheet"
+    "ui_forge_blades_sheet",
+    "world_prop_vanguard_banner",
+    "world_prop_treasure_spirit"
   ],
   "assets": [
     {
@@ -1471,6 +1473,20 @@
       "mime": "image/webp",
       "bytes": 14266,
       "sha256": "be4368c6e04703cbc47d6a87f508d03f53b82642be49ab008c54836e72a42c24"
+    },
+    {
+      "key": "world_prop_treasure_spirit",
+      "file": "src/assets/world/world_prop_treasure_spirit.webp",
+      "mime": "image/webp",
+      "bytes": 42076,
+      "sha256": "5beb4decf749242487bd87c23b0cc9b59375074450f53486ab6d2565025f9770"
+    },
+    {
+      "key": "world_prop_vanguard_banner",
+      "file": "src/assets/world/world_prop_vanguard_banner.webp",
+      "mime": "image/webp",
+      "bytes": 28356,
+      "sha256": "8db07f68ff9ac7331c1abeb0e6dc00e577d349f461c9d27276640ffcd616b2cc"
     },
     {
       "key": "world_prop_ward_pylon",

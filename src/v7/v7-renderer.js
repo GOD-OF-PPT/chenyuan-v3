@@ -131,7 +131,7 @@ const V7Renderer = (() => {
     const heroSample = (game && arena.player) ? V7Anim.sampleHero(arena.player, dt, nowSec, onMount) : null;
     const enemySamples = new Map();
     for (const e of (arena.enemies || [])) {
-      if (e && e.hp > 0) enemySamples.set(e, V7Anim.sampleEnemy(e, dt, nowSec));
+      if (e && e.hp > 0 && !e.isTreasure) enemySamples.set(e, V7Anim.sampleEnemy(e, dt, nowSec));
     }
 
     // 3. Populate dynamic GPU point light pool for this frame (max 12 real-time lights!)
@@ -206,21 +206,8 @@ const V7Renderer = (() => {
       V7GL.compositeReflections(reflAlpha, isRainy ? 1.15 : 0.65);
     }
 
-    // 5c. Ground Water Pools, Fire Zones, Frost Pools & Ripples (all GPU diegeticFloor)
-    for (const wp of (arena.waterPools || [])) {
-      const col = wp.electroTimer > 0 ? [0.74, 0.48, 1.0] : wp.frozenTimer > 0 ? [0.68, 0.94, 1.0] : [0.22, 0.72, 0.86];
-      V7GL.drawDiegeticFloor({ mode: 2, x: wp.x, y: wp.y, rx: wp.r, ry: wp.r * 0.56, progress: 0.5, r: col[0], g: col[1], b: col[2], a: 0.45 });
-    }
-    for (const fz of (arena.fireZones || [])) {
-      V7GL.drawDiegeticFloor({ mode: 2, x: fz.x, y: fz.y, rx: fz.r, ry: fz.r * 0.56, progress: 0.75, r: 1.0, g: 0.46, b: 0.16, a: 0.62 });
-      V7GL.pushLight(fz.x, fz.y, fz.r * 1.4, 1.0, 0.48, 0.18, 0.65, 1.2);
-    }
-    for (const fp of (arena.frostPools || [])) {
-      V7GL.drawDiegeticFloor({ mode: 2, x: fp.x, y: fp.y, rx: fp.r, ry: fp.r * 0.56, progress: 0.55, r: 0.52, g: 0.92, b: 1.0, a: 0.56 });
-    }
-    for (const z of (arena.zones || [])) {
-      V7GL.drawDiegeticFloor({ mode: 2, x: z.x, y: z.y + 16, rx: z.r, ry: z.r * 0.56, progress: 0.5, r: 0.45, g: 0.96, b: 0.86, a: 0.58 });
-    }
+    // 5c. Ground Water Pools, Fire Zones, Frost Pools, Tribulation Strikes, Qimen/Shanhe Domains, ShockRings, Rifts, Ripples & Aim Reticles
+    V7Vfx.drawGroundReactionsAndHazards(V7GL, nowSec, dWeight, rm);
     for (const rp of (arena.ripples || [])) {
       if (rp.alpha <= 0.02) continue;
       const [rr, rg, rb] = V7Vfx.hexToRgb(rp.color || "#99e5db");
@@ -228,6 +215,9 @@ const V7Renderer = (() => {
         mode: 2, x: rp.x, y: rp.y, rx: Math.max(12, rp.r), ry: Math.max(7, rp.r * 0.54),
         progress: 0.9, liveRatio: 0.92, isSweep: 1.0, r: rr, g: rg, b: rb, a: rp.alpha * 0.65
       });
+    }
+    if (arena.cloudFlight && arena.cloudFlight.active) {
+      V7Vfx.drawCloudFlightPass(V7GL, w, h, nowSec);
     }
 
     // 5d. Diegetic Floor Telegraphs (ZERO yellow CAD boxes!) + Player Spirit Aim Floor Corridor
@@ -410,13 +400,67 @@ const V7Renderer = (() => {
         } else if (pr.kind === "immortal_spring") {
           artKey = V7GL.getTexture("world_prop_immortal_spring") ? "world_prop_immortal_spring" : "prop_bagua_secret_gate"; sz = 124;
           if (!dropsInCombat || pr.nearby || isHovered) sanctumOverlays.push({ pr, yOff: -72, focus: pr.nearby || isHovered });
-        } else if (pr.kind === "blood_altar") {
+        } else if (pr.kind === "blood_altar" || pr.kind === "spire_wager_altar") {
           artKey = V7GL.getTexture("world_prop_blood_altar") ? "world_prop_blood_altar" : "icon_blade"; sz = 118;
+          V7GL.drawDiegeticFloor({ mode: 2, x: pr.x, y: pr.y + 20, rx: 46, ry: 23, progress: 0.72, r: 1.0, g: 0.36, b: 0.34, a: 0.52 });
           if (!dropsInCombat || pr.nearby || isHovered) sanctumOverlays.push({ pr, yOff: -78, focus: pr.nearby || isHovered });
+        } else if (pr.kind === "search_cache" || pr.kind === "field_traveler_altar" || pr.kind === "shrine_relic_table") {
+          artKey = V7GL.getTexture("world_prop_search_cache") ? "world_prop_search_cache" : "lotus_pedestal_shrine"; sz = 104;
+          if (!dropsInCombat || pr.nearby || isHovered) sanctumOverlays.push({ pr, yOff: -66, focus: pr.nearby || isHovered });
         } else if (pr.kind === "rough_jade") {
           artKey = "world_rough_jade"; sz = 92;
+        } else if (pr.kind === "frost_crystal") {
+          artKey = V7GL.getTexture("world_prop_frost_crystal") ? "world_prop_frost_crystal" : pr.art; sz = 106;
+          V7GL.pushLight(pr.x, pr.y - 16, 130, 0.52, 0.94, 1.0, 0.45, 1.2);
+        } else if (pr.kind === "fire_brazier") {
+          artKey = V7GL.getTexture("world_furnace") ? "world_furnace" : pr.art; sz = 104;
+          V7GL.pushLight(pr.x, pr.y - 18, 140, 1.0, 0.54, 0.22, 0.55, 1.2);
+        } else if (pr.kind === "elem_stele") {
+          artKey = V7GL.getTexture("world_prop_bagua_secret_gate") ? "world_prop_bagua_secret_gate" : pr.art; sz = 108;
+          if (!dropsInCombat || pr.nearby || isHovered) sanctumOverlays.push({ pr, yOff: -74, focus: pr.nearby || isHovered });
+        } else if (pr.kind === "ravine_zipline") {
+          artKey = V7GL.getTexture("world_prop_guardian_sword_pylon") ? "world_prop_guardian_sword_pylon" : pr.art; sz = 112;
+          V7GL.drawDiegeticFloor({ mode: 2, x: pr.x, y: pr.y + 20, rx: 42, ry: 21, progress: 0.78, readyFlag: 1.0, isSweep: 1.0, liveRatio: 0.90, r: 0.48, g: 0.98, b: 0.90, a: 0.65 });
+          if (pr.nearby || isHovered) sanctumOverlays.push({ pr, yOff: -76, focus: true });
+        } else if (pr.kind === "sword_remnant") {
+          artKey = V7GL.getTexture("world_prop_sword_remnant") ? "world_prop_sword_remnant" : pr.art; sz = 120;
+          const resPulse = 0.55 + 0.35 * sin(nowSec * 3.8 + (pr.resonanceCharge || 0) * 0.2);
+          const charged = (pr.resonanceCharge || 0) >= 3;
+          V7GL.drawDiegeticFloor({
+            mode: 2, x: pr.x, y: pr.y + 20, rx: charged ? 72 : 54, ry: (charged ? 72 : 54) * 0.52,
+            progress: clamp((pr.resonanceCharge || 0) / 5, 0.2, 1.0), readyFlag: charged ? 1.0 : 0.0,
+            r: 1.0, g: 0.86, b: 0.44, a: 0.48 * resPulse
+          });
+          V7GL.pushLight(pr.x, pr.y - 32, charged ? 185 : 130, 1.0, 0.86, 0.44, charged ? 0.72 : 0.38, 1.2);
         } else if (pr.kind === "ward_pylon") {
-          sz = 124;
+          artKey = V7GL.getTexture("world_prop_ward_pylon") ? "world_prop_ward_pylon" : pr.art; sz = 128;
+          const linkedBoss = (arena.enemies || []).find(e => e && e.hp > 0 && (e.isBoss || e.isDummy));
+          if (linkedBoss) {
+            const mx = (pr.x + linkedBoss.x) * 0.5;
+            const my = (pr.y - 46 + linkedBoss.y - 28) * 0.5 - 18 + sin(nowSec * 6.5) * 6;
+            V7GL.drawRibbon([
+              { x: pr.x, y: pr.y - 46, halfW: 2.2, r: 1.0, g: 0.86, b: 0.42, a: 0.85 },
+              { x: mx, y: my, halfW: 4.0, r: 1.0, g: 0.96, b: 0.74, a: 0.95 },
+              { x: linkedBoss.x, y: linkedBoss.y - 28, halfW: 2.2, r: 1.0, g: 0.86, b: 0.42, a: 0.85 }
+            ], 1, "add");
+          }
+          V7GL.drawDiegeticFloor({ mode: 2, x: pr.x, y: pr.y + 20, rx: 48, ry: 24, progress: 0.85, readyFlag: 1.0, r: 1.0, g: 0.82, b: 0.38, a: 0.65 });
+          V7GL.pushLight(pr.x, pr.y - 42, 165, 1.0, 0.84, 0.40, 0.66, 1.2);
+        } else if (pr.kind === "vanguard_banner") {
+          artKey = V7GL.getTexture("world_prop_vanguard_banner") ? "world_prop_vanguard_banner" : "world_prop_ward_pylon"; sz = 140;
+          // Crimson-violet formation command tethers linking banner to all live vanguard soldiers!
+          for (const foe of (arena.enemies || [])) {
+            if (!foe || foe.hp <= 0 || foe.isTreasure || foe.isDummy) continue;
+            const mx = (pr.x + foe.x) * 0.5;
+            const my = (pr.y - 68 + foe.y - 22) * 0.5 - 14 + sin(nowSec * 5.5 + foe.x * 0.02) * 5;
+            V7GL.drawRibbon([
+              { x: pr.x, y: pr.y - 68, halfW: 1.6, r: 0.92, g: 0.34, b: 0.42, a: 0.78 },
+              { x: mx, y: my, halfW: 3.0, r: 0.86, g: 0.50, b: 0.96, a: 0.88 },
+              { x: foe.x, y: foe.y - 22, halfW: 1.6, r: 0.92, g: 0.34, b: 0.42, a: 0.78 }
+            ], 1, "add");
+          }
+          V7GL.drawDiegeticFloor({ mode: 2, x: pr.x, y: pr.y + 20, rx: 52, ry: 26, progress: 0.85, readyFlag: 1.0, r: 0.92, g: 0.36, b: 0.48, a: 0.66 });
+          V7GL.pushLight(pr.x, pr.y - 64, 175, 0.88, 0.44, 0.92, 0.68, 1.3);
         }
 
         if (artKey && V7GL.getTexture(artKey)) {
@@ -454,6 +498,15 @@ const V7Renderer = (() => {
         const artKey = ac.kind === "coop2p" ? ((typeof PLAYABLE_COMPANIONS !== "undefined" && PLAYABLE_COMPANIONS[al.partnerId]?.sprite) || "actor_shen") : al.art;
         const comp = V7Anim.sampleCompanion(artKey, al.x, al.y + 32, al.facing || 1, 140, nowSec, (al.atkCd || 0) > 0.8 || (al.slashCd || 0) > 0, hypot(al.vx || 0, al.vy || 0) > 0.25, false);
         drawContactShadowGL(al.x, al.y + 32, 32, 14, 0.55);
+        // Spirit-link tether between hero and active companion
+        if (arena.player && !al.downed) {
+          const [ar, ag, ab] = V7Vfx.hexToRgb(al.color || "#70ffe6");
+          V7GL.drawRibbon([
+            { x: arena.player.x, y: arena.player.y - 10, halfW: 1.5, r: 1.0, g: 0.90, b: 0.58, a: 0.55 },
+            { x: (arena.player.x + al.x) * 0.5, y: (arena.player.y + al.y) * 0.5 - 12 + sin(nowSec * 12) * 5, halfW: 2.6, r: ar, g: ag, b: ab, a: 0.72 },
+            { x: al.x, y: al.y - 10, halfW: 1.5, r: ar, g: ag, b: ab, a: 0.55 }
+          ], 1, "add");
+        }
         const cw = cellWidth(comp.sheet, comp.cols, comp.rows, comp.height);
         V7GL.drawSprite(comp.sheet, {
           cols: comp.cols, rows: comp.rows, frame: comp.frame,
@@ -464,6 +517,28 @@ const V7Renderer = (() => {
         });
       } else if (ac.kind === "enemy") {
         const e = ac.obj;
+        // V7.3 Dedicated Golden Treasure Spirit (`聚宝金灵`) — bespoke RGBA sprite + hourglass escape ring!
+        if (e.isTreasure) {
+          const hop = rm ? 0 : Math.abs(sin(nowSec * 9.5)) * 12;
+          const escProg = clamp(1 - (e.timer || 0) / Math.max(1, e.maxTimer || 11.5), 0, 1);
+          drawContactShadowGL(e.x, e.y + 20, 30 * (1 - hop / 60), 13 * (1 - hop / 60), 0.54);
+          V7GL.drawDiegeticFloor({
+            mode: 2, x: e.x, y: e.y + 18, rx: 42, ry: 22,
+            progress: escProg, readyFlag: escProg > 0.72 ? 1.0 : 0.2,
+            r: 1.0, g: 0.86, b: 0.34, a: 0.78
+          });
+          const tKey = V7GL.getTexture("world_prop_treasure_spirit") ? "world_prop_treasure_spirit" : "item_jade";
+          const th = 76;
+          const tw = cellWidth(tKey, 1, 1, th);
+          V7GL.drawSprite(tKey, {
+            x: e.x, y: e.y + 18 - hop, w: tw, h: th, px: 0.5, py: 0.88,
+            flipX: (e.facing || 1) < 0,
+            flashR: 1, flashG: 0.98, flashB: 0.82, flashA: (e.hitFlash || 0) > 0 ? 0.88 : 0,
+            rimR: 1.0, rimG: 0.90, rimB: 0.44, rimA: 0.85
+          });
+          V7GL.pushLight(e.x, e.y - 12, 145, 1.0, 0.88, 0.42, 0.65, 1.3);
+          continue;
+        }
         const es = enemySamples.get(e);
         if (!es) continue;
         const lift = e.airborneZ || 0;
@@ -471,6 +546,26 @@ const V7Renderer = (() => {
         drawContactShadowGL(e.x, e.y + (e.r || 28) * 0.68, (e.r || 28) * 1.15 * shScale, (e.r || 28) * 0.46 * shScale, 0.58 * shScale);
         if (e.state === "stun") {
           V7GL.drawDiegeticFloor({ mode: 2, x: e.x, y: e.y + (e.r || 28) * 0.62, rx: (e.r || 28) + 22, ry: ((e.r || 28) + 22) * 0.54, progress: 0.8, readyFlag: 1, r: 1.0, g: 0.88, b: 0.46, a: 0.72 });
+        }
+        // Hex-Chanter violet tether & Flank-Assassin blink target marker
+        if (e.tacticalRole === "hex_chanter" && e.hexLinkTarget && e.hexLinkTarget.hp > 0) {
+          V7GL.drawRibbon([
+            { x: e.x, y: e.y - 24, halfW: 1.8, r: 0.86, g: 0.48, b: 1.0, a: 0.82 },
+            { x: (e.x + e.hexLinkTarget.x) * 0.5, y: (e.y + e.hexLinkTarget.y) * 0.5 - 30 + sin(nowSec * 9) * 5, halfW: 3.2, r: 0.94, g: 0.66, b: 1.0, a: 0.92 },
+            { x: e.hexLinkTarget.x, y: e.hexLinkTarget.y - 24, halfW: 1.8, r: 0.86, g: 0.48, b: 1.0, a: 0.82 }
+          ], 1, "add");
+        }
+        if (e.tacticalRole === "flank_assassin" && (e.flankTelegraph || 0) > 0 && Number.isFinite(e.flankTargetX)) {
+          V7GL.drawRibbon([
+            { x: e.x, y: e.y - 16, halfW: 1.4, r: 1.0, g: 0.34, b: 0.42, a: 0.78 },
+            { x: e.flankTargetX, y: e.flankTargetY - 12, halfW: 2.6, r: 1.0, g: 0.46, b: 0.50, a: 0.92 }
+          ], 1, "add");
+          V7Vfx.drawArcRibbon(V7GL, e.flankTargetX, e.flankTargetY + 12, 28, 13, 0, PI * 2, 2.4, 1.0, 0.36, 0.42, 0.90, 14, "add");
+        }
+        // Elemental Vault Barrier Ring (`五行元素护障`)
+        if (e.elemBarrier) {
+          const bc = e.elemBarrier === "frost" ? [0.54, 0.94, 1.0] : [1.0, 0.52, 0.24];
+          V7Vfx.drawArcRibbon(V7GL, e.x, e.y - 12 - lift, (e.r || 30) + 12, ((e.r || 30) + 12) * 0.78, 0, PI * 2, 3.0, bc[0], bc[1], bc[2], 0.82, 16, "add");
         }
         const ew = cellWidth(es.sheet, es.cols, es.rows, es.height);
         V7GL.drawSprite(es.sheet, {
@@ -481,12 +576,157 @@ const V7Renderer = (() => {
           flashR: 1.0, flashG: 0.96, flashB: 0.86, flashA: es.hitFlash,
           rimR: es.rim[0], rimG: es.rim[1], rimB: es.rim[2], rimA: es.rim[3]
         });
+        // Directional Frontline Iron Shield Arc (`架盾妖卫`)
+        if ((e.frontShieldHp || 0) > 0) {
+          const sf = Number.isFinite(e.shieldFacing) ? e.shieldFacing : ((e.facing || 1) >= 0 ? 0 : PI);
+          const shPct = clamp(e.frontShieldHp / Math.max(1, e.maxFrontShieldHp || e.frontShieldHp), 0.25, 1);
+          V7Vfx.drawArcRibbon(V7GL, e.x, e.y - 10 - lift, (e.r || 30) + 13, ((e.r || 30) + 13) * 0.78, sf - 1.12, sf + 1.12, 4.4 * shPct + 1.4, 1.0, 0.78, 0.34, 0.92, 10, "add");
+          V7Vfx.drawArcRibbon(V7GL, e.x, e.y - 10 - lift, (e.r || 30) + 15, ((e.r || 30) + 15) * 0.78, sf - 0.82, sf + 0.82, 1.6, 1.0, 0.98, 0.86, 0.85, 8, "add");
+        }
+        // Hexagonal Golden Ward Barrier (`护山金钟`)
+        if ((e.wardHp || 0) > 0) {
+          const wr = (e.r || 36) + 16;
+          const hexPts = [];
+          for (let hIdx = 0; hIdx <= 6; hIdx++) {
+            const ha = nowSec * 0.8 + (hIdx * PI) / 3;
+            hexPts.push({ x: e.x + cos(ha) * wr, y: e.y - 14 - lift + sin(ha) * wr * 0.68, halfW: 2.8, r: 1.0, g: 0.86, b: 0.42, a: 0.88 });
+          }
+          V7GL.drawRibbon(hexPts, 1, "add");
+        }
+        // Cloud Mirror Counter Emblem (`铜镜反震`)
+        if ((e.mirrorTimer || 0) > 0 && V7GL.getTexture("relic_cloud_mirror")) {
+          const mFace = e.facing !== undefined ? e.facing : -1;
+          V7GL.drawSprite("relic_cloud_mirror", {
+            x: e.x + mFace * 34, y: e.y - 22 - lift, w: 46, h: 46, px: 0.5, py: 0.5,
+            rot: nowSec * 5.0, a: 0.92, rimR: 1.0, rimG: 0.90, rimB: 0.52, rimA: 0.85
+          });
+        }
+        // Boss Weakpoint Core Reticle (`本命妖丹破核准星`)
+        if (!inPhoto && e.isBoss && !e.isTitan && !e.partSevered && (e.partHp || 0) > 0 && (e.weakpointExposed || e.state === "windup" || e.state === "stun" || e.enraged)) {
+          const isH = arena.weaponPosture === "xuanzhong";
+          const wc = isH ? [1.0, 0.40, 0.36] : [1.0, 0.84, 0.42];
+          V7Vfx.drawArcRibbon(V7GL, e.x, e.y - 38 - lift, 18, 18, 0, PI * 2, 2.0, wc[0], wc[1], wc[2], 0.88, 14, "add");
+          for (let q = 0; q < 4; q++) {
+            const qa = -nowSec * 3.2 + q * PI * 0.5;
+            V7GL.drawRibbon([
+              { x: e.x + cos(qa) * 12, y: e.y - 38 - lift + sin(qa) * 12, halfW: 1.6, r: wc[0], g: wc[1], b: wc[2], a: 0.92 },
+              { x: e.x + cos(qa) * 25, y: e.y - 38 - lift + sin(qa) * 25, halfW: 1.0, r: 1, g: 0.96, b: 0.84, a: 0.85 }
+            ], 1, "add");
+          }
+        }
+        // Inner Demon 8 Orbiting Mirror Swords & Parry Stance Ring (`太虚心魔镜像`)
+        if (e.isInnerDemon) {
+          const dc = e.demonPosture === "xuanzhong" ? [1.0, 0.82, 0.38] : [0.82, 0.56, 1.0];
+          for (let ms = 0; ms < 8; ms++) {
+            const ma = (e.swordOrbitAng || nowSec * 4) + (ms * PI * 2) / 8;
+            const mx = e.x + cos(ma) * 76, my = e.y - 24 + sin(ma) * 42;
+            const dir = ma + PI * 0.5;
+            V7GL.drawRibbon([
+              { x: mx - cos(dir) * 16, y: my - sin(dir) * 16, halfW: 0.8, r: dc[0], g: dc[1], b: dc[2], a: 0.6 },
+              { x: mx, y: my, halfW: 3.8, r: 0.98, g: 0.96, b: 1.0, a: 0.96 },
+              { x: mx + cos(dir) * 18, y: my + sin(dir) * 18, halfW: 0.5, r: dc[0], g: dc[1], b: dc[2], a: 0.95 }
+            ], 0, "add");
+          }
+          if ((e.demonParryTimer || 0) > 0) {
+            V7Vfx.drawArcRibbon(V7GL, e.x, e.y + 8, (e.r || 46) + 26, ((e.r || 46) + 26) * 0.56, 0, PI * 2, 3.6, 0.88, 0.68, 1.0, 0.94, 20, "add");
+          }
+        }
+        // Colossal Titan 3 Independently Lockable Parts & Forehead Eye Sweeping Laser (`太古烛龙`)
+        if (e.isTitan && e.titanParts && typeof getTitanPartWorldPos === "function") {
+          for (const pk of ["left_claw", "brow_eye", "right_halberd"]) {
+            const pt = e.titanParts[pk];
+            if (!pt || pt.broken) continue;
+            const wp = getTitanPartWorldPos(e, pk);
+            const isLk = arena.lockedTitanPart === pk;
+            const tc = isLk ? [0.46, 1.0, 0.90] : (pk === "brow_eye" ? [1.0, 0.88, 0.50] : [1.0, 0.62, 0.28]);
+            V7Vfx.drawArcRibbon(V7GL, wp.x, wp.y, isLk ? 28 : 21, isLk ? 28 : 21, 0, PI * 2, isLk ? 3.2 : 2.0, tc[0], tc[1], tc[2], 0.92, 16, "add");
+          }
+          if ((e.laserSweepTimer || 0) > 0) {
+            const eyePos = getTitanPartWorldPos(e, "brow_eye");
+            const lx2 = eyePos.x + cos(e.laserAng || PI) * 780;
+            const ly2 = eyePos.y + sin(e.laserAng || PI) * 520;
+            V7GL.drawRibbon([
+              { x: eyePos.x, y: eyePos.y, halfW: 14, r: 1.0, g: 0.34, b: 0.28, a: 0.92 },
+              { x: lx2, y: ly2, halfW: 18, r: 1.0, g: 0.42, b: 0.30, a: 0.82 }
+            ], 0, "add");
+            V7GL.drawRibbon([
+              { x: eyePos.x, y: eyePos.y, halfW: 5, r: 1.0, g: 0.98, b: 0.86, a: 0.98 },
+              { x: lx2, y: ly2, halfW: 6, r: 1.0, g: 0.94, b: 0.72, a: 0.94 }
+            ], 0, "add");
+          }
+        }
       } else if (ac.kind === "player" && heroSample) {
         const p = ac.obj;
         const perilDim = dWeight > 0.4;
         // Back-layer high-altitude flying swords
         if (!(curStance === "giant" && !chargingVolley && !stunnedBoss)) {
           V7Vfx.drawFlyingSwordsLayer(V7GL, "back", swordTint, nowSec, perilDim);
+        }
+        // Jade Decoys (`闪避残影剑分身`)
+        for (const dc of (arena.jadeDecoys || [])) {
+          const dw = cellWidth(heroSample.sheet, heroSample.cols, heroSample.rows, heroSample.height);
+          V7GL.drawSprite(heroSample.sheet, {
+            cols: heroSample.cols, rows: heroSample.rows, frame: heroSample.frame,
+            x: dc.x, y: dc.y + 34, w: dw, h: heroSample.height,
+            px: heroSample.ax, py: heroSample.ay, flipX: dc.facing < 0,
+            r: 0.42, g: 0.98, b: 0.90, a: 0.58 * clamp((dc.life || 0) / 0.35, 0.2, 1), lit: 0.2, blend: "add"
+          });
+        }
+        // Soul Dharma Avatars (`镇妖魂印·妖王法相`)
+        for (const sa of (arena.soulAvatars || [])) {
+          const sf = sin(clamp(sa.t || 0, 0, 1) * PI);
+          if (sf > 0.03 && sa.art && V7GL.getTexture(sa.art)) {
+            const sh = 178 + (sa.t || 0) * 24;
+            const sw = cellWidth(sa.art, 1, 1, sh);
+            V7GL.drawSprite(sa.art, {
+              x: sa.x, y: sa.y - 16 - (sa.t || 0) * 14, w: sw, h: sh, px: 0.5, py: 0.65,
+              flipX: sa.facing < 0, a: 0.78 * sf, lit: 0.15, blend: "add",
+              rimR: 1.0, rimG: 0.84, rimB: 0.46, rimA: 0.90
+            });
+          }
+        }
+        // Astral Giant Dharma Form (`法天象地`) towering translucent silhouette behind hero
+        if (arena.astralForm && arena.astralForm.active) {
+          const af = arena.astralForm;
+          const acCol = af.mode === "demonic" ? [1.0, 0.38, 0.44] : [0.56, 0.98, 0.90];
+          const aw = cellWidth(heroSample.sheet, heroSample.cols, heroSample.rows, heroSample.height * 2.05);
+          V7GL.drawSprite(heroSample.sheet, {
+            cols: heroSample.cols, rows: heroSample.rows, frame: heroSample.frame,
+            x: heroSample.x, y: heroSample.y + 12, w: aw, h: heroSample.height * 2.05,
+            px: heroSample.ax, py: heroSample.ay, flipX: heroSample.flipX,
+            r: acCol[0], g: acCol[1], b: acCol[2], a: 0.44, lit: 0.1, blend: "add"
+          });
+          V7GL.pushLight(p.x, p.y - 80, 260, acCol[0], acCol[1], acCol[2], 0.75, 1.3);
+        }
+        // Mythic Mount (`山海灵骑`) carrying hero
+        if (onMount && arena.mountState) {
+          const mSpec = (typeof MYTHIC_MOUNTS !== "undefined" && MYTHIC_MOUNTS[arena.mountState.mountId || "qilin"]) || null;
+          const mKey = (mSpec && mSpec.art && V7GL.getTexture(mSpec.art)) ? mSpec.art : (V7GL.getTexture("pet_roc") ? "pet_roc" : "pet_fox");
+          if (V7GL.getTexture(mKey)) {
+            const mh = 112;
+            const mw = cellWidth(mKey, 1, 1, mh);
+            V7GL.drawSprite(mKey, {
+              x: p.x, y: p.y + 26 - heroSample.liftZ, w: mw, h: mh, px: 0.5, py: 0.82,
+              flipX: p.facing < 0, rimR: 1.0, rimG: 0.84, rimB: 0.42, rimA: 0.85
+            });
+            V7GL.pushLight(p.x, p.y + 12, 160, 1.0, 0.76, 0.34, 0.58, 1.2);
+          }
+        }
+        // Sanqing Tri-Clones (`一气化三清`) flanking hero
+        if (arena.sanqingState && arena.sanqingState.active) {
+          const cw = cellWidth(heroSample.sheet, heroSample.cols, heroSample.rows, heroSample.height * 0.94);
+          const offsets = [
+            { dx: -56, dy: -10, col: [0.44, 0.98, 0.90] },
+            { dx:  56, dy: -10, col: [0.84, 0.62, 1.00] }
+          ];
+          for (const ofst of offsets) {
+            V7GL.drawSprite(heroSample.sheet, {
+              cols: heroSample.cols, rows: heroSample.rows, frame: heroSample.frame,
+              x: heroSample.x + ofst.dx, y: heroSample.y + ofst.dy, w: cw, h: heroSample.height * 0.94,
+              px: heroSample.ax, py: heroSample.ay, flipX: heroSample.flipX,
+              r: ofst.col[0], g: ofst.col[1], b: ofst.col[2], a: 0.68, lit: 0.2, blend: "add"
+            });
+          }
         }
         // Dash afterimages (crisp translucent cyan silhouettes)
         for (let i = 0; !rm && i < (p.afterimages || []).length; i += Math.max(1, Math.ceil(p.afterimages.length / 4))) {
@@ -501,13 +741,15 @@ const V7Renderer = (() => {
             });
           }
         }
-        // Grounded shadow + invulnerability / posture rim on floor
+        // Grounded shadow + invulnerability / posture / shield rim on floor
         const shScale = Math.max(0.45, 1 - heroSample.liftZ / 150);
         drawContactShadowGL(p.x, p.y + 34, 38 * shScale, 14 * shScale, 0.62 * shScale);
         if (p.invuln > 0) {
           V7GL.drawDiegeticFloor({ mode: 2, x: p.x, y: p.y + 34, rx: 42, ry: 18, progress: 0.9, readyFlag: 1, isSweep: 1, liveRatio: 0.92, r: 0.54, g: 1.0, b: 0.92, a: 0.85 });
         } else if (arena.weaponPosture === "xuanzhong" || (p.hyperArmorTimer || 0) > 0) {
           V7GL.drawDiegeticFloor({ mode: 2, x: p.x, y: p.y + 34, rx: 40, ry: 16, progress: 0.7, isSweep: 1, liveRatio: 0.9, r: 1.0, g: 0.72, b: 0.30, a: 0.74 });
+        } else if ((p.shieldHp || 0) > 0) {
+          V7Vfx.drawArcRibbon(V7GL, p.x, p.y + 24, 44, 21, 0, PI * 2, 2.2, 1.0, 0.88, 0.52, 0.72, 16, "add");
         }
 
         // Flowing Verlet Celadon Scarf trailing smoothly from Gu Changqing's shoulder!
@@ -524,6 +766,17 @@ const V7Renderer = (() => {
           flashR: 1.0, flashG: 0.95, flashB: 0.85, flashA: heroSample.hitFlash,
           rimR: rimCol[0], rimG: rimCol[1], rimB: rimCol[2], rimA: rimCol[3]
         });
+
+        // Golden-Armored Pill Acolyte Guardian (`金甲丹童`)
+        if (arena.pillAcolyte && arena.pillAcolyte.active && V7GL.getTexture("actor_golden_pill_acolyte")) {
+          const pa = arena.pillAcolyte;
+          const paBob = rm ? 0 : sin(nowSec * 6.0) * 5;
+          const paw = cellWidth("actor_golden_pill_acolyte", 1, 1, 76);
+          V7GL.drawSprite("actor_golden_pill_acolyte", {
+            x: pa.x, y: pa.y + paBob, w: paw, h: 76, px: 0.5, py: 0.6, flipX: pa.facing < 0,
+            rimR: 1.0, rimG: 0.86, rimB: 0.44, rimA: 0.80
+          });
+        }
 
         // Spirit Pet floating lightly at shoulder
         if (game.pet?.id && typeof SPIRIT_PETS !== "undefined" && SPIRIT_PETS[game.pet.id]) {
@@ -564,10 +817,11 @@ const V7Renderer = (() => {
       V7GL.pushLight(pr.x, pr.y, (pr.r || 20) * 3.4, cr, cg, cb, 0.52, 1.1);
     }
 
-    // 5h. Living Animated Spirits (Flapping Crane + Swimming Koi), 18-Segment Ink Dragon, Feibai Blade Smears!
+    // 5h. Living Animated Spirits (Flapping Crane + Swimming Koi), 18-Segment Ink Dragon, Feibai Blade Smears & Foreground Combat VFX!
     V7Vfx.drawLivingSpirits(V7GL, nowSec, false);
     V7Vfx.drawSpiritDragons(V7GL, nowSec);
     V7Vfx.drawBladeSmears(V7GL, dWeight);
+    V7Vfx.drawForegroundCombatFx(V7GL, nowSec, dWeight);
 
     // 5i. Diegetic Eye/Blade Glint Stars right over telegraphing enemies!
     V7Telegraph.drawGlintPass(V7GL, signals, enemySamples, nowSec);
@@ -745,10 +999,45 @@ const V7Renderer = (() => {
       ctx2d.restore();
     }
 
-    // Screen-space crisp typography: minimal enemy life threads, quiet serif floats, optional Assist whisper!
-    V7Hud.drawEnemyLifeThreads2D(ctx2d, arena.enemies, stableTransform, w, h);
+    // Screen-space crisp typography: minimal enemy & destructible prop life threads, quiet serif floats, Qimen/Titan tags, optional Assist whisper!
+    V7Hud.drawEnemyLifeThreads2D(ctx2d, arena.enemies, stableTransform, w, h, arena.props);
     V7Hud.drawQuietFloats2D(ctx2d, arena.floats, stableTransform);
     V7Telegraph.drawAssistOverlay2D(ctx2d, signals, stableTransform, w, h);
+
+    // Subtle Qimen gate seal & locked Titan part label in crisp screen-space serif
+    if (!(inPhoto && photoMode.uiHidden)) {
+      if (arena.qimenArray && arena.qimenArray.active && arena.qimenArray.gate) {
+        const qa = arena.qimenArray;
+        const qp = stableTransform.transformPoint({ x: qa.x, y: qa.y + qa.r * 0.60 + 18 });
+        ctx2d.save();
+        ctx2d.textAlign = "center";
+        ctx2d.textBaseline = "middle";
+        ctx2d.font = '700 11.5px "Noto Serif SC", "Songti SC", serif';
+        ctx2d.strokeStyle = "rgba(6, 12, 16, 0.88)";
+        ctx2d.lineWidth = 3;
+        const qTxt = `${qa.gate.name} · ${qa.gate.sub || ""}`.replace(/\s*·\s*$/, "");
+        ctx2d.strokeText(qTxt, qp.x, qp.y);
+        ctx2d.fillStyle = qa.gate.color || "#ffe28a";
+        ctx2d.fillText(qTxt, qp.x, qp.y);
+        ctx2d.restore();
+      }
+      const titanFoe = (arena.enemies || []).find(e => e && e.hp > 0 && e.isTitan && e.titanParts);
+      if (titanFoe && arena.lockedTitanPart && titanFoe.titanParts[arena.lockedTitanPart] && !titanFoe.titanParts[arena.lockedTitanPart].broken && typeof getTitanPartWorldPos === "function") {
+        const ptObj = titanFoe.titanParts[arena.lockedTitanPart];
+        const wp = getTitanPartWorldPos(titanFoe, arena.lockedTitanPart);
+        const sp = stableTransform.transformPoint({ x: wp.x, y: wp.y - 34 });
+        ctx2d.save();
+        ctx2d.textAlign = "center";
+        ctx2d.textBaseline = "middle";
+        ctx2d.font = '700 12px "Noto Serif SC", "Songti SC", serif';
+        ctx2d.strokeStyle = "rgba(6, 12, 16, 0.88)";
+        ctx2d.lineWidth = 3;
+        ctx2d.strokeText(ptObj.name, sp.x, sp.y);
+        ctx2d.fillStyle = "#70ffe6";
+        ctx2d.fillText(ptObj.name, sp.x, sp.y);
+        ctx2d.restore();
+      }
+    }
 
     // V7.2 Sect Defense Top Spirit-Vein Core Status Bar (visible during 3-wave defense!)
     if (arena.sectDefense && arena.sectDefense.active) {

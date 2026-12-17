@@ -287,15 +287,58 @@
     const st = SWORD_STANCES[arena.stanceIdx];
     Sound.clang(1.15, 0.11);
     arena.swords.forEach(sw => { sw.state = "orbit"; sw.timer = 0.08; });
+    const p = arena.player;
     if (st.id === "giant") {
-      arena.giantSword.x = arena.player.x;
-      arena.giantSword.y = arena.player.y - 20;
+      arena.giantSword.x = p.x;
+      arena.giantSword.y = p.y - 20;
       arena.giantSword.z = 65;
       arena.giantSword.state = "hover";
       arena.giantSword.timer = 0.35;
     }
-    addRipple(arena.player.x, arena.player.y + 28, 64, st.color);
-    addFloat(`剑阵 · 【${st.name}】`, arena.player.x, arena.player.y - 58, st.color, 20, true);
+    // V7.3 Stance-Shift Active Pulse (3.0s internal CD)
+    const hasCombatFoes = (arena.enemies || []).some(e => e && e.hp > 0);
+    if (hasCombatFoes && !(arena.stancePulseCd > 0)) {
+      arena.stancePulseCd = 3.0;
+      if (st.id === "ring") {
+        let swept = 0;
+        for (let i = arena.projectiles.length - 1; i >= 0; i--) {
+          const pr = arena.projectiles[i];
+          if (!pr.friendly && Math.hypot(pr.x - p.x, pr.y - p.y) < 128) {
+            spawnSparks(pr.x, pr.y, 6, 0, 3.14, "#70ffe6");
+            arena.projectiles.splice(i, 1);
+            swept++;
+          }
+        }
+        addRipple(p.x, p.y + 24, 128, "#70ffe6");
+        addFloat(swept > 0 ? "剑环斩弹" : "护身剑环", p.x, p.y - 58, "#70ffe6", 17, true);
+      } else if (st.id === "giant") {
+        const tgtG = (typeof duelControl !== "undefined" && duelControl.subject && duelControl.subject.hp > 0)
+          ? duelControl.subject
+          : arena.enemies.find(e => e && e.hp > 0);
+        if (tgtG) {
+          arena.giantSword.x = tgtG.x;
+          arena.giantSword.y = tgtG.y;
+          arena.giantSword.targetX = tgtG.x;
+          arena.giantSword.targetY = tgtG.y;
+          arena.giantSword.z = 78;
+          arena.giantSword.state = "slam";
+          arena.giantSword.timer = 0.14;
+          addFloat("巨阙天降", tgtG.x, tgtG.y - 68, "#ffe28a", 17, true);
+        }
+      } else if (st.id === "hunt") {
+        const foes = arena.enemies.filter(e => e && e.hp > 0);
+        if (foes.length) {
+          arena.swords.forEach((sw, idx) => {
+            const tgt = foes[idx % foes.length];
+            Object.assign(sw, { state: "strike", target: tgt, isActiveSynergy: true, timer: 0.42, maxStrikeT: 0.42, curveSign: idx % 2 ? -1 : 1, zDepth: 1 });
+          });
+          addFloat("追魂齐出", p.x, p.y - 58, "#70ffe6", 17, true);
+        }
+      }
+    } else {
+      addFloat(`剑阵 · ${st.name}`, p.x, p.y - 58, st.color, 17, true);
+    }
+    addRipple(p.x, p.y + 28, 64, st.color);
     showToast(`${st.name} · ${st.badge}`);
     saveGame();
     updateHud();
@@ -516,6 +559,17 @@
     arena.calmT = COMBAT_CALM_GRACE_SEC;
     arena.calmFlushed = false;
     arena.runBoons = [];
+    arena.runBoonTiers = {};
+    arena.bonusGourdCap = 0;
+    arena.fieldTigerElixir = false;
+    arena.bloodSwordFury = false;
+    arena.towerBoonReady = false;
+    arena.towerLawName = "";
+    arena.outpostWave2Pending = false;
+    arena.roomCombatStartAt = 0;
+    arena.roomTechTriggered = false;
+    arena.weaponSwapStrikeCd = 0;
+    arena.stancePulseCd = 0;
     arena.boonRerollsLeft = 1;
     arena.slashEchoCounter = 0;
     arena.player.boonOverloadTimer = 0;
@@ -627,6 +681,17 @@
     arena.roomBranch = "outpost";
     arena.towerMode = towerMode;
     arena.runBoons = [];
+    arena.runBoonTiers = {};
+    arena.bonusGourdCap = 0;
+    arena.fieldTigerElixir = false;
+    arena.bloodSwordFury = false;
+    arena.towerBoonReady = false;
+    arena.towerLawName = "";
+    arena.outpostWave2Pending = false;
+    arena.roomCombatStartAt = 0;
+    arena.roomTechTriggered = false;
+    arena.weaponSwapStrikeCd = 0;
+    arena.stancePulseCd = 0;
     arena.boonRerollsLeft = 1 + (game ? getSanctumBonuses(game).bonusBoonRerolls : 0);
     arena.slashEchoCounter = 0;
     arena.player.boonOverloadTimer = 0;
@@ -817,27 +882,139 @@
     return "距霜池远些，按 Y 切剑轮阵斩碎霜弹。";
   }
 
-  // ==================== M2: 5-LAYER EXPEDITION STAR-MAP & RUN-SCOPED BOONS ====================
+  function isStageScoutedByLu(g, stageIdx) {
+    if (!g || !g.luScoutedStages || typeof g.luScoutedStages !== "object") return false;
+    return Boolean(g.luScoutedStages[String(stageIdx)]);
+  }
+
+  // ==================== M2/V7.3: DYNAMIC 5-LAYER 9–10 NODE STAR-MAP & RUN-SCOPED BOONS ====================
   function generateDungeonMap(stageIdx) {
     const climKeys = Object.keys(DUNGEON_CLIMATES);
+    const affixKeys = typeof DUNGEON_ROUTE_AFFIXES !== "undefined" ? Object.keys(DUNGEON_ROUTE_AFFIXES) : [];
     const pickClim = (offset) => climKeys[(stageIdx + offset + Math.floor(Math.random() * climKeys.length)) % climKeys.length];
-    const nodes = {
-      n0_0: { id: "n0_0", layer: 0, row: 0, type: "outpost",         climate: pickClim(0), next: ["n1_0", "n1_1"] },
-      n1_0: { id: "n1_0", layer: 1, row: 0, type: "elite_loot",      climate: pickClim(1), next: ["n2_0", "n2_1"] },
-      n1_1: { id: "n1_1", layer: 1, row: 1, type: "merchant_event",  climate: pickClim(2), next: ["n2_0", "n2_1"] },
-      n2_0: { id: "n2_0", layer: 2, row: 0, type: "elemental_vault", climate: pickClim(3), next: ["n3_0", "n3_1"] },
-      n2_1: { id: "n2_1", layer: 2, row: 1, type: "spirit_spring",   climate: "spirit_mist", next: ["n3_0", "n3_1"] },
-      n3_0: { id: "n3_0", layer: 3, row: 0, type: "vanguard_clash",  climate: pickClim(1), next: ["n4_0"] },
-      n3_1: { id: "n3_1", layer: 3, row: 1, type: "mystery_shrine",  climate: pickClim(2), next: ["n4_0"] },
-      n4_0: { id: "n4_0", layer: 4, row: 0, type: "boss",            climate: stageIdx >= 3 ? "blood_haze" : "thunder_loom", next: [] }
+    const shuffle = (arr) => {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+      }
+      return a;
     };
-    // Ensure sibling branches in Layers 1-3 never share identical climate when rolled randomly
-    if (nodes.n1_0.climate === nodes.n1_1.climate) nodes.n1_1.climate = climKeys[(climKeys.indexOf(nodes.n1_0.climate) + 1) % climKeys.length];
-    if (nodes.n2_0.climate === nodes.n2_1.climate) nodes.n2_0.climate = climKeys[(climKeys.indexOf(nodes.n2_1.climate) + 2) % climKeys.length];
-    if (nodes.n3_0.climate === nodes.n3_1.climate) nodes.n3_1.climate = climKeys[(climKeys.indexOf(nodes.n3_0.climate) + 1) % climKeys.length];
+
+    const shapes = [[2, 3, 2], [2, 2, 3], [3, 2, 2], [3, 2, 3]];
+    const midCounts = shapes[Math.floor(Math.random() * shapes.length)];
+    const layerCounts = [1, midCounts[0], midCounts[1], midCounts[2], 1];
+
+    const poolByLayer = {
+      1: shuffle(["elite_loot", "merchant_event", "elemental_vault", "vanguard_clash"]),
+      2: shuffle(["elemental_vault", "spirit_spring", "elite_loot", "vanguard_clash", "merchant_event"]),
+      3: shuffle(["vanguard_clash", "mystery_shrine", "elite_loot", "spirit_spring"])
+    };
+
+    const chosenTypes = {
+      0: ["outpost"],
+      1: poolByLayer[1].slice(0, layerCounts[1]),
+      2: poolByLayer[2].slice(0, layerCounts[2]),
+      3: poolByLayer[3].slice(0, layerCounts[3]),
+      4: ["boss"]
+    };
+
+    const allMidTypes = () => [...chosenTypes[1], ...chosenTypes[2], ...chosenTypes[3]];
+    if (!allMidTypes().some(t => t === "merchant_event" || t === "spirit_spring")) {
+      const target = chosenTypes[2].includes("spirit_spring") ? "merchant_event" : "spirit_spring";
+      if (!chosenTypes[2].includes(target)) chosenTypes[2][chosenTypes[2].length - 1] = target;
+    }
+    if (!allMidTypes().some(t => t === "elite_loot" || t === "elemental_vault")) {
+      if (!chosenTypes[1].includes("elite_loot")) chosenTypes[1][0] = "elite_loot";
+    }
+    if (!allMidTypes().some(t => t === "vanguard_clash" || t === "mystery_shrine")) {
+      if (!chosenTypes[3].includes("vanguard_clash")) chosenTypes[3][0] = "vanguard_clash";
+    }
+
+    const layers = [];
+    const nodes = {};
+    for (let l = 0; l < 5; l++) {
+      const colIds = [];
+      const usedClims = new Set();
+      for (let r = 0; r < layerCounts[l]; r++) {
+        const id = `n${l}_${r}`;
+        colIds.push(id);
+        const rType = chosenTypes[l][r];
+        let clim = l === 4 ? (stageIdx >= 3 ? "blood_haze" : "thunder_loom") : (rType === "spirit_spring" ? "spirit_mist" : pickClim(l + r));
+        if (usedClims.has(clim)) {
+          clim = climKeys.find(ck => !usedClims.has(ck)) || clim;
+        }
+        usedClims.add(clim);
+        const isPeaceful = Boolean(DUNGEON_ROOM_TYPES[rType] && DUNGEON_ROOM_TYPES[rType].peaceful);
+        let affix = null;
+        if (l >= 1 && l <= 3 && affixKeys.length && Math.random() < 0.56) {
+          const allowed = isPeaceful ? affixKeys.filter(k => k !== "demon_surge") : affixKeys;
+          affix = allowed[Math.floor(Math.random() * allowed.length)] || null;
+        }
+        nodes[id] = {
+          id, layer: l, row: r, type: rType, climate: clim,
+          affix,
+          revealed: affix !== "mist_veil",
+          next: []
+        };
+      }
+      layers.push(colIds);
+    }
+
+    // Guarantee at least 2 mid-layer nodes have a route affix so every expedition offers risk/reward choices
+    const midNodes = [...layers[1], ...layers[2], ...layers[3]].map(id => nodes[id]);
+    let affixCount = midNodes.filter(nd => Boolean(nd.affix)).length;
+    if (affixCount < 2 && affixKeys.length) {
+      for (const nd of shuffle(midNodes)) {
+        if (affixCount >= 2) break;
+        if (nd.affix) continue;
+        const isPeaceful = Boolean(DUNGEON_ROOM_TYPES[nd.type] && DUNGEON_ROOM_TYPES[nd.type].peaceful);
+        const allowed = isPeaceful ? affixKeys.filter(k => k !== "demon_surge") : affixKeys;
+        nd.affix = allowed[Math.floor(Math.random() * allowed.length)] || "spirit_vein";
+        nd.revealed = nd.affix !== "mist_veil";
+        affixCount++;
+      }
+    }
+
+    // Planar non-crossing DAG edge wiring (every node in L1..L4 has inDeg >= 1 and L0..L3 has outDeg >= 1)
+    for (let l = 0; l < 4; l++) {
+      const curCol = layers[l];
+      const nxtCol = layers[l + 1];
+      const m = curCol.length, n = nxtCol.length;
+      if (m === 1) {
+        nodes[curCol[0]].next = nxtCol.slice();
+      } else if (n === 1) {
+        curCol.forEach(cid => { nodes[cid].next = [nxtCol[0]]; });
+      } else if (m === 2 && n === 3) {
+        nodes[curCol[0]].next = [nxtCol[0], nxtCol[1]];
+        nodes[curCol[1]].next = [nxtCol[1], nxtCol[2]];
+      } else if (m === 3 && n === 2) {
+        nodes[curCol[0]].next = [nxtCol[0]];
+        nodes[curCol[1]].next = [nxtCol[0], nxtCol[1]];
+        nodes[curCol[2]].next = [nxtCol[1]];
+      } else if (m === 2 && n === 2) {
+        const roll = Math.floor(Math.random() * 3);
+        if (roll === 0) {
+          nodes[curCol[0]].next = [nxtCol[0], nxtCol[1]];
+          nodes[curCol[1]].next = [nxtCol[1]];
+        } else if (roll === 1) {
+          nodes[curCol[0]].next = [nxtCol[0]];
+          nodes[curCol[1]].next = [nxtCol[0], nxtCol[1]];
+        } else {
+          nodes[curCol[0]].next = [nxtCol[0], nxtCol[1]];
+          nodes[curCol[1]].next = [nxtCol[0], nxtCol[1]];
+        }
+      } else {
+        // 3 -> 3 planar
+        nodes[curCol[0]].next = [nxtCol[0], nxtCol[1]];
+        nodes[curCol[1]].next = [nxtCol[1]];
+        nodes[curCol[2]].next = [nxtCol[1], nxtCol[2]];
+      }
+    }
+
     return {
       stageIdx,
-      layers: [["n0_0"], ["n1_0", "n1_1"], ["n2_0", "n2_1"], ["n3_0", "n3_1"], ["n4_0"]],
+      layers,
       nodes,
       currentNodeId: "n0_0",
       clearedIds: [],
@@ -870,19 +1047,25 @@
       el.innerHTML = "";
       return;
     }
-    el.innerHTML = arena.runBoons.map(bid => {
+    const boonChips = arena.runBoons.map(bid => {
       const b = RUN_BOONS.find(x => x.id === bid);
       if (!b) return "";
-      return `<span class="run-boon-chip" data-tip="${escTip("秘境道韵 · " + b.name, b.desc)}">✦ ${b.name}</span>`;
-    }).join("");
+      const tier = typeof getRunBoonTier === "function" ? getRunBoonTier(bid) : 1;
+      const tipDesc = tier >= 2 && b.lv2Desc ? `${b.desc} ${b.lv2Desc}` : b.desc;
+      return `<span class="run-boon-chip ${tier >= 2 ? "tier2" : ""}" data-tip="${escTip("秘境道韵 · " + b.name + (tier >= 2 ? " II" : ""), tipDesc)}">✦ ${b.name}${tier >= 2 ? " II" : ""}</span>`;
+    });
+    const syns = typeof getActiveRunBoonSynergies === "function" ? getActiveRunBoonSynergies() : [];
+    const synChips = syns.map(s => `<span class="run-boon-chip synergy" data-tip="${escTip("双道韵羁绊 · " + s.name, s.desc)}">◈ ${s.name}</span>`);
+    el.innerHTML = [...boonChips, ...synChips].join("");
   }
 
   function openRunBoonDraftModal(sourceNodeId = null, isReroll = false) {
     if (!game) return;
     if (!guardNotInTribulation("秘境道韵")) return;
-    const pool = RUN_BOONS.filter(b => !arena.runBoons.includes(b.id));
-    if (!pool.length) {
-      showToast("本趟秘境已悟全阶道韵！");
+    const unowned = RUN_BOONS.filter(b => !arena.runBoons.includes(b.id));
+    const upgradable = RUN_BOONS.filter(b => arena.runBoons.includes(b.id) && (typeof getRunBoonTier !== "function" || getRunBoonTier(b.id) < 2));
+    if (!unowned.length && !upgradable.length) {
+      showToast("本趟秘境十二道韵皆已臻至二阶极意！");
       return;
     }
     if (isReroll) {
@@ -890,35 +1073,62 @@
       arena.boonRerollsLeft -= 1;
     }
     arena.pendingBoonNodeId = sourceNodeId || (arena.dungeonMap ? arena.dungeonMap.currentNodeId : null);
-    const shuffled = pool.slice().sort(() => Math.random() - 0.5);
-    activeRunBoonChoices = shuffled.slice(0, Math.min(3, shuffled.length));
+
+    const choices = [];
+    const shufUp = upgradable.slice().sort(() => Math.random() - 0.5);
+    const shufNew = unowned.slice().sort(() => Math.random() - 0.5);
+    // Offer up to 1 Lv.1 -> Lv.2 evolution card when player already owns at least 1 Lv.1 boon (or more if all 12 owned)
+    if (shufUp.length > 0 && (sourceNodeId === "spring_temper" || shufNew.length < 3 || Math.random() < 0.72)) {
+      choices.push({ ...shufUp[0], _isUpgrade: true });
+    }
+    for (const b of shufNew) {
+      if (choices.length >= 3) break;
+      choices.push({ ...b, _isUpgrade: false });
+    }
+    for (const b of shufUp) {
+      if (choices.length >= 3) break;
+      if (!choices.some(c => c.id === b.id)) choices.push({ ...b, _isUpgrade: true });
+    }
+    activeRunBoonChoices = choices;
+    const isTowerDraft = typeof sourceNodeId === "string" && sourceNodeId.startsWith("tower_");
+    const isSpringDraft = sourceNodeId === "spring_temper";
+    const headerTitle = isTowerDraft ? "古塔悟道 · 择一秘境道韵或升阶极意"
+      : isSpringDraft ? "灵泉淬韵 · 升阶极意或领悟新韵"
+      : "秘境悟道 · 择一局内机制变体";
+    const synList = typeof RUN_BOON_SYNERGIES !== "undefined" ? RUN_BOON_SYNERGIES : [];
+    const totalPool = unowned.length + upgradable.length;
+
     openModal(`
       <div class="drawer-mural-banner" style="height:92px;">
         <img src="${ART.banner_relic}" alt="秘境道韵三选一" />
         <div class="drawer-mural-overlay">
           <div>
-            <span class="cinnabar-seal">秘境临时道韵</span>
-            <h2 style="font-family:var(--font-serif);font-size:21px;color:var(--gold-bright);margin-top:4px;">秘境悟道 · 择一局内机制变体</h2>
+            <span class="cinnabar-seal">${isTowerDraft ? "锁妖古塔道韵" : isSpringDraft ? "太初灵泉淬韵" : "秘境临时道韵"}</span>
+            <h2 style="font-family:var(--font-serif);font-size:21px;color:var(--gold-bright);margin-top:4px;">${headerTitle}</h2>
           </div>
           <span class="tag-chip mythic">本趟已悟 ${arena.runBoons.length} 道</span>
         </div>
       </div>
       <div style="font-size:12px;color:var(--text-sub);padding:2px 2px;">
-        秘境道韵仅在本趟出征生效，可与你的剑阵、法宝、仙葫和大道法则产生强力联动构筑！
+        秘境道韵可升阶至【极意 II】，成对组合更可激活六大【双道韵羁绊】，塑造截然不同的局内剑派！
       </div>
       <div class="law-draft-grid">
-        ${activeRunBoonChoices.map(b => `
-          <button type="button" class="law-card-btn" data-pick-run-boon="${b.id}">
+        ${activeRunBoonChoices.map(b => {
+          const isUp = Boolean(b._isUpgrade);
+          const matchingSyn = !isUp ? synList.find(s => s.pair.includes(b.id) && s.pair.some(other => other !== b.id && arena.runBoons.includes(other))) : null;
+          return `
+          <button type="button" class="law-card-btn ${isUp ? "tier2-upgrade" : ""}" data-pick-run-boon="${b.id}" style="${isUp ? "border-color:#ffd865;box-shadow:inset 0 0 18px rgba(255,216,101,0.16);" : ""}">
             <img src="${ART[b.art]}" alt="${b.name}" />
-            <div style="font-family:var(--font-serif);font-size:18px;font-weight:700;color:#fff3c4;">${b.name}</div>
-            <span class="tag-chip done" style="font-size:11px;padding:2px 9px;">★ ${b.badge}</span>
-            <span style="font-size:11.5px;color:var(--text-sub);line-height:1.45;">${b.desc}</span>
-          </button>
-        `).join("")}
+            <div style="font-family:var(--font-serif);font-size:18px;font-weight:700;color:${isUp ? "#ffe28a" : "#fff3c4"};">${b.name}${isUp ? " · II" : ""}</div>
+            <span class="tag-chip ${isUp ? "mythic" : "done"}" style="font-size:11px;padding:2px 9px;">${isUp ? "★ 极意升阶 Lv.1 → Lv.2" : "★ " + b.badge}</span>
+            ${matchingSyn ? `<span class="tag-chip" style="font-size:10.5px;padding:1px 8px;color:#70ffe6;border-color:#70ffe6;background:rgba(16,66,68,0.75);">◈ 激活羁绊 · ${matchingSyn.name}</span>` : ""}
+            <span style="font-size:11.5px;color:var(--text-sub);line-height:1.45;">${isUp && b.lv2Desc ? b.lv2Desc : b.desc}</span>
+          </button>`;
+        }).join("")}
       </div>
       <div class="draft-reroll-bar">
-        <span>局内流派构筑：每趟秘境可借此演化不同打法</span>
-        ${(arena.boonRerollsLeft || 0) > 0 && pool.length > 3
+        <span>局内流派构筑：成对道韵自动激活双韵羁绊</span>
+        ${(arena.boonRerollsLeft || 0) > 0 && totalPool > 3
           ? `<button type="button" class="btn-jade" data-action="reroll-run-boon">天机换韵（免费剩余 ${arena.boonRerollsLeft} 次）</button>`
           : `<button type="button" class="btn-ghost" data-modal-close="1">暂缓稍后择取</button>`}
       </div>
@@ -928,21 +1138,43 @@
   function applyPickedRunBoon(boonId) {
     const spec = RUN_BOONS.find(b => b.id === boonId);
     if (!spec || !game) return;
-    if (!arena.runBoons.includes(spec.id)) {
+    const prevSyns = new Set((typeof getActiveRunBoonSynergies === "function" ? getActiveRunBoonSynergies() : []).map(s => s.id));
+    let upgraded = false;
+    if (arena.runBoons.includes(spec.id)) {
+      upgraded = typeof upgradeRunBoonTier === "function" ? upgradeRunBoonTier(spec.id) : true;
+    } else {
       arena.runBoons.push(spec.id);
+      if (!arena.runBoonTiers || typeof arena.runBoonTiers !== "object") arena.runBoonTiers = {};
+      arena.runBoonTiers[spec.id] = 1;
     }
-    if (arena.dungeonMap && arena.pendingBoonNodeId && !arena.dungeonMap.boonClaimedNodeIds.includes(arena.pendingBoonNodeId)) {
-      arena.dungeonMap.boonClaimedNodeIds.push(arena.pendingBoonNodeId);
+    const srcId = arena.pendingBoonNodeId;
+    if (typeof srcId === "string" && srcId.startsWith("tower_")) {
+      arena.towerBoonReady = false;
+    } else if (arena.dungeonMap && srcId && srcId !== "spring_temper" && srcId !== "field_merchant_boon" && !arena.dungeonMap.boonClaimedNodeIds.includes(srcId)) {
+      arena.dungeonMap.boonClaimedNodeIds.push(srcId);
     }
     arena.props = arena.props.filter(pr => pr.kind !== "boon_stele");
     if (arena.nearbyProp && arena.nearbyProp.kind === "boon_stele") arena.nearbyProp = null;
     closeModal();
     Sound.fanfare();
     addRipple(arena.player.x, arena.player.y + 18, 120, "#ffe28a");
-    addFloat(`✦ 悟得秘境道韵【${spec.name}】！`, arena.player.x, arena.player.y - 58, "#ffe28a", 20, true);
-    showToast(`✦ 悟得局内道韵【${spec.name}】：${spec.desc}`);
+    if (upgraded) {
+      addFloat(`极意·${spec.name}`, arena.player.x, arena.player.y - 58, "#ffe28a", 20, true);
+      showToast(`✦ 道韵升阶【${spec.name} II】：${spec.lv2Desc || spec.desc}`);
+    } else {
+      addFloat(`悟道·${spec.name}`, arena.player.x, arena.player.y - 58, "#ffe28a", 20, true);
+      showToast(`✦ 悟得局内道韵【${spec.name}】：${spec.desc}`);
+    }
+    const nowSyns = typeof getActiveRunBoonSynergies === "function" ? getActiveRunBoonSynergies() : [];
+    const unlockedSyn = nowSyns.find(s => !prevSyns.has(s.id));
+    if (unlockedSyn) {
+      addRipple(arena.player.x, arena.player.y + 18, 155, unlockedSyn.col || "#70ffe6");
+      addFloat(`羁绊·${unlockedSyn.name}`, arena.player.x, arena.player.y - 90, unlockedSyn.col || "#70ffe6", 20, true);
+      showToast(`◈ 双道韵羁绊激活【${unlockedSyn.name}】：${unlockedSyn.desc}`);
+    }
     renderRunBoonStrip();
     renderPropInteractHud();
+    if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
     updateHud();
   }
 
@@ -1010,8 +1242,12 @@
       selectedDungeonPreviewNodeId = selectable[0] || curNode.id;
     }
     const selNd = dm.nodes[selectedDungeonPreviewNodeId] || curNode;
+    const luScouted = isStageScoutedByLu(game, dm.stageIdx);
+    const isNodeMasked = (nd) => Boolean(nd && nd.affix === "mist_veil" && !nd.revealed && !luScouted);
+    const selMasked = isNodeMasked(selNd);
     const selRoom = DUNGEON_ROOM_TYPES[selNd.type];
     const selClim = DUNGEON_CLIMATES[selNd.climate];
+    const selAffix = selNd.affix && typeof DUNGEON_ROUTE_AFFIXES !== "undefined" ? DUNGEON_ROUTE_AFFIXES[selNd.affix] : null;
     const selCanGo = selectable.includes(selNd.id);
     const loreKey = selNd.type === "boss"
       ? (isVanguard ? "boss_pre_vanguard" : `boss_pre_stage${dm.stageIdx}`)
@@ -1019,13 +1255,14 @@
     const hasLore = Boolean(loreKey && typeof CHAPTER_CUTSCENES !== "undefined" && CHAPTER_CUTSCENES[loreKey]);
     const loreSeen = Boolean(loreKey && game.seenCutscenes && game.seenCutscenes[loreKey]);
     const status = selectable.length ? "本层已清 · 择一可达节点" : curCleared ? "本卷已清" : "退敌后可择路";
+    const activeSyns = typeof getActiveRunBoonSynergies === "function" ? getActiveRunBoonSynergies() : [];
 
     openModal(`
       <section class="journey atlas">
         <img class="journey-land" alt="" src="${ART[stg.arenaArt]}">
         <header>
           <div>
-            <small>秘境星图　·　${isVanguard ? "第五卷" : CAMPAIGN_ACTS[dm.stageIdx].actLabel}</small>
+            <small>秘境星图　·　${isVanguard ? "第五卷" : CAMPAIGN_ACTS[dm.stageIdx].actLabel}${luScouted ? "　·　玄松勘破" : ""}</small>
             <h2>${escapeHtml(stg.name)}</h2>
           </div>
           <div class="atlas-here">
@@ -1045,21 +1282,27 @@
                   const nd = dm.nodes[nid];
                   const rSpec = DUNGEON_ROOM_TYPES[nd.type];
                   const cSpec = DUNGEON_CLIMATES[nd.climate];
+                  const afSpec = nd.affix && typeof DUNGEON_ROUTE_AFFIXES !== "undefined" ? DUNGEON_ROUTE_AFFIXES[nd.affix] : null;
+                  const masked = isNodeMasked(nd);
                   const isCur = dm.currentNodeId === nid;
                   const cleared = dm.clearedIds.includes(nid);
                   const canPick = selectable.includes(nid);
                   const isSel = selNd.id === nid;
                   const cls = `${isCur ? "current" : canPick ? "selectable" : cleared ? "cleared" : "locked"}${isSel ? " is-previewing" : ""}`;
                   const state = isCur ? "所在" : canPick ? "可达" : cleared ? "已过" : "";
-                  const name = nd.type === "boss" ? (isVanguard ? "道影先遣" : stg.bossName) : rSpec.name;
+                  const name = masked ? "迷雾奇域" : (nd.type === "boss" ? (isVanguard ? "道影先遣" : stg.bossName) : rSpec.name);
+                  const iconArt = masked ? ART.icon_seal : (ART[sigils[nd.type]] || ART.icon_blade);
+                  const prizeText = masked ? "双倍本卷灵材" : prizes[nd.type];
+                  const riskText = masked ? "入内方现真容" : risks[nd.type];
                   return `
                     <button type="button" class="dmap-node-card ${cls}" data-dmap-node-id="${nid}" data-dmap-preview="${nid}">
-                      <span class="route-token"><img alt="" src="${ART[sigils[nd.type]] || ART.icon_blade}">
+                      <span class="route-token"><img alt="" src="${iconArt}">
                         ${state ? `<i>${state}</i>` : ""}
                       </span>
                       <strong>${escapeHtml(name)}</strong>
-                      <span>${escapeHtml(prizes[nd.type])}</span>
-                      <small>${escapeHtml(cSpec.name)} · ${escapeHtml(risks[nd.type])}</small>
+                      ${afSpec ? `<span class="dmap-affix-pill" style="color:${afSpec.col};">${escapeHtml(nd.affix === "mist_veil" && luScouted ? "勘破·双倍灵材" : afSpec.short)}</span>` : ""}
+                      <span>${escapeHtml(prizeText)}</span>
+                      <small>${escapeHtml(cSpec.name)} · ${escapeHtml(riskText)}</small>
                     </button>`;
                 }).join("")}
               </div>
@@ -1070,11 +1313,12 @@
         <div class="wb-ledger" style="margin-top:6px;">
           <div class="wb-ledger-flow" style="flex-direction:column;align-items:flex-start;gap:3px;">
             <div>
-              <strong style="color:#ffe28a;font-family:var(--font-serif);font-size:14px;">${escapeHtml(selNd.type === "boss" ? (isVanguard ? "天门道影 · 先遣" : stg.bossName) : selRoom.name)}</strong>
+              <strong style="color:#ffe28a;font-family:var(--font-serif);font-size:14px;">${escapeHtml(selMasked ? "迷雾奇域（未知房型）" : (selNd.type === "boss" ? (isVanguard ? "天门道影 · 先遣" : stg.bossName) : selRoom.name))}</strong>
               <span style="margin-left:8px;color:#99e5db;">天候：${escapeHtml(selClim.name)}（${escapeHtml(selClim.badge)}）</span>
+              ${selAffix ? `<span style="margin-left:8px;color:${selAffix.col};font-weight:700;">词缀：${escapeHtml(selAffix.name)}（${escapeHtml(selAffix.badge)}）</span>` : ""}
             </div>
             <div style="font-size:11.5px;color:rgba(255,245,214,0.78);">
-              主要收益：${escapeHtml(prizes[selNd.type])}　·　主要风险：${escapeHtml(risks[selNd.type])}${hasUnclaimedBoon && selCanGo ? "　·　<b style='color:#ffd865;'>提示：离开本层将放弃当前未取道韵</b>" : ""}
+              主要收益：${escapeHtml(selMasked ? "清场额外获双倍本卷灵材（洞府陆玄松星图可提前勘破）" : prizes[selNd.type])}　·　主要风险：${escapeHtml(selMasked ? "迷雾遮掩，入内即刻显形" : risks[selNd.type])}${hasUnclaimedBoon && selCanGo ? "　·　<b style='color:#ffd865;'>提示：离开本层将放弃当前未取道韵</b>" : ""}
             </div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -1085,7 +1329,11 @@
           </div>
         </div>
         <footer>
-          <span>本趟道韵　${arena.runBoons.length ? arena.runBoons.map(id => RUN_BOONS.find(b => b.id === id)?.name).join(" · ") : "尚未领悟"}</span>
+          <span>本趟道韵　${arena.runBoons.length ? arena.runBoons.map(id => {
+            const b = RUN_BOONS.find(x => x.id === id);
+            const t = typeof getRunBoonTier === "function" ? getRunBoonTier(id) : 1;
+            return b ? (b.name + (t >= 2 ? " II" : "")) : "";
+          }).join(" · ") : "尚未领悟"}${activeSyns.length ? "　|　羁绊　" + activeSyns.map(s => s.name).join(" · ") : ""}</span>
           <span>离开后无法折返　·　通关耗寿 6 月</span>
         </footer>
       </section>
@@ -1156,6 +1404,10 @@
     }
     dungeonTransitionLocked = true;
     const nd = dm.nodes[nodeId];
+    nd.revealed = true;
+    arena.outpostWave2Pending = false;
+    arena.roomTechTriggered = false;
+    arena.roomCombatStartAt = performance.now();
     const canvas = document.getElementById("fx-canvas");
     const w = canvas.width || 1440, h = canvas.height || 900;
     closeModal();
@@ -1381,7 +1633,11 @@
     const h = canvas.height || window.innerHeight;
 
     if (arena.towerMode) {
-      arena.props = arena.props.filter(p => p.kind !== "tower_next");
+      arena.props = [];
+      arena.waterPools = [];
+      arena.fireZones = [];
+      arena.frostPools = [];
+      arena.zones = [];
       const fl = Math.max(1, Math.floor(num(game.towerFloor, 1)));
       const pool = ["wolf", "warden", "serpent", "puppet", "shadow", "sentinel"];
       const bossId = pool[(fl - 1) % pool.length];
@@ -1392,30 +1648,73 @@
       const flHpMult = 0.50 * Math.pow(1.13, Math.min(25, fl - 1)) * (fl > 26 ? 1 + (fl - 26) * 0.12 : 1);
       const flAtkMult = Math.min(1.65, 0.72 + (fl - 1) * 0.055);
 
-      const startIdx = arena.enemies.length;
-      spawnEnemyPack(minions, w * 0.60, h * 0.52, 110, 1.0);
-      const mobHp = Math.max(160, Math.round(rb.mobHp * flHpMult * 0.80 * pactHp * calSpec.hpMult));
-      const mobAtk = Math.max(8, Math.round(rb.atk * flAtkMult * 0.72 * calSpec.atkMult));
-      const mobHeavy = Math.max(14, Math.round(rb.heavy * flAtkMult * 0.70 * calSpec.atkMult));
-      for (let mi = startIdx; mi < arena.enemies.length; mi++) {
-        const m = arena.enemies[mi];
-        m.hp = mobHp; m.maxHp = mobHp; m.atk = mobAtk; m.heavy = mobHeavy;
+      // V7.3 Tower 5-Floor Rotating Tactical Laws
+      const lawIdx = (fl - 1) % 5;
+      const TOWER_LAWS = [
+        { name: "疾风破阵层", mech: "先斩后方【聚煞战旗】断其护盾，或借剑索飞渡直切阵眼。" },
+        { name: "玄冰封脉层", mech: "击碎场中玄冰灵晶引爆寒霜冲击，冻结群妖与首领破绽。" },
+        { name: "丹炎雷狱层", mech: "引妖入导电水潭施展雷符，或破丹炉燃起烈焰灼烧！" },
+        { name: "残碑剑煞层", mech: "击裂两座古剑残碑引动双碑共鸣波，瞬间大幅削崩架势！" },
+        { name: "镇塔妖尊层", mech: "纯净决斗台 · 斩破镇塔妖尊必落高品仙装与双倍灵石！" }
+      ];
+      const lawSpec = TOWER_LAWS[lawIdx];
+      arena.towerLawName = lawSpec.name;
+
+      if (lawIdx === 0) {
+        spawnRoomTacticalLayout("vanguard_clash", 3);
+      } else if (lawIdx === 1) {
+        arena.waterPools.push({ x: w * 0.52, y: h * 0.56, r: 105, electroTimer: 0, frozenTimer: 0 });
+        const c1 = clampToPlaza(w * 0.45, h * 0.40, w, h);
+        const c2 = clampToPlaza(w * 0.66, h * 0.68, w, h);
+        arena.props.push(
+          { id: "tower_ice_1_" + fl, kind: "frost_crystal", art: "world_prop_frost_crystal", name: "玄冰灵晶", badge: "击碎冻裂周围", x: c1.x, y: c1.y, r: 30, hp: 55, maxHp: 55, destructible: true },
+          { id: "tower_ice_2_" + fl, kind: "frost_crystal", art: "world_prop_frost_crystal", name: "玄冰灵晶", badge: "击碎冻裂周围", x: c2.x, y: c2.y, r: 30, hp: 55, maxHp: 55, destructible: true }
+        );
+      } else if (lawIdx === 2) {
+        arena.waterPools.push({ x: w * 0.56, y: h * 0.54, r: 112, electroTimer: 0, frozenTimer: 0 });
+        const b1 = clampToPlaza(w * 0.46, h * 0.42, w, h);
+        arena.props.push(
+          { id: "tower_fire_" + fl, kind: "fire_brazier", art: "world_prop_fire_brazier", name: "赤铜丹炉", badge: "击碎燃焰灼妖", x: b1.x, y: b1.y, r: 32, hp: 55, maxHp: 55, destructible: true }
+        );
+      } else if (lawIdx === 3) {
+        const s1 = clampToPlaza(w * 0.47, h * 0.42, w, h);
+        const s2 = clampToPlaza(w * 0.64, h * 0.66, w, h);
+        arena.props.push(
+          { id: "tower_rem_1_" + fl, kind: "sword_remnant", art: "world_prop_sword_remnant", name: "古剑残碑", badge: "击裂引动破势震波", x: s1.x, y: s1.y, r: 34, hp: 85, maxHp: 85, destructible: true, halfBurstDone: false, resonanceCharge: 0 },
+          { id: "tower_rem_2_" + fl, kind: "sword_remnant", art: "world_prop_sword_remnant", name: "古剑残碑", badge: "击裂引动破势震波", x: s2.x, y: s2.y, r: 34, hp: 85, maxHp: 85, destructible: true, halfBurstDone: false, resonanceCharge: 0 }
+        );
       }
 
+      if (lawIdx !== 4) {
+        const startIdx = arena.enemies.length;
+        spawnEnemyPack(minions, w * 0.60, h * 0.52, 110, 1.0, lawIdx === 0);
+        const mobHp = Math.max(160, Math.round(rb.mobHp * flHpMult * 0.80 * pactHp * calSpec.hpMult));
+        const mobAtk = Math.max(8, Math.round(rb.atk * flAtkMult * 0.72 * calSpec.atkMult));
+        const mobHeavy = Math.max(14, Math.round(rb.heavy * flAtkMult * 0.70 * calSpec.atkMult));
+        for (let mi = startIdx; mi < arena.enemies.length; mi++) {
+          const m = arena.enemies[mi];
+          m.hp = mobHp; m.maxHp = mobHp; m.atk = mobAtk; m.heavy = mobHeavy;
+        }
+      }
+
+      const guardianMult = lawIdx === 4 ? 1.24 : 1.0;
       spawnSingleEnemy(bossId, w * 0.65, h * 0.54, 1.0, true, `锁妖塔#${fl} · ${ENEMIES[bossId].name}`);
       const tBoss = arena.enemies[arena.enemies.length - 1];
       if (tBoss) {
-        const bossHp = Math.max(1600, Math.round(rb.bossHp * flHpMult * pactHp * calSpec.hpMult));
+        const bossHp = Math.max(1600, Math.round(rb.bossHp * flHpMult * guardianMult * pactHp * calSpec.hpMult));
         tBoss.hp = bossHp;
         tBoss.maxHp = bossHp;
         tBoss.partHp = Math.max(160, Math.round(bossHp * 0.28));
         tBoss.maxPartHp = tBoss.partHp;
         tBoss.atk = Math.max(12, Math.round(rb.atk * flAtkMult * calSpec.atkMult));
         tBoss.heavy = Math.max(20, Math.round(rb.heavy * flAtkMult * calSpec.atkMult));
+        if (lawIdx === 4) {
+          tBoss.guaranteedGearRarity = Math.min(4, 2 + Math.floor(fl / 5));
+          tBoss.isTowerGuardianBoss = true;
+        }
       }
 
-      spawnStageInteractiveHazards();
-      showBossCutIn(ENEMIES[bossId].art, `锁妖塔 #${fl} · ${ENEMIES[bossId].name}`, getBossMechLabel(bossId));
+      showBossCutIn(ENEMIES[bossId].art, `锁妖塔 #${fl} · ${lawSpec.name}`, `${lawSpec.mech}`);
       updateHud();
       return;
     }
@@ -1588,26 +1887,62 @@
         if (resonant) foe.wardHp = Math.ceil(foe.maxWardHp / 2);
       }
       Sound.drum(0.24);
+      if (game && game.sanctumGateBanner) {
+        const bNames = { bulwark: "镇岳护脉", breaker: "破军斩将", seeker: "百宝寻踪" };
+        const bCols = { bulwark: "#70ffe6", breaker: "#ff9a68", seeker: "#ffe28a" };
+        if (bNames[game.sanctumGateBanner]) {
+          addRipple(arena.player.x, arena.player.y + 20, 118, bCols[game.sanctumGateBanner]);
+          addFloat(bNames[game.sanctumGateBanner], arena.player.x, arena.player.y - 68, bCols[game.sanctumGateBanner], 16, true);
+        }
+      }
       updateHud();
       requestCalmReevaluation();
       return;
     }
 
-    // Combat rooms: data-driven per-room tactical layout (F2: NO generic 6-prop + 2-pool spam!)
+    // Combat rooms: data-driven per-room tactical layout (F2 + V7.3 8-room rework!)
+    arena.roomCombatStartAt = performance.now();
+    arena.roomTechTriggered = false;
+    arena.outpostWave2Pending = false;
     spawnRoomTacticalLayout(roomType, arena.stageIdx);
     if (roomType === "elite_loot") {
       spawnEnemyPack(stg.waves[1], w * 0.64, h * 0.54, 115, stageScale * 1.18, true);
       if (arena.enemies.length > 0) {
+        arena.enemies[0].isElite = true;
         arena.enemies[0].guaranteedGearRarity = Math.min(4, 2 + Math.floor(arena.stageIdx / 2) + (getActiveDungeonClimate() && getActiveDungeonClimate().id === "blood_haze" ? 1 : 0));
       }
     } else if (roomType === "elemental_vault") {
       spawnTreasureSpirit(w * 0.62, h * 0.64);
+      const startVaultIdx = arena.enemies.length;
       spawnEnemyPack(stg.waves[1], w * 0.64, h * 0.49, 110, stageScale * 1.05, false);
+      const vaultBarrier = (arena.stageIdx === 0 || arena.stageIdx === 2) ? "frost" : "fire";
+      for (let vi = startVaultIdx; vi < arena.enemies.length; vi++) {
+        if (arena.enemies[vi] && !arena.enemies[vi].isTreasure) {
+          arena.enemies[vi].elemBarrier = vaultBarrier;
+        }
+      }
     } else if (roomType === "vanguard_clash") {
       spawnEnemyPack(stg.waves[2], w * 0.65, h * 0.53, 120, stageScale * 1.24, true);
     } else {
-      spawnEnemyPack(stg.waves[0], w * 0.65, h * 0.54, 112, stageScale, false);
+      const wave0 = Array.isArray(stg.waves[0]) ? stg.waves[0] : ["wolf", "wolf"];
+      const initialIds = wave0.length >= 3 ? wave0.slice(0, 2) : wave0;
+      spawnEnemyPack(initialIds, w * 0.65, h * 0.54, 112, stageScale, false);
+      arena.outpostWave2Pending = true;
     }
+
+    // Apply V7.3 Route Affixes for the active dungeon node
+    if (curNode && curNode.affix === "demon_surge") {
+      const surgeId = (stg.waves[1] && stg.waves[1][0]) || "warden";
+      spawnSingleEnemy(surgeId, w * 0.72, h * 0.44, stageScale * 1.22, false, `妖潮精锐 · ${(ENEMIES[surgeId] && ENEMIES[surgeId].name) || "妖将"}`);
+      const se = arena.enemies[arena.enemies.length - 1];
+      if (se) { se.isElite = true; se.isSurgeExtra = true; }
+      addFloat("妖潮涌动", w * 0.66, h * 0.36, "#ff8c78", 16, true);
+    } else if (curNode && curNode.affix === "spirit_vein") {
+      const vp = clampToPlaza(w * 0.48, h * 0.56, w, h);
+      arena.zones.push({ x: vp.x, y: vp.y, r: 108, isVein: true, color: "#70ffe6", t: 0, life: 999 });
+      addFloat("地脉涌灵", vp.x, vp.y - 46, "#70ffe6", 15, true);
+    }
+
     if (!(opts && opts.skipSave) && game && game.vol1PedestalMeta && !game.vol1PedestalMeta.payoffShown && arena.enemies.length > 0) {
       game.vol1PedestalMeta.payoffShown = true;
       saveGame();
@@ -1632,14 +1967,15 @@
     const canvas = document.getElementById("fx-canvas");
     const w = canvas.width || 1440, h = canvas.height || 900;
     const pos = clampToPlaza(x, y, w, h);
+    const scaledHp = Math.round(95 * (1 + (arena.stageIdx || 0) * 0.45));
     arena.enemies.push({
       uid: "treasure_" + Date.now(),
-      id: "wolf", art: "item_jade",
+      id: "wolf", art: "world_prop_treasure_spirit",
       name: "聚宝金灵", isBoss: false, isTreasure: true, enraged: false,
       mech: null, wardHp: 0, maxWardHp: 0, mirrorTimer: 0, blinkCd: 99,
       x: pos.x, y: pos.y, vx: 2.6, vy: -2.2, kx: 0, ky: 0, sx: 1, sy: 1, facing: 1,
-      r: 28, hp: 95, maxHp: 95, posture: 50, maxPosture: 50,
-      atk: 0, heavy: 0, state: "flee", timer: 9.5, windupDur: 1,
+      r: 28, hp: scaledHp, maxHp: scaledHp, posture: 50, maxPosture: 50,
+      atk: 0, heavy: 0, state: "flee", timer: 11.5, maxTimer: 11.5, dropTick: 2.2, wpIdx: 0, windupDur: 1,
       aimX: 0, aimY: 0, attackType: "none", hitFlash: 0, swordMarks: 0, chillTimer: 0, burnTimer: 0
     });
   }

@@ -1701,8 +1701,9 @@
       arena.props.push({
         id: "haz_sword_" + Math.random().toString(36).slice(2, 7),
         kind: "sword_remnant", destructible: true, art: "world_prop_sword_remnant",
-        name: "古剑残碑", badge: "击碎迸发八方剑罡 · 补剑意",
-        x: pSword.x, y: pSword.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0
+        name: "古剑残碑", badge: "半血震鸣削势 · 击碎迸发八方剑罡",
+        x: pSword.x, y: pSword.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0,
+        halfBurstDone: false, resonanceCharge: 0
       });
       if (!arena.bossRush && !isPracticeModeActive()) {
         const jPos = clampToPlaza(w * 0.38, h * 0.37, w, h);
@@ -1734,7 +1735,8 @@
       arena.props.push({
         id: "elem_stele_" + Math.random().toString(36).slice(2, 7),
         kind: "elem_stele", destructible: false, art: "prop_element_stele",
-        name: "五行阵眼碑", badge: "按 Enter 催动灵阵增幅",
+        elem: useFrost ? "frost" : "thunder",
+        name: "五行阵眼碑", badge: "按 Enter 催动灵阵附刃并震碎灵障",
         x: sPos.x, y: sPos.y, r: 34, progress: 0
       });
       if (!arena.bossRush && !arena.towerMode && !arena.spireMode) {
@@ -1747,14 +1749,22 @@
         });
       }
     } else if (roomType === "vanguard_clash") {
-      // Wide unobstructed central dueling ground + 1 flank sword-glide zipline
+      // Wide unobstructed central dueling ground + flank sword-glide zipline + rear destructible Demon War Banner Pylon!
       if (!arena.bossRush) {
         const pZip = clampToPlaza(w * 0.34, h * 0.68, w, h);
         arena.props.push({
           id: "ravine_zip_" + Math.random().toString(36).slice(2, 7),
           kind: "ravine_zipline", destructible: false, art: "prop_guardian_sword_pylon",
-          name: "御剑流光索道台", badge: "按 Enter / F 飞渡切入 · 剑威+25%",
+          name: "御剑流光索道台", badge: "按 Enter / F 飞渡切入 · 直袭战旗",
           x: pZip.x, y: pZip.y, r: 36, progress: 0
+        });
+        const pBan = clampToPlaza(w * 0.72, h * 0.47, w, h);
+        const banHp = Math.max(55, Math.round(propHp * 1.15));
+        arena.props.push({
+          id: "vanguard_banner_" + Math.random().toString(36).slice(2, 7),
+          kind: "vanguard_banner", destructible: true, art: "world_prop_vanguard_banner",
+          name: "妖卫聚煞战旗", badge: "斩旗断全军护盾 · 震晕群妖",
+          x: pBan.x, y: pBan.y, r: 36, hp: banHp, maxHp: banHp, hitFlash: 0
         });
       }
     }
@@ -1797,6 +1807,29 @@
     addFloat("⚠ 阵眼升起！击碎【镇妖阵眼柱】破除金身逆转天象！", boss.x, boss.y - 96, "#ffd97d", 18, true);
   }
 
+  function shatterElementalVaultBarriers(srcX, srcY, stOverride = null) {
+    if (!arena || !arena.enemies || !game) return 0;
+    const st = stOverride || getCombatStats(game);
+    let broken = 0;
+    arena.enemies.slice().forEach(e => {
+      if (e && e.hp > 0 && e.elemBarrier) {
+        e.elemBarrier = null;
+        e.state = "stun";
+        e.executedThisStun = false;
+        e.timer = Math.max(e.timer || 0, 1.8);
+        e.hitFlash = 0.22;
+        broken++;
+        addRipple(e.x, e.y + 12, 92, "#80ecff");
+        damageEnemy(e, Math.max(12, Math.round(st.atk * 1.35)), true, 32, Math.atan2(e.y - srcY, e.x - srcX), 6, true);
+      }
+    });
+    if (broken > 0) {
+      Sound.shieldBreakSub();
+      addFloat("灵障破灭", srcX, srcY - 56, "#80ecff", 18, true);
+    }
+    return broken;
+  }
+
   function triggerElectroPoolReaction(lx, ly, baseDmg = 20) {
     if (!arena.waterPools || !arena.waterPools.length) return false;
     let reacted = false;
@@ -1809,7 +1842,8 @@
         if (wasIdle) {
           Sound.thunderCrack();
           GamepadSystem.rumble(0.52, 0.38, 120);
-          addFloat("⚡ 五行反应 · 雷泽感电麻痹！", wp.x, wp.y - 26, "#d69eff", 18, true);
+          addFloat("雷泽感电", wp.x, wp.y - 26, "#d69eff", 18, true);
+          shatterElementalVaultBarriers(wp.x, wp.y);
         }
       }
     }
@@ -1840,6 +1874,19 @@
         }
         addFloat("🌪🔥 风助火势 · 燎原炎狱！", pr.x, pr.y - 44, "#ff9f43", 17, true);
       }
+    }
+    // V7.3 Ancient Sword Remnant 50% HP Resonance Shockwave
+    if (pr.kind === "sword_remnant" && !pr.halfBurstDone && pr.hp > 0 && pr.hp <= (pr.maxHp || 60) * 0.5) {
+      pr.halfBurstDone = true;
+      Sound.deflectClang();
+      addRipple(pr.x, pr.y + 12, 195, "#ffe28a");
+      addFloat("剑碑震鸣", pr.x, pr.y - 46, "#ffe28a", 18, true);
+      arena.enemies.slice().forEach(e => {
+        if (e && e.hp > 0 && !e.isTreasure && Math.hypot(e.x - pr.x, e.y - pr.y) < 250) {
+          e.swordMarks = Math.min(6, (e.swordMarks || 0) + 2);
+          damageEnemy(e, Math.max(10, Math.round(getCombatStats(game).atk * 1.15)), false, Math.round((e.maxPosture || 60) * 0.35), Math.atan2(e.y - pr.y, e.x - pr.x), 5, true);
+        }
+      });
     }
     if (pr.hp <= 0) shatterBattleProp(pr);
   }
@@ -1887,7 +1934,8 @@
           wp.frozenTimer = 6.5; wp.electroTimer = 0;
         }
       });
-      addFloat("❄ 玄冰灵晶碎裂 · 冰封百里！", pr.x, pr.y - 46, "#80ecff", 19, true);
+      addFloat("玄冰碎裂", pr.x, pr.y - 46, "#80ecff", 19, true);
+      shatterElementalVaultBarriers(pr.x, pr.y, st);
       arena.enemies.slice().forEach(e => {
         if (Math.hypot(e.x - pr.x, e.y - pr.y) < e.r + 175) {
           e.chillTimer = 5.0;
@@ -1898,7 +1946,13 @@
     } else if (pr.kind === "sword_remnant") {
       Sound.deflectClang();
       addDecal(pr.x, pr.y + 12, 0, 62, "spider_crack");
-      addFloat("🗡 古剑残碑共鸣 · 八方裂碑剑罡！", pr.x, pr.y - 46, "#ffe89e", 19, true);
+      addFloat("裂碑剑罡", pr.x, pr.y - 46, "#ffe89e", 19, true);
+      arena.enemies.slice().forEach(e => {
+        if (e && e.hp > 0 && !e.isTreasure && Math.hypot(e.x - pr.x, e.y - pr.y) < 260) {
+          e.swordMarks = Math.min(6, (e.swordMarks || 0) + 4);
+          damageEnemy(e, Math.round(st.atk * 1.55), true, Math.round((e.maxPosture || 60) * 0.45), Math.atan2(e.y - pr.y, e.x - pr.x), 7, true);
+        }
+      });
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI * 2) / 8;
         arena.projectiles.push({
@@ -1909,11 +1963,30 @@
         });
       }
       if (!isPracticeModeActive()) spawnDrop("stone", pr.x + 12, pr.y, 28);
+    } else if (pr.kind === "vanguard_banner") {
+      Sound.shieldBreakSub();
+      Sound.drum(0.26);
+      addDecal(pr.x, pr.y + 14, 0, 74, "spider_crack");
+      spawnDistortionRing(pr.x, pr.y, 240, "#ff7b6b");
+      addRipple(pr.x, pr.y + 14, 210, "#ff9a68");
+      addFloat("帅旗折断", pr.x, pr.y - 52, "#ff9a68", 21, true);
+      arena.enemies.slice().forEach(e => {
+        if (e && e.hp > 0 && !e.isDummy && !e.isTreasure) {
+          e.frontShieldHp = 0;
+          e.hexBuffTimer = 0;
+          e.state = "stun";
+          e.executedThisStun = false;
+          e.timer = Math.max(e.timer || 0, 2.3);
+          e.posture = e.maxPosture;
+          damageEnemy(e, Math.round(st.atk * 1.4), true, 30, Math.atan2(e.y - pr.y, e.x - pr.x), 8, true);
+        }
+      });
     } else if (pr.kind === "fire_brazier") {
       Sound.drum(0.26);
       addDecal(pr.x, pr.y + 12, 0, 68, "scorch");
       arena.fireZones.push({ x: pr.x, y: pr.y, r: 118, life: 6.0, tickCd: 0.1 });
-      addFloat("🔥 丹火铜炉爆燃 · 焚世真炎！", pr.x, pr.y - 46, "#ff9f43", 19, true);
+      addFloat("丹火爆燃", pr.x, pr.y - 46, "#ff9f43", 19, true);
+      shatterElementalVaultBarriers(pr.x, pr.y, st);
       arena.enemies.slice().forEach(e => {
         if (Math.hypot(e.x - pr.x, e.y - pr.y) < e.r + 155) {
           e.burnTimer = 5.5;
@@ -1946,8 +2019,16 @@
   }
 
   function stepElementalHazards(dt, st) {
-    // Water Pools: Electro-Charged Paralysis ticks & Frost Brittle aura
-    for (const wp of arena.waterPools) {
+    // Water Pools: Electro-Charged Paralysis ticks, Frost Brittle aura & temporary Carp pool decay
+    for (let wi = arena.waterPools.length - 1; wi >= 0; wi--) {
+      const wp = arena.waterPools[wi];
+      if (wp.tempLife !== undefined) {
+        wp.tempLife -= dt;
+        if (wp.tempLife <= 0) {
+          arena.waterPools.splice(wi, 1);
+          continue;
+        }
+      }
       if (wp.electroTimer > 0) {
         wp.electroTimer = Math.max(0, wp.electroTimer - dt);
         wp.tickCd = (wp.tickCd || 0) - dt;
@@ -1973,6 +2054,20 @@
             e.chillTimer = Math.max(e.chillTimer || 0, 0.8);
           }
         });
+      }
+    }
+    // V7.3 Vanguard War Banner passive posture aura & Sword Remnant elite resonance
+    for (const pr of (arena.props || [])) {
+      if (!pr || !pr.destructible || pr.hp <= 0) continue;
+      if (pr.kind === "vanguard_banner") {
+        for (const e of (arena.enemies || [])) {
+          if (e && e.hp > 0 && !e.isBoss && !e.isTreasure && e.state !== "stun" && Math.hypot(e.x - pr.x, e.y - pr.y) < 340) {
+            e.posture = Math.min(e.maxPosture || 60, (e.posture || 0) + 4.0 * dt);
+          }
+        }
+      } else if (pr.kind === "sword_remnant") {
+        const eliteNear = (arena.enemies || []).some(e => e && e.hp > 0 && !e.isTreasure && Math.hypot(e.x - pr.x, e.y - pr.y) < 175);
+        pr.resonanceCharge = Math.max(0, Math.min(1, (pr.resonanceCharge || 0) + (eliteNear ? 0.5 : -0.35) * dt));
       }
     }
     // Fire Zones
@@ -2861,6 +2956,7 @@
       tribulationFails: 0,
       defiantBreakthroughs: 0,
       sanctumLevels: startSanctum,
+      luScoutedStages: {},
       lifespanBonusMonths: 0,
       tutorialStep: 0,
       tutorialDismissed: false,
@@ -3118,6 +3214,10 @@
       ? raw.tribulationGuardianNpcId : "";
     const validGateBanners = new Set(["bulwark", "breaker", "seeker"]);
     g.sanctumGateBanner = (typeof raw.sanctumGateBanner === "string" && validGateBanners.has(raw.sanctumGateBanner)) ? raw.sanctumGateBanner : "";
+    g.luScoutedStages = {};
+    if (raw.luScoutedStages && typeof raw.luScoutedStages === "object" && !Array.isArray(raw.luScoutedStages)) {
+      ["0", "1", "2", "3", "4"].forEach(k => { if (raw.luScoutedStages[k]) g.luScoutedStages[k] = true; });
+    }
     g.peiSparInsight = !!raw.peiSparInsight;
     g.meridianPulsesByRealm = safeAssignPlain({}, raw.meridianPulsesByRealm);
     Object.keys(g.meridianPulsesByRealm).forEach(rk => {

@@ -273,7 +273,31 @@
         if (s.age < .19 || previous > .91) return;
         const lo = travel(s, previous), hi = travel(s, s.age);
         const ux = Math.cos(s.angle), uy = Math.sin(s.angle);
-        if (!s.once) { s.once = true; Sound.skyLeapWhoosh(); Sound.slash(true, 1, "sword", s.x); }
+        if (!s.once) {
+          s.once = true;
+          Sound.skyLeapWhoosh();
+          Sound.slash(true, 1, "sword", s.x);
+          // V7.3 Crane Terrain Reaction: sweeping over fire or frost infuses the wind corridor!
+          const hitsFire = (arena.fireZones || []).some(fz => {
+            const dx = fz.x - s.x, dy = fz.y - s.y;
+            const along = dx * ux + dy * uy, wing = Math.abs(dx * uy - dy * ux);
+            return along >= -fz.r && along <= s.distance + fz.r && wing <= s.r + fz.r;
+          });
+          const hitsFrost = !hitsFire && (arena.frostPools || []).some(fp => {
+            const dx = fp.x - s.x, dy = fp.y - s.y;
+            const along = dx * ux + dy * uy, wing = Math.abs(dx * uy - dy * ux);
+            return along >= -fp.r && along <= s.distance + fp.r && wing <= s.r + fp.r;
+          });
+          if (hitsFire) {
+            s.elemInfuse = "fire";
+            const ex = s.x + ux * s.distance * 0.82, ey = s.y + uy * s.distance * 0.82;
+            arena.fireZones.push({ x: ex, y: ey, r: 96, life: 3.5, tickCd: 0.1 });
+            addFloat("风卷残炎", ex, ey - 38, "#ff9f43", 16, true);
+          } else if (hitsFrost) {
+            s.elemInfuse = "frost";
+            addFloat("霜风凝脉", s.x + ux * s.distance * 0.5, s.y + uy * s.distance * 0.5 - 38, "#80ecff", 16, true);
+          }
+        }
         for (const e of [...arena.enemies, ...arena.props.filter(q => q.destructible)]) {
           if (spell !== s) return;
           if (e.hp <= 0) continue;
@@ -282,6 +306,8 @@
           const span = e.r || 18;
           if (previous < .68 && !s.hits.has(e) && along >= lo - span && along <= hi + span) {
             s.hits.add(e);
+            if (s.elemInfuse === "fire" && !e.destructible) e.burnTimer = Math.max(e.burnTimer || 0, 3.5);
+            if (s.elemInfuse === "frost" && !e.destructible) e.chillTimer = Math.max(e.chillTimer || 0, 3.5);
             beamHit(s, e, 1.62, 23, 4, s.angle, "front");
             if (s.hits.size === 1) swordRoom.report("青鸾首翼命中 · 可侧移后按追招唤回风");
           }
@@ -311,6 +337,13 @@
         if (s.age >= 1.17 && !s.once) {
           s.once = true;
           Sound.shieldBreakSub(); Sound.gourdSipChime();
+          // V7.3 Carp Final Leap leaves a 4.8s conductive Spirit Water Pool (combos directly with Thunder!)
+          if (Array.isArray(arena.waterPools) && arena.waterPools.length < 6) {
+            arena.waterPools.push({ x: s.tx, y: s.ty, r: 78, electroTimer: 0, frozenTimer: 0, tickCd: 0, tempLife: 4.8 });
+            if (game && (game.school === "talisman" || (typeof hasRunBoon === "function" && hasRunBoon("lightning_chain"))) && typeof triggerElectroPoolReaction === "function") {
+              triggerElectroPoolReaction(s.tx, s.ty, s.power);
+            }
+          }
           let contact = false;
           for (const e of [...arena.enemies, ...arena.props.filter(q => q.destructible)]) {
             if (spell !== s) return;

@@ -154,6 +154,16 @@ for (const key of v72SanctumCraftKeys) {
     license: "Project artwork, no separate public licence",
   };
 }
+const v73BattlePropKeys = [
+  "world_prop_vanguard_banner",
+  "world_prop_treasure_spirit",
+];
+for (const key of v73BattlePropKeys) {
+  PROVENANCE_OVERRIDES[key] = {
+    origin: "V7.3 · Moon-Lit Qinglan painterly RGBA battle prop & creature sprites (Demon Vanguard War Banner Pylon & Golden Treasure Spirit)",
+    license: "Project artwork, no separate public licence",
+  };
+}
 
 const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "item_rough_jade",
@@ -170,6 +180,7 @@ const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   ...v7CombatAtlasKeys,
   "ui_jade_boulders_sheet",
   "ui_forge_blades_sheet",
+  ...v73BattlePropKeys,
 ]);
 
 function parseWebpHeader(buf, label = "webp") {

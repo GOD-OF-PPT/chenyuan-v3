@@ -265,163 +265,179 @@
     }
 
     const sx = originX ?? p.x, sy = originY ?? p.y;
-    const zone = weapon === "spear"
-      ? step === 3 ? bladeFootprint(sx, sy, angle, 185, 110 * Math.PI / 180)
-        : bladeFootprint(sx, sy, angle, 225, 0, "thrust", 34)
+    const makeZone = (ox, oy) => (weapon === "spear"
+      ? step === 3 ? bladeFootprint(ox, oy, angle, 185, 110 * Math.PI / 180)
+        : bladeFootprint(ox, oy, angle, 225, 0, "thrust", 34)
       : weapon === "chakram"
-        ? bladeFootprint(sx, sy, angle, step >= 2 ? 219 : 156, Math.PI, "impact", step >= 2 ? 84 : 64)
-        : step === 3 ? bladeFootprint(sx, sy, angle, beat.reach, beat.arc, "impact", 98, beat.reach * 0.57)
-          : bladeFootprint(sx, sy, angle, beat.reach + (heavy ? 16 : 0), beat.arc);
+        ? bladeFootprint(ox, oy, angle, step >= 2 ? 219 : 156, Math.PI, "impact", step >= 2 ? 84 : 64)
+        : step === 3 ? bladeFootprint(ox, oy, angle, beat.reach, beat.arc, "impact", 98, beat.reach * 0.57)
+          : bladeFootprint(ox, oy, angle, beat.reach + (heavy ? 16 : 0), beat.arc));
 
+    const previewZone = makeZone(sx, sy);
     if (!fromClone) {
       arena.currentDmgBucket = "combo_morph";
       Sound.slash(step >= 2 || heavy, step, weapon, sx);
       const move = modId ? COMBO_SEQ_MODULES[modId].short : beat.name;
-      emitBladeSwing(zone, step, weapon, heavy, false, p.slashCd, move, false, "player");
-      if (heavy || step === 3) {
-        const foe = zone.foes.find(e => e.grabWindup || (e.isBoss && e.state === "lunge"));
-        if (foe && !arena.bladeClash) {
-          startBladeClash(foe, !!foe.grabWindup);
+      emitBladeSwing(previewZone, step, weapon, heavy, false, p.slashCd, move, false, "player");
+    }
+
+    const deliverSlashImpact = () => {
+      if (!game || (!fromClone && game.hp <= 0)) return;
+      const ox = originX !== null ? originX : p.x;
+      const oy = originY !== null ? originY : p.y;
+      const zone = makeZone(ox, oy);
+      if (!fromClone) {
+        if (heavy || step === 3) {
+          const foe = zone.foes.find(e => e.grabWindup || (e.isBoss && e.state === "lunge"));
+          if (foe && !arena.bladeClash) {
+            startBladeClash(foe, !!foe.grabWindup);
+            return;
+          }
+          spawnSpatialSwordRift(zone.endX, zone.endY, angle);
+        }
+        if (zone.contact) {
+          rewardGroundContact(p, st, step, weapon);
+          bladeContactFeedback(zone, step);
+          if (step === 3) { Sound.clang(1.18, 0.11); Sound.drum(0.14); }
+        }
+        sendCompanionBlades(p, target, step);
+        stampNextShanheMantra(ox + cos * 42, oy + sin * 24);
+        if (step === 2 && hasPrimordialAwakening(game, "primordial_wave")) {
+          bladeWave(ox, oy, angle, "crescent", 18, 96, 0.72, st.atk * 1.65, 30, "#ff9eff",
+            { heavyPosture: true, knock: 9, addMark: 2 });
+        }
+        if (modId) {
+          executeComboSequencerModule(modId, ox, oy, angle, st, false, null);
+          enqueueSanqingEchoAction("seq_module", { step, modId, ang: angle });
+          updateHud();
           return;
         }
-        spawnSpatialSwordRift(zone.endX, zone.endY, angle);
+        enqueueSanqingEchoAction("slash", { step, wForm: weapon, ang: angle });
       }
-      if (zone.contact) {
-        rewardGroundContact(p, st, step, weapon);
-        bladeContactFeedback(zone, step);
-        if (step === 3) { Sound.clang(1.18, 0.11); Sound.drum(0.14); }
-      }
-      sendCompanionBlades(p, target, step);
-      stampNextShanheMantra(sx + cos * 42, sy + sin * 24);
-      if (step === 2 && hasPrimordialAwakening(game, "primordial_wave")) {
-        bladeWave(sx, sy, angle, "crescent", 18, 96, 0.72, st.atk * 1.65, 30, "#ff9eff",
-          { heavyPosture: true, knock: 9, addMark: 2 });
-      }
-      if (modId) {
-        executeComboSequencerModule(modId, sx, sy, angle, st, false, null);
-        enqueueSanqingEchoAction("seq_module", {step, modId, ang:angle});
-        updateHud();
-        return;
-      }
-      enqueueSanqingEchoAction("slash", {step, wForm:weapon, ang:angle});
-    }
 
-    const ksSlash = getKarmaState(game);
-    const wanJian = isWanJianBuild(game), thunderB = isThunderBuild(game);
-    let demonicAmp = 1;
-    if (!fromClone && ksSlash.mode === "demonic" && zone.contact && game.hp > st.maxHp * 0.28) {
-      game.hp = Math.max(Math.round(st.maxHp * 0.25), game.hp - Math.max(1, Math.round(game.hp * 0.015)));
-      demonicAmp = 1.22;
-    }
-    const trail = game.cosmetics?.trailSkin;
-    const color = fromClone ? "#f8e3ac" : heavy ? "#ffb84d"
-      : (ksSlash.mode === "demonic" || trail === "crimson_flame") ? "#ff4d5e"
-      : trail === "zixiao_thunder" ? "#d69eff"
-      : trail === "taixu_prismatic" || wanJian ? "#ffe28a"
-      : (arena.stageElement === "frost" || game.loadout.builder === "talisman_frost") ? "#80ecff"
-      : thunderB ? "#d69eff" : "#4ad2b8";
-    const surge = ((game.loadout.builder === "sword_surge" || game.loadout.builder === "talisman_ember") ? 1.24 : 1) * zenMult * demonicAmp;
-    const shatter = ((game.loadout.finisher === "sword_shatter" || game.loadout.finisher === "talisman_rupture") ? 1.45 : 1) * zenMult;
-    const playable = getActivePlayableSpec();
-    const heroPower = playable.atkMult * (p.ravineBuffTimer > 0 ? 1.25 : 1) * (game.sectDefenseCleared ? 1.06 : 1);
-    if (weapon === "spear") {
-      const sweep = step === 3;
-      for (const pr of zone.props) damageBattleProp(pr, st.atk * (sweep ? 2.1 : 1.85) * heroPower);
-      for (const e of zone.foes) {
-        if (e.hp <= 0) continue;
-        if (!sweep && e.frontShieldHp > 0) {
-          e.frontShieldHp = 0;
-          Sound.shieldBreakSub();
-          bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
+      const ksSlash = getKarmaState(game);
+      const wanJian = isWanJianBuild(game), thunderB = isThunderBuild(game);
+      let demonicAmp = 1;
+      if (!fromClone && ksSlash.mode === "demonic" && zone.contact && game.hp > st.maxHp * 0.28) {
+        game.hp = Math.max(Math.round(st.maxHp * 0.25), game.hp - Math.max(1, Math.round(game.hp * 0.015)));
+        demonicAmp = 1.22;
+      }
+      const trail = game.cosmetics?.trailSkin;
+      const color = fromClone ? "#f8e3ac" : heavy ? "#ffb84d"
+        : (ksSlash.mode === "demonic" || trail === "crimson_flame") ? "#ff4d5e"
+        : trail === "zixiao_thunder" ? "#d69eff"
+        : trail === "taixu_prismatic" || wanJian ? "#ffe28a"
+        : (arena.stageElement === "frost" || game.loadout.builder === "talisman_frost") ? "#80ecff"
+        : thunderB ? "#d69eff" : "#4ad2b8";
+      const surge = ((game.loadout.builder === "sword_surge" || game.loadout.builder === "talisman_ember") ? 1.24 : 1) * zenMult * demonicAmp;
+      const shatter = ((game.loadout.finisher === "sword_shatter" || game.loadout.finisher === "talisman_rupture") ? 1.45 : 1) * zenMult;
+      const playable = getActivePlayableSpec();
+      const heroPower = playable.atkMult * (p.ravineBuffTimer > 0 ? 1.25 : 1) * (game.sectDefenseCleared ? 1.06 : 1);
+      if (weapon === "spear") {
+        const sweep = step === 3;
+        for (const pr of zone.props) damageBattleProp(pr, st.atk * (sweep ? 2.1 : 1.85) * heroPower);
+        for (const e of zone.foes) {
+          if (e.hp <= 0) continue;
+          if (!sweep && e.frontShieldHp > 0) {
+            e.frontShieldHp = 0;
+            Sound.shieldBreakSub();
+            bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
+          }
+          addBladeMarks(e, sweep ? 2 : 1);
+          damageEnemy(e, Math.round(st.atk * (sweep ? 1.95 * shatter : 1.42 * surge) * heroPower),
+            true, sweep ? 38 : 28, sweep ? Math.atan2(e.y - oy, e.x - ox) : angle, sweep ? 15 : 10, step >= 2 || heavy);
         }
-        addBladeMarks(e, sweep ? 2 : 1);
-        damageEnemy(e, Math.round(st.atk * (sweep ? 1.95 * shatter : 1.42 * surge) * heroPower),
-          true, sweep ? 38 : 28, sweep ? Math.atan2(e.y - sy, e.x - sx) : angle, sweep ? 15 : 10, step >= 2 || heavy);
+      } else if (weapon === "chakram") {
+        if (!arena.hoverChakrams) arena.hoverChakrams = [];
+        const long = step >= 2;
+        arena.hoverChakrams.push({
+          x: zone.endX, y: zone.endY, r: zone.width, rot: angle,
+          life: long ? 2.4 : 1.35, tickCd: 0.02,
+          dmg: Math.round(st.atk * (long ? 0.68 : 0.52) * heroPower),
+          color: long ? "#d69eff" : "#80ffea"
+        });
+        if (arena.hoverChakrams.length > 5) arena.hoverChakrams.shift();
+      } else if (step <= 1) {
+        const twin = step === 1;
+        const radius = (hasLaw(game,"age_might") ? 60 : 44) + (heavy ? 16 : 0);
+        const power = Math.round(st.atk * (fromClone ? twin ? 0.55 : 0.65 : twin ? 0.90 : 1.15) * surge * heroPower);
+        const posture = Math.round((heavy ? twin ? 22 : 20 : 9) * zenMult);
+        const knock = heavy ? 10 : twin ? 3 : 4;
+        const pierced = new Set();
+        for (const obj of zone.props) {
+          pierced.add(obj.id);
+          damageBattleProp(obj, power * 0.9);
+        }
+        for (const e of zone.foes) {
+          if (e.hp <= 0) continue;
+          pierced.add(e.uid);
+          addBladeMarks(e, 1);
+          damageEnemy(e, power, false, posture, angle, knock, heavy);
+        }
+        bladeWave(ox, oy, angle - (twin ? 0.14 : 0), twin ? "twin_x" : "crescent", twin ? 14 : 13.5,
+          radius, 0.44, power, posture, color, {knock, pierced, heavyPosture:heavy});
+        if (twin) {
+          bladeWave(ox, oy, angle + 0.14, "twin_x", 14, radius, 0.46, power, posture, "#ffe28a",
+            {knock:heavy ? 12 : 4, heavyPosture:heavy});
+        }
+      } else if (step === 2) {
+        for (const pr of zone.props) damageBattleProp(pr, st.atk * 0.9 * heroPower, "wind");
+        for (const e of zone.foes) {
+          if (e.hp <= 0) continue;
+          addBladeMarks(e, 1);
+          const toward = Math.atan2(oy + sin * 64 - e.y, ox + cos * 64 - e.x);
+          damageEnemy(e, Math.round(st.atk * (fromClone ? 0.42 : 0.72) * shatter * heroPower), false,
+            Math.round(12 * shatter), toward, e.isBoss || e.isTitan || e.isDummy ? 0 : 8, heavy);
+        }
+        for (const off of (!fromClone && wanJian ? [-0.26,0,0.26] : [0])) {
+          bladeWave(ox, oy, angle + off, "chakram", 11.8, heavy ? 82 : 66, 1.08,
+            st.atk * (fromClone ? 0.45 : 0.76) * shatter * heroPower, Math.round(12 * shatter), "#ffe28a",
+            {spin:angle, tickCd:0.14, knock:2.2});
+        }
+        if (!fromClone && wanJian) {
+          for (const off of [-0.32,0.32]) bladeWave(ox, oy, angle + off, "twin_x", 16.5, 58, 0.5, st.atk * 0.95 * heroPower, 12, "#ffe89e");
+        }
+      } else {
+        const cloneScale = fromClone ? 0.55 : 1;
+        for (const pr of zone.props) damageBattleProp(pr, st.atk * 1.75 * heroPower * cloneScale);
+        for (const e of zone.foes) {
+          if (e.hp <= 0) continue;
+          addBladeMarks(e, fromClone ? 1 : 2);
+          damageEnemy(e, Math.round(st.atk * 1.65 * shatter * heroPower * cloneScale), true, fromClone ? 14 : 25, angle, 6, true);
+        }
+        if (!fromClone) {
+          addDecal(zone.endX, zone.endY + 14, angle, 58, "spider_crack");
+          arena.lotusVortexes.push({x:zone.endX, y:zone.endY, r:zone.width, life:0.55, maxLife:0.55,
+            rot:angle, tickCd:0.16, dmg:Math.round(st.atk * 1.25 * shatter * heroPower)});
+        }
       }
-    } else if (weapon === "chakram") {
-      if (!arena.hoverChakrams) arena.hoverChakrams = [];
-      const long = step >= 2;
-      arena.hoverChakrams.push({
-        x: zone.endX, y: zone.endY, r: zone.width, rot: angle,
-        life: long ? 2.4 : 1.35, tickCd: 0.02,
-        dmg: Math.round(st.atk * (long ? 0.68 : 0.52) * heroPower),
-        color: long ? "#d69eff" : "#80ffea"
-      });
-      if (arena.hoverChakrams.length > 5) arena.hoverChakrams.shift();
-    } else if (step <= 1) {
-      // The close hit and its travelling edge share a contact list. The second
-      // blade crosses it a few frames later and can put a second mark on that foe.
-      const twin = step === 1;
-      const radius = (hasLaw(game,"age_might") ? 60 : 44) + (heavy ? 16 : 0);
-      const power = Math.round(st.atk * (fromClone ? twin ? 0.55 : 0.65 : twin ? 0.90 : 1.15) * surge * heroPower);
-      const posture = Math.round((heavy ? twin ? 22 : 20 : 9) * zenMult);
-      const knock = heavy ? 10 : twin ? 3 : 4;
-      const pierced = new Set();
-      for (const obj of zone.props) {
-        pierced.add(obj.id);
-        damageBattleProp(obj, power * 0.9);
+
+      if (!fromClone && thunderB && (step === 1 || step === 3)) {
+        const amp = st.schoolSpec?.skillDmgMult || 1;
+        triggerChainLightning(ox + cos * 45, oy + sin * 30, st.atk * 0.68 * amp, 3);
       }
-      for (const e of zone.foes) {
-        if (e.hp <= 0) continue;
-        pierced.add(e.uid);
-        addBladeMarks(e, 1);
-        damageEnemy(e, power, false, posture, angle, knock, heavy);
+      if (!fromClone && hasRunBoon("sword_echo")) {
+        const echoTier = typeof getRunBoonTier === "function" ? getRunBoonTier("sword_echo") : 1;
+        arena.slashEchoCounter = (arena.slashEchoCounter || 0) + 1;
+        if (arena.slashEchoCounter >= 3) {
+          arena.slashEchoCounter = 0;
+          const offs = echoTier >= 2 ? [-0.34, -0.17, 0, 0.17, 0.34] : [-0.22, 0, 0.22];
+          for (const off of offs) {
+            bladeWave(ox, oy, angle + off, "wave", 15.5, 22, 0.68, st.atk * (echoTier >= 2 ? 1.08 : 0.92), 8, "#80ffea", {pierce:true, addMark: echoTier >= 2 ? 1 : 0});
+          }
+        }
       }
-      bladeWave(sx, sy, angle - (twin ? 0.14 : 0), twin ? "twin_x" : "crescent", twin ? 14 : 13.5,
-        radius, 0.44, power, posture, color, {knock, pierced, heavyPosture:heavy});
-      if (twin) {
-        bladeWave(sx, sy, angle + 0.14, "twin_x", 14, radius, 0.46, power, posture, "#ffe28a",
-          {knock:heavy ? 12 : 4, heavyPosture:heavy});
+      if (!fromClone && (hasLaw(game, "void_haste") || (step >= 2 && hasDestinyFruit(game, "void_phantom")))) {
+        fireManualSlash(true, p.x - p.facing * 56, p.y + 18, step);
       }
-    } else if (step === 2) {
-      // Draw nearby foes into the path of the moving ring. A large enemy keeps its footing.
-      for (const pr of zone.props) damageBattleProp(pr, st.atk * 0.9 * heroPower, "wind");
-      for (const e of zone.foes) {
-        if (e.hp <= 0) continue;
-        addBladeMarks(e, 1);
-        const toward = Math.atan2(sy + sin * 64 - e.y, sx + cos * 64 - e.x);
-        damageEnemy(e, Math.round(st.atk * (fromClone ? 0.42 : 0.72) * shatter * heroPower), false,
-          Math.round(12 * shatter), toward, e.isBoss || e.isTitan || e.isDummy ? 0 : 8, heavy);
-      }
-      for (const off of (!fromClone && wanJian ? [-0.26,0,0.26] : [0])) {
-        bladeWave(sx, sy, angle + off, "chakram", 11.8, heavy ? 82 : 66, 1.08,
-          st.atk * (fromClone ? 0.45 : 0.76) * shatter * heroPower, Math.round(12 * shatter), "#ffe28a",
-          {spin:angle, tickCd:0.14, knock:2.2});
-      }
-      if (!fromClone && wanJian) {
-        for (const off of [-0.32,0.32]) bladeWave(sx, sy, angle + off, "twin_x", 16.5, 58, 0.5, st.atk * 0.95 * heroPower, 12, "#ffe89e");
-      }
+    };
+
+    const useHitSync = !fromClone && !arena.instantHitCompat && !(typeof swordRoom !== "undefined" && swordRoom.active) && typeof V7CombatFeel !== "undefined";
+    if (useHitSync) {
+      const hitDelay = (step === 3 || heavy) ? 0.056 : 0.030;
+      V7CombatFeel.scheduleSyncedStrike(hitDelay, deliverSlashImpact, { kind: "slash", step });
     } else {
-      // Land once, then leave two brief pulses at the actual impact point.
-      const cloneScale = fromClone ? 0.55 : 1;
-      for (const pr of zone.props) damageBattleProp(pr, st.atk * 1.75 * heroPower * cloneScale);
-      for (const e of zone.foes) {
-        if (e.hp <= 0) continue;
-        addBladeMarks(e, fromClone ? 1 : 2);
-        damageEnemy(e, Math.round(st.atk * 1.65 * shatter * heroPower * cloneScale), true, fromClone ? 14 : 25, angle, 6, true);
-      }
-      if (!fromClone) {
-        addDecal(zone.endX, zone.endY + 14, angle, 58, "spider_crack");
-        arena.lotusVortexes.push({x:zone.endX, y:zone.endY, r:zone.width, life:0.55, maxLife:0.55,
-          rot:angle, tickCd:0.16, dmg:Math.round(st.atk * 1.25 * shatter * heroPower)});
-      }
-    }
-
-    if (!fromClone && thunderB && (step === 1 || step === 3)) {
-      const amp = st.schoolSpec?.skillDmgMult || 1;
-      triggerChainLightning(sx + cos * 45, sy + sin * 30, st.atk * 0.68 * amp, 3);
-    }
-    if (!fromClone && hasRunBoon("sword_echo")) {
-      arena.slashEchoCounter = (arena.slashEchoCounter || 0) + 1;
-      if (arena.slashEchoCounter >= 3) {
-        arena.slashEchoCounter = 0;
-        for (const off of [-0.22, 0, 0.22]) {
-          bladeWave(sx, sy, angle + off, "wave", 15.5, 22, 0.68, st.atk * 0.92, 8, "#80ffea", {pierce:true, addMark:0});
-        }
-      }
-    }
-    if (!fromClone && (hasLaw(game, "void_haste") || (step >= 2 && hasDestinyFruit(game, "void_phantom")))) {
-      fireManualSlash(true, p.x - p.facing * 56, p.y + 18, step);
+      deliverSlashImpact();
     }
   }
 
@@ -622,17 +638,6 @@
       return;
     }
 
-    if (step === 1) {
-      // A committed short thrust. Stop at the selected foe rather than crossing it.
-      const distance = target ? Math.hypot(target.x - p.x, target.y - p.y) - (target.r || 30) - 16 : 64;
-      const x = p.x, y = p.y;
-      bladeAdvance(p, angle, Math.min(74, distance));
-      arena.blinkStreaks.push({x1:x, y1:y - 12, x2:p.x, y2:p.y - 12, t:0, color:"#baf8f1"});
-    }
-    const zone = step === 0 ? bladeFootprint(p.x, p.y, angle, beat.heavyReach, 1.18)
-      : step === 1 ? bladeFootprint(p.x, p.y, angle, beat.heavyReach, 0, "thrust", 52)
-      : step === 2 ? bladeFootprint(p.x, p.y, angle, beat.heavyReach, Math.PI)
-      : bladeFootprint(p.x, p.y, angle, beat.heavyReach, Math.PI, "impact", 128, beat.heavyReach * 0.76);
     p.facing = Math.cos(angle) >= 0 ? 1 : -1;
     p.slashCd = Math.max(p.slashCd, duration * 0.74 / st.atkHaste);
     setPlayerAnimState("heavy", duration);
@@ -648,78 +653,100 @@
         isDelayedProto: false
       });
     }
-    emitBladeSwing(zone, step, "sword", true, false, duration, beat.follow, true, "player");
     Sound.slash(true, step, "sword", p.x);
-    arena.currentDmgBucket = "combo_morph";
-    if (isSanctumDojoActive()) recordDojoDrillEvent("morph", beat.follow);
-    if (zone.contact) {
-      registerStyleAction("morph", 95);
-      pushTelemetryInput(beat.follow, false);
-      arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 12);
-      Sound.clang(1.12, 0.12);
-      bladeContactFeedback(zone, step === 3 ? 3 : 2);
-    }
-    if (samadhiBonus > 1) {
-      arena.fireZones.push({x:zone.endX, y:zone.endY, r:96, life:4.5, tickCd:0.1});
-    }
-    const power = st.atk * zenMult * samadhiBonus;
-    for (const pr of zone.props) damageBattleProp(pr, power * 2.1, step === 2 ? "wind" : null);
-    let launchedAny = false;
-    for (const e of zone.foes) {
-      if (e.hp <= 0) continue;
-      const marks = Math.min(6, e.swordMarks || 0);
-      let forceAngle = angle, knock = 6;
-      if (step === 0 && !e.isBoss && !e.isTitan && !e.isDummy) {
-        e.flinchTimer = 0.28;
-        e.airborneZ = Math.max(e.airborneZ || 0, 24);
-        e.airborneVz = 3.8;
-        launchedAny = true;
-      } else if (step === 1) {
-        knock = 13;
-      } else if (step === 2) {
-        forceAngle = Math.atan2(p.y - e.y, p.x - e.x);
-        knock = e.isBoss || e.isTitan || e.isDummy ? 0 : Math.min(21, Math.hypot(p.x-e.x, p.y-e.y) * 0.17);
-      } else if (step === 3) {
-        // Deal the full 2.55x heavy strike FIRST, then detonate local sword marks
-        // as an extra 0.55x burst bonus so existing marks are always a clear gain.
-        knock = 11;
-        const wasStunned = e.state === "stun";
-        if (marks === 0) addBladeMarks(e, 2);
-        damageEnemy(e, Math.round(power * 2.55), true, 62, forceAngle, knock, true);
-        if (marks > 0) {
-          if (e.hp > 0) {
-            if (!wasStunned && e.state === "stun") {
-              const prevExec = e.executedThisStun;
-              e.executedThisStun = true;
-              explodeSwordMarks(e, marks, st, zenMult * samadhiBonus, angle, 0.55);
-              e.executedThisStun = prevExec;
-            } else {
-              explodeSwordMarks(e, marks, st, zenMult * samadhiBonus, angle, 0.55);
-            }
-          } else {
-            e.swordMarks = 0;
-            bladeShow.emit("burst", { x: e.x, y: e.y, marks });
-            game.mp = Math.min(st.maxMp, (game.mp || 0) + marks * 5);
-          }
-        }
-        continue;
+
+    const deliverMorphImpact = () => {
+      if (!game || game.hp <= 0) return;
+      if (step === 1) {
+        const liveTgt = (target && target.hp > 0 && arena.enemies.includes(target)) ? target : null;
+        const distance = liveTgt ? Math.hypot(liveTgt.x - p.x, liveTgt.y - p.y) - (liveTgt.r || 30) - 16 : 64;
+        const x = p.x, y = p.y;
+        bladeAdvance(p, angle, Math.min(74, Math.max(0, distance)));
+        arena.blinkStreaks.push({x1:x, y1:y - 12, x2:p.x, y2:p.y - 12, t:0, color:"#baf8f1"});
       }
-      addBladeMarks(e, step === 2 ? 1 : 2);
-      const postureVal = step === 1 && (e.frontShieldHp || 0) > 0 ? 78 : [38, 54, 36, 62][step];
-      damageEnemy(e, Math.round(power * [2.1,2.45,1.72,2.55][step]), true,
-        postureVal, forceAngle, knock, true);
-    }
-    if (step === 0 && launchedAny && isActionUnlockedByRealm(game, "jump")) {
-      p.z = Math.max(p.z || 0, 26);
-      p.vz = 8;
-      p.airComboStep = 0;
-      Sound.skyLeapWhoosh();
-    } else if (step === 2) {
-      arena.lotusVortexes.push({x:p.x, y:p.y, r:126, life:0.74, maxLife:0.74,
-        rot:angle, tickCd:0.21, dmg:Math.round(power * 0.62)});
-    } else if (step === 3 && zone.contact) {
-      addDecal(zone.endX, zone.endY + 12, angle, 68, "spider_crack");
-      Sound.drum(0.18);
+      const zone = step === 0 ? bladeFootprint(p.x, p.y, angle, beat.heavyReach, 1.18)
+        : step === 1 ? bladeFootprint(p.x, p.y, angle, beat.heavyReach, 0, "thrust", 52)
+        : step === 2 ? bladeFootprint(p.x, p.y, angle, beat.heavyReach, Math.PI)
+        : bladeFootprint(p.x, p.y, angle, beat.heavyReach, Math.PI, "impact", 128, beat.heavyReach * 0.76);
+      emitBladeSwing(zone, step, "sword", true, false, duration, beat.follow, true, "player");
+      arena.currentDmgBucket = "combo_morph";
+      if (isSanctumDojoActive()) recordDojoDrillEvent("morph", beat.follow);
+      if (zone.contact) {
+        registerStyleAction("morph", 95);
+        pushTelemetryInput(beat.follow, false);
+        arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 12);
+        Sound.clang(1.12, 0.12);
+        bladeContactFeedback(zone, step === 3 ? 3 : 2);
+      }
+      if (samadhiBonus > 1) {
+        arena.fireZones.push({x:zone.endX, y:zone.endY, r:96, life:4.5, tickCd:0.1});
+      }
+      const power = st.atk * zenMult * samadhiBonus;
+      for (const pr of zone.props) damageBattleProp(pr, power * 2.1, step === 2 ? "wind" : null);
+      let launchedAny = false;
+      for (const e of zone.foes) {
+        if (e.hp <= 0) continue;
+        const marks = Math.min(6, e.swordMarks || 0);
+        let forceAngle = angle, knock = 6;
+        if (step === 0 && !e.isBoss && !e.isTitan && !e.isDummy) {
+          e.flinchTimer = 0.28;
+          e.airborneZ = Math.max(e.airborneZ || 0, 24);
+          e.airborneVz = 3.8;
+          launchedAny = true;
+        } else if (step === 1) {
+          knock = 13;
+        } else if (step === 2) {
+          forceAngle = Math.atan2(p.y - e.y, p.x - e.x);
+          knock = e.isBoss || e.isTitan || e.isDummy ? 0 : Math.min(21, Math.hypot(p.x-e.x, p.y-e.y) * 0.17);
+        } else if (step === 3) {
+          knock = 11;
+          const wasStunned = e.state === "stun";
+          if (marks === 0) addBladeMarks(e, 2);
+          damageEnemy(e, Math.round(power * 2.55), true, 62, forceAngle, knock, true);
+          if (marks > 0) {
+            if (e.hp > 0) {
+              if (!wasStunned && e.state === "stun") {
+                const prevExec = e.executedThisStun;
+                e.executedThisStun = true;
+                explodeSwordMarks(e, marks, st, zenMult * samadhiBonus, angle, 0.55);
+                e.executedThisStun = prevExec;
+              } else {
+                explodeSwordMarks(e, marks, st, zenMult * samadhiBonus, angle, 0.55);
+              }
+            } else {
+              e.swordMarks = 0;
+              bladeShow.emit("burst", { x: e.x, y: e.y, marks });
+              game.mp = Math.min(st.maxMp, (game.mp || 0) + marks * 5);
+            }
+          }
+          continue;
+        }
+        addBladeMarks(e, step === 2 ? 1 : 2);
+        const postureVal = step === 1 && (e.frontShieldHp || 0) > 0 ? 78 : [38, 54, 36, 62][step];
+        damageEnemy(e, Math.round(power * [2.1,2.45,1.72,2.55][step]), true,
+          postureVal, forceAngle, knock, true);
+      }
+      if (step === 0 && launchedAny && isActionUnlockedByRealm(game, "jump")) {
+        p.z = Math.max(p.z || 0, 26);
+        p.vz = 8;
+        p.airComboStep = 0;
+        Sound.skyLeapWhoosh();
+      } else if (step === 2) {
+        arena.lotusVortexes.push({x:p.x, y:p.y, r:126, life:0.74, maxLife:0.74,
+          rot:angle, tickCd:0.21, dmg:Math.round(power * 0.62)});
+      } else if (step === 3 && zone.contact) {
+        addDecal(zone.endX, zone.endY + 12, angle, 68, "spider_crack");
+        Sound.drum(0.18);
+      }
+      updateHud();
+    };
+
+    const useMorphSync = !arena.instantHitCompat && !(typeof swordRoom !== "undefined" && swordRoom.active) && typeof V7CombatFeel !== "undefined";
+    if (useMorphSync) {
+      const delays = [0.045, 0.050, 0.052, 0.068];
+      V7CombatFeel.scheduleSyncedStrike(delays[step] || 0.050, deliverMorphImpact, { kind: "morph", step });
+    } else {
+      deliverMorphImpact();
     }
   }
 
@@ -754,14 +781,37 @@
     if (marks >= 5 && hasDestinyFruit(game, "zhuxian_edge")) {
       arena.player.recallCd = Math.min(arena.player.recallCd, 0.55);
     }
-    // Six marks pin the victim where the seal burst occurs, allowing a follow-up.
+    // V7.3 Six-Mark Full Sword-Lotus Lock (`六印满莲锁魂`) + Myriad Return Synergy (`万剑归宗`)!
     const full = marks === BLADE_RESPONSE.maxMarks;
-    if (full && !e.isBoss && !e.isTitan && !e.isDummy) {
-      e.kx = e.ky = 0;
-      e.flinchTimer = Math.max(e.flinchTimer || 0, 0.36);
+    const bloodFuryAmp = arena.bloodSwordFury ? 1.32 : 1.0;
+    if (full) {
+      if (!e.isBoss && !e.isTitan && !e.isDummy) {
+        e.kx = e.ky = 0;
+        e.flinchTimer = Math.max(e.flinchTimer || 0, 0.85);
+      }
+      // Wake up to 3 orbiting swords to free-strike highest-HP targets immediately
+      const topTgt = arena.enemies.filter(o => o && o.hp > 0 && o !== e).sort((a, b) => b.hp - a.hp)[0] || e;
+      let wakeLeft = 3;
+      for (let si = 0; si < (arena.swords || []).length && wakeLeft > 0; si++) {
+        const sw = arena.swords[si];
+        if (sw.state === "orbit") {
+          Object.assign(sw, { state: "strike", target: topTgt, isActiveSynergy: true, timer: 0.42, maxStrikeT: 0.42, curveSign: si % 2 ? -1 : 1, zDepth: 1 });
+          wakeLeft--;
+        }
+      }
     }
     const executed = !!e.executedThisStun;
-    damageEnemy(e, Math.round(st.atk * (1 + marks * 0.72) * syn * zenMult * scale), true, 22 + marks * 9, angle, full ? 0 : 6, true);
+    const basePosture = full ? 115 : (22 + marks * 9);
+    damageEnemy(e, Math.round(st.atk * (1 + marks * 0.72) * syn * zenMult * scale * bloodFuryAmp), true, basePosture, angle, full ? 0 : 6, true);
+    if (typeof hasRunBoonSynergy === "function" && hasRunBoonSynergy("myriad_return") && marks > 0) {
+      const dropCnt = Math.min(6, marks);
+      for (let d = 0; d < dropCnt; d++) {
+        const ox = e.x + (d - (dropCnt - 1) * 0.5) * 20;
+        arena.slashes.push({ x: ox, y: e.y, r: 78, ang: Math.PI / 2, t: 0, color: "#ffe28a", rain: true });
+      }
+      if (e.hp > 0) damageEnemy(e, Math.round(st.atk * 0.36 * dropCnt), true, dropCnt * 5, angle, 2, true);
+      addFloat("万剑归宗", e.x, e.y - (e.r || 28) - 48, "#ffe28a", 16, true);
+    }
     // The generic execution can seed six visual marks; this attack has already
     // cashed them out. The relic's reserve is the only mark that should remain.
     if (!executed && e.executedThisStun) e.swordMarks = keep;
@@ -860,17 +910,19 @@
       return;
     }
 
-    const canMorph = p.comboWindow > BLADE_RESPONSE.respite && !(arena.morphCd > 0);
-    if (p.recallCd > 0 && !canMorph) return;
+    const witchEdge = (p.witchEdgeTimer || 0) > 0;
+    const canMorph = p.comboWindow > BLADE_RESPONSE.respite && (!(arena.morphCd > 0) || witchEdge);
+    if (p.recallCd > 0 && !canMorph && !witchEdge) return;
     const step = p.comboStep || 0;
     if (isSanctumDojoActive()) arena.dojoEngageTimer = 6;
     advanceOnboardingStep(1);
-    const zenMult = consumeZenEmpowerment();
+    const zenMult = consumeZenEmpowerment() * (witchEdge ? 1.25 : 1.0);
+    if (witchEdge) p.witchEdgeTimer = 0;
     p.comboWindow = 0;
     p.facing = Math.cos(angle) >= 0 ? 1 : -1;
 
     if (canMorph) {
-      arena.morphCd = BLADE_RESPONSE.morphRecovery;
+      arena.morphCd = witchEdge ? 0 : BLADE_RESPONSE.morphRecovery;
       const samadhi = p.samadhiFireReady ? 1.55 : 1;
       p.samadhiFireReady = false;
       if (isActionUnlockedByRealm(game, "weapon_form")) {
@@ -884,7 +936,7 @@
 
     const marked = arena.enemies.filter(e => e.hp > 0 && e.swordMarks > 0);
     const zone = bladeFootprint(p.x, p.y, angle, 152, 1.25);
-    p.recallCd = marked.length ? (arena.domain ? BLADE_RESPONSE.domainRecovery : BLADE_RESPONSE.recallRecovery) : 0.32;
+    p.recallCd = witchEdge ? 0 : (marked.length ? (arena.domain ? BLADE_RESPONSE.domainRecovery : BLADE_RESPONSE.recallRecovery) : 0.32);
     setPlayerAnimState("heavy", 0.28);
     arena.currentDmgBucket = "flying_swords";
     for (const sw of arena.swords) {
@@ -932,17 +984,25 @@
       arena.hitStop = Math.max(arena.hitStop || 0, total >= 6 ? 0.078 : 0.043);
       arena.shake = Math.max(arena.shake || 0, Math.min(7, 1 + total));
       if (hasRunBoon("recall_nova")) {
+        const novaTier = typeof getRunBoonTier === "function" ? getRunBoonTier("recall_nova") : 1;
+        const clearR = novaTier >= 2 ? 300 : 240;
+        let clearedBullets = 0;
         for (let i = arena.projectiles.length - 1; i >= 0; i--) {
           const pr = arena.projectiles[i];
-          if (!pr.friendly && Math.hypot(pr.x - p.x, pr.y - p.y) < 240) {
+          if (!pr.friendly && Math.hypot(pr.x - p.x, pr.y - p.y) < clearR) {
             spawnSparks(pr.x, pr.y, 6, 0, 3.14, "#70ffe6");
+            if (novaTier >= 2 && clearedBullets < 5) {
+              clearedBullets++;
+              const retAng = Math.atan2(-(pr.vy || 0), -(pr.vx || 1));
+              bladeWave(pr.x, pr.y, retAng, "wave", 16.5, 22, 0.72, st.atk * 0.95, 10, "#70ffe6", { pierce: true, addMark: 1 });
+            }
             arena.projectiles.splice(i, 1);
           }
         }
-        spawnDistortionRing(p.x, p.y, 215, "#70ffe6");
+        spawnDistortionRing(p.x, p.y, clearR * 0.9, "#70ffe6");
         for (const e of arena.enemies.slice()) {
-          if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 225) {
-            damageEnemy(e, Math.round(st.atk * 1.15), false, 18, Math.atan2(e.y - p.y, e.x - p.x), 8, true);
+          if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < clearR * 0.95) {
+            damageEnemy(e, Math.round(st.atk * (novaTier >= 2 ? 1.48 : 1.15)), false, novaTier >= 2 ? 26 : 18, Math.atan2(e.y - p.y, e.x - p.x), 8, true);
           }
         }
       }
@@ -1155,7 +1215,8 @@
       bladeShow.emit("dash", { x: startX, y: startY, angle, endX: stop.x, endY: stop.y });
     }
     if (hasRunBoon("dash_clone")) {
-      arena.jadeDecoys.push({x:startX, y:startY, facing:p.facing, life:0.85, maxLife:0.85, dmg:Math.round(st.atk * 1.65)});
+      const dcTier = typeof getRunBoonTier === "function" ? getRunBoonTier("dash_clone") : 1;
+      arena.jadeDecoys.push({x:startX, y:startY, facing:p.facing, life:0.85, maxLife:0.85, dmg:Math.round(st.atk * (dcTier >= 2 ? 2.48 : 1.65)), addMarks: dcTier >= 2 ? 2 : 1});
     }
     const dashSpearLv = getCurioStacks(game,"curio_dash_spear");
     if (dashSpearLv > 0) {
@@ -1174,8 +1235,19 @@
     }
     if (parried) {
       arena.parryCount = (arena.parryCount || 0) + 1;
+      arena.roomTechTriggered = true;
       if (arena.encounterTelemetry) arena.encounterTelemetry.parryCount += 1;
       arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 30 + (hasKeepsake(game, "lu") ? 22 : 0));
+      // V7.3 Gold Parry Core Loop: every 2 parries restores +1 Immortal Gourd sip!
+      arena.parryBrewAcc = (arena.parryBrewAcc || 0) + 1;
+      if (arena.parryBrewAcc >= 2 && game.gourd) {
+        arena.parryBrewAcc = 0;
+        const maxG = (typeof computeMaxGourdCharges === "function" ? computeMaxGourdCharges(game) : (game.gourd.maxCharges || 5)) + (arena.bonusGourdCap || 0);
+        if ((game.gourd.charges || 0) < maxG) {
+          game.gourd.charges += 1;
+          addFloat("剑反回酿", p.x, p.y - 76, "#9effec", 15, true);
+        }
+      }
       onParryOrVaultSuccess();
       triggerImpactFrame(2, "#f9e9bf", p.x + Math.cos(angle) * 32, p.y + Math.sin(angle) * 18);
       Sound.triggerDucking(410, 0.30, 820);
@@ -1220,6 +1292,8 @@
     } else if (perfectDodge) {
       playtestTelemetry.perfectDodgeCount += 1;
       arena.witchCount = (arena.witchCount || 0) + 1;
+      arena.roomTechTriggered = true;
+      p.witchEdgeTimer = 2.6;
       if (arena.encounterTelemetry) arena.encounterTelemetry.dodgeCount += 1;
       arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 26);
       registerStyleAction("perfect_dodge", 28);
@@ -1244,10 +1318,28 @@
       updateHud();
     }
     if ((parried || perfectDodge) && hasRunBoon("parry_reset")) {
+      const prTier = typeof getRunBoonTier === "function" ? getRunBoonTier("parry_reset") : 1;
       p.recallCd = 0;
       p.dashCd = Math.min(p.dashCd, 0.22);
       p.ultCd = Math.max(0, (p.ultCd || 0) - 4.0);
-      arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 25);
+      arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + (prTier >= 2 ? 40 : 25));
+      if (prTier >= 2) {
+        const tgtP = arena.enemies.find(e => e && e.hp > 0);
+        if (tgtP) {
+          const pa = Math.atan2(tgtP.y - p.y, tgtP.x - p.x);
+          for (const off of [-0.18, 0, 0.18]) {
+            bladeWave(p.x, p.y, pa + off, "wave", 17.5, 22, 0.65, st.atk * 0.92, 10, "#ffe28a", { pierce: true, addMark: 1 });
+          }
+        }
+      }
+      if (typeof hasRunBoonSynergy === "function" && hasRunBoonSynergy("phantom_parry")) {
+        const nearest = arena.enemies.filter(e => e && e.hp > 0).sort((a, b) => Math.hypot(a.x - startX, a.y - startY) - Math.hypot(b.x - startX, b.y - startY))[0];
+        if (nearest) {
+          const sa = Math.atan2(nearest.y - startY, nearest.x - startX);
+          bladeWave(startX, startY, sa, "twin_x", 18.5, 52, 0.60, st.atk * 1.25, 20, "#70ffe6", { pierce: true, addMark: 2, forceCrit: true });
+          addFloat("太虚幻杀", startX, startY - 46, "#70ffe6", 15, true);
+        }
+      }
     }
     if (hasDestinyFruit(game, "thunder_soul")) {
       for (let k = 0; k < 3; k++) {
@@ -1585,10 +1677,19 @@
     }
     if (hasRunBoon("gourd_overload")) {
       const goP = COMBAT_RULE_PARAMS.runBoons.gourd_overload;
-      p.boonOverloadTimer = goP.durationSec;
-      p.gourdHasteTimer = Math.max(p.gourdHasteTimer || 0, goP.durationSec);
+      const goTier = typeof getRunBoonTier === "function" ? getRunBoonTier("gourd_overload") : 1;
+      const dur = goP.durationSec + (goTier >= 2 ? 4 : 0);
+      p.boonOverloadTimer = dur;
+      p.gourdHasteTimer = Math.max(p.gourdHasteTimer || 0, dur);
       p.hyperArmorTimer = Math.max(p.hyperArmorTimer || 0, goP.hyperArmorSec);
+      if (goTier >= 2) game.mp = Math.min(st.maxMp, (game.mp || 0) + 40);
       addFloat(`✦ 仙酿剑狂 · 攻+${Math.round(goP.passiveAtkPct * 100)}% 速+${Math.round(goP.haste * 100)}% 霸体！`, p.x, p.y - 82, "#ffd166", 17, true);
+    }
+    if (typeof hasRunBoonSynergy === "function" && hasRunBoonSynergy("drunken_gold")) {
+      const bonusSt = 18 + (arena.stageIdx || 0) * 8;
+      if (!isPracticeModeActive() && !isSanctumDojoActive()) game.stones += bonusSt;
+      p.ultCd = Math.max(0, (p.ultCd || 0) - 3.5);
+      addFloat("醉剑点金", p.x, p.y - 96, "#ffe28a", 15, true);
     }
 
     Sound.gourdSipChime();

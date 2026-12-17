@@ -655,12 +655,80 @@
     notifyUnlockCardTried("weapon_form");
     const order = ["sword", "spear", "chakram"];
     const cur = hasOwn(WEAPON_ARSENAL_SPECS, game.weaponForm) ? game.weaponForm : "sword";
-    game.weaponForm = (targetForm && hasOwn(WEAPON_ARSENAL_SPECS, targetForm)) ? targetForm : order[(order.indexOf(cur) + 1) % order.length];
+    const nextForm = (targetForm && hasOwn(WEAPON_ARSENAL_SPECS, targetForm)) ? targetForm : order[(order.indexOf(cur) + 1) % order.length];
+    game.weaponForm = nextForm;
     const spec = WEAPON_ARSENAL_SPECS[game.weaponForm];
-    if(swordRoom.active) swordRoom.syncBar();
+    if (swordRoom.active) swordRoom.syncBar();
     Sound.switchStanceChime(game.weaponForm === "spear");
-    spawnDistortionRing(arena.player.x, arena.player.y, 128, game.weaponForm === "spear" ? "#ffd166" : game.weaponForm === "chakram" ? "#d69eff" : "#70ffe6");
-    addFloat(`⚔ 剑匣化形 · 【${spec.name}】！`, arena.player.x, arena.player.y - 54, "#ffe89e", 18, true);
+    const p = arena.player;
+    spawnDistortionRing(p.x, p.y, 128, game.weaponForm === "spear" ? "#ffd166" : game.weaponForm === "chakram" ? "#d69eff" : "#70ffe6");
+
+    // V7.3 【易武连携斩】 Weapon-Swap Cancel Attack during active combo/dash window!
+    const inActiveField = !arena.sanctumMode || arena.sanctumScene === "dojo" || swordRoom.active;
+    const inCombo = Boolean(inActiveField && nextForm !== cur && p && (p.comboWindow > 0.08 || p.dashTimer > 0) && !(arena.weaponSwapStrikeCd > 0) && !arena.paused && !arena.bladeClash);
+    if (inCombo) {
+      arena.weaponSwapStrikeCd = 2.4;
+      p.comboWindow = Math.max(p.comboWindow || 0, 0.58);
+      const st = getCombatStats(game);
+      const aimObj = typeof bladeAim === "function" ? bladeAim(p.x, p.y, true) : { angle: p.facing < 0 ? Math.PI : 0, target: null };
+      const ang = aimObj.angle;
+      p.facing = Math.cos(ang) >= 0 ? 1 : -1;
+      arena.currentDmgBucket = "combo_morph";
+      registerStyleAction("switch_slash", 110);
+
+      if (nextForm === "spear") {
+        // 切龙枪 · 破军直刺
+        const ox = p.x, oy = p.y;
+        bladeAdvance(p, ang, 58);
+        arena.blinkStreaks.push({ x1: ox, y1: oy - 12, x2: p.x, y2: p.y - 12, t: 0, color: "#ffd166" });
+        const zone = bladeFootprint(p.x, p.y, ang, 230, 0, "thrust", 40);
+        emitBladeSwing(zone, 1, "spear", true, false, 0.26, "破军直刺", true, "player");
+        for (const pr of zone.props) damageBattleProp(pr, st.atk * 1.8);
+        for (const e of zone.foes) {
+          if (e.hp <= 0) continue;
+          if ((e.frontShieldHp || 0) > 0) {
+            e.frontShieldHp = 0;
+            Sound.shieldBreakSub();
+            bladeShow.emit("shield_break", { x: e.x, y: e.y - 18 });
+          }
+          addBladeMarks(e, 2);
+          damageEnemy(e, Math.round(st.atk * 1.55), true, 36, ang, 10, true);
+        }
+        bladeContactFeedback(zone, 2);
+        addFloat("破军直刺", p.x, p.y - 60, "#ffd166", 17, true);
+      } else if (nextForm === "chakram") {
+        // 切剑轮 · 旋风敛阵
+        const cx = p.x + Math.cos(ang) * 120, cy = p.y + Math.sin(ang) * 78;
+        if (!arena.hoverChakrams) arena.hoverChakrams = [];
+        arena.hoverChakrams.push({
+          x: cx, y: cy, r: 108, rot: ang, life: 1.6, tickCd: 0.02,
+          dmg: Math.round(st.atk * 0.65), color: "#d69eff", gravityPull: 0.24
+        });
+        for (const e of arena.enemies.slice()) {
+          if (e.hp > 0 && Math.hypot(e.x - cx, e.y - cy) < 185) {
+            if (!e.isBoss && !e.isTitan && !e.isDummy) {
+              e.x += (cx - e.x) * 0.42;
+              e.y += (cy - e.y) * 0.42;
+            }
+            addBladeMarks(e, 2);
+          }
+        }
+        addFloat("旋风敛阵", p.x, p.y - 60, "#d69eff", 17, true);
+      } else {
+        // 切飞剑 · 掠影退步
+        const ox = p.x, oy = p.y;
+        bladeAdvance(p, ang + Math.PI, 52);
+        p.invuln = Math.max(p.invuln || 0, 0.18);
+        arena.blinkStreaks.push({ x1: ox, y1: oy - 12, x2: p.x, y2: p.y - 12, t: 0, color: "#70ffe6" });
+        for (const off of [-0.18, 0, 0.18]) {
+          bladeWave(p.x, p.y, ang + off, "wave", 17.5, 24, 0.65, st.atk * 0.96, 12, "#70ffe6", { pierce: true, addMark: 1 });
+        }
+        addFloat("掠影退步", p.x, p.y - 60, "#70ffe6", 17, true);
+      }
+    } else {
+      addFloat(`剑匣 · ${spec.name}`, p.x, p.y - 54, "#ffe89e", 16, true);
+    }
+
     syncTagTeamHud();
     syncV22TacticalDock();
     if (arena.sanctumMode && isCombatCalm()) saveGame();
@@ -675,20 +743,27 @@
     const cv = document.getElementById("fx-canvas");
     const w = (cv && cv.width) || 1440, h = (cv && cv.height) || 900;
     const p = arena.player;
+    // V7.3 Tactical Zipline: lock directly onto live Vanguard War Banner or Backline Hex-Chanter!
+    const bannerTarget = (arena.props || []).find(pr => pr && pr.kind === "vanguard_banner" && pr.destructible && pr.hp > 0);
+    const chanterTarget = (arena.enemies || []).find(e => e && e.hp > 0 && e.tacticalRole === "hex_chanter");
     const goRight = p.x < w * 0.52;
-    const dest = clampToPlaza(goRight ? w * 0.72 : w * 0.28, goRight ? h * 0.44 : h * 0.60, w, h);
+    const dest = bannerTarget
+      ? clampToPlaza(bannerTarget.x - 42, bannerTarget.y + 10, w, h)
+      : chanterTarget
+        ? clampToPlaza(chanterTarget.x - 36, chanterTarget.y + 8, w, h)
+        : clampToPlaza(goRight ? w * 0.72 : w * 0.28, goRight ? h * 0.44 : h * 0.60, w, h);
     arena.ravineGlide = {
       t: 0,
-      dur: 0.78,
+      dur: 0.68,
       x0: p.x, y0: p.y,
-      cx: (p.x + dest.x) * 0.5, cy: Math.min(p.y, dest.y) - 115,
+      cx: (p.x + dest.x) * 0.5, cy: Math.min(p.y, dest.y) - 125,
       x1: dest.x, y1: dest.y,
       slashTick: 0
     };
     p.invuln = 0.95;
     Sound.spatialSwordHum(dest.x); Sound.skyLeapWhoosh();
     Sound.fanfare();
-    addFloat("🗡 御剑流光索道 · 凌虚渡渊！！", p.x, p.y - 58, "#80ffea", 19, true);
+    addFloat("凌虚渡渊", p.x, p.y - 58, "#80ffea", 18, true);
     return true;
   }
 
@@ -703,7 +778,7 @@
     const ny = inv * inv * rg.y0 + 2 * inv * u * rg.cy + u * u * rg.y1;
     p.facing = nx >= p.x ? 1 : -1;
     p.x = nx; p.y = ny;
-    p.z = Math.sin(u * Math.PI) * 84;
+    p.z = Math.sin(u * Math.PI) * 88;
     if (Math.random() < 0.8) p.afterimages.push({ x: p.x, y: p.y - p.z * 0.4, facing: p.facing, a: 0.88 });
     rg.slashTick -= dt;
     if (rg.slashTick <= 0) {
@@ -720,10 +795,24 @@
       arena.ravineGlide = null;
       p.z = 0;
       p.ravineBuffTimer = 6.0;
-      Sound.airLandWhoosh(); Sound.drum(0.22);
-      spawnDistortionRing(p.x, p.y, 175, "#70ffe6");
-      addRipple(p.x, p.y + 24, 130, "#ffe28a");
-      addFloat("✨ 渡渊落地 · 剑威暴涨 +25% (6s)！", p.x, p.y - 52, "#ffe89e", 17, true);
+      const st = getCombatStats(game);
+      Sound.airLandWhoosh(); Sound.drum(0.24);
+      arena.meteorBursts.push({ x: p.x, y: p.y + 8, r: 155, t: 0 });
+      spawnDistortionRing(p.x, p.y, 185, "#70ffe6");
+      addRipple(p.x, p.y + 24, 140, "#ffe28a");
+      // Landing armor-shattering plunge slam onto backline enemies & Vanguard War Banner!
+      arena.enemies.slice().forEach(e => {
+        if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < (e.r || 28) + 145) {
+          if ((e.frontShieldHp || 0) > 0) e.frontShieldHp = 0;
+          damageEnemy(e, Math.round(st.atk * 2.15), true, 48, Math.atan2(e.y - p.y, e.x - p.x), 10, true);
+        }
+      });
+      arena.props.slice().forEach(pr => {
+        if (pr.destructible && pr.hp > 0 && Math.hypot(pr.x - p.x, pr.y - p.y) < (pr.r || 36) + 145) {
+          damageBattleProp(pr, st.atk * 3.2);
+        }
+      });
+      addFloat("渡渊破阵", p.x, p.y - 56, "#ffe89e", 17, true);
     }
     return true;
   }

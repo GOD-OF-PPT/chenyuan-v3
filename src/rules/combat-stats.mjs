@@ -331,9 +331,11 @@ export function computeCombatStatLedger(g, env = null) {
     addEntry("celestial_passive", celPh.id === "noon" ? "天时 · 午时骄阳" : "天时 · 血月黄昏", "celestial", "passive_pct", celPassive, null, "当前天时常驻池加成", true);
   }
   if (boonFn && boonFn("gold_alchemist")) {
-    const v = Math.min(P.runBoons.gold_alchemist.maxPct, Math.floor(safeStones / P.runBoons.gold_alchemist.perStones) * P.runBoons.gold_alchemist.pctPerStep);
+    const gaTier = (refArena && refArena.runBoonTiers && refArena.runBoonTiers.gold_alchemist >= 2) ? 2 : 1;
+    const maxCap = gaTier >= 2 ? P.runBoons.gold_alchemist.maxPct * 1.5 : P.runBoons.gold_alchemist.maxPct;
+    const v = Math.min(maxCap, Math.floor(safeStones / P.runBoons.gold_alchemist.perStones) * P.runBoons.gold_alchemist.pctPerStep);
     rawPassivePct += v;
-    addEntry("boon_gold_alchemist", "秘境词条 · 点石成锋", "boon", "passive_pct", v, P.runBoons.gold_alchemist.maxPct, "本场秘境有效", v > 0);
+    addEntry("boon_gold_alchemist", gaTier >= 2 ? "秘境极意 · 点石成锋 II" : "秘境词条 · 点石成锋", "boon", "passive_pct", v, maxCap, "本场秘境有效", v > 0);
   }
   if (refArena && refArena.player && (refArena.player.boonOverloadTimer || 0) > 0) {
     rawPassivePct += P.runBoons.gourd_overload.passiveAtkPct;
@@ -402,12 +404,17 @@ export function computeCombatStatLedger(g, env = null) {
 
   // Crit / CritMult / Haste / Speed
   const tier = getComboTier(refArena ? (refArena.comboCount || 0) : 0);
-  const lowHpBoonCrit = (boonFn && boonFn("blood_intent") && curHp <= maxHp * P.runBoons.blood_intent.hpThreshold) ? P.runBoons.blood_intent.crit : 0;
+  const biTier = (refArena && refArena.runBoonTiers && refArena.runBoonTiers.blood_intent >= 2) ? 2 : 1;
+  const biThresh = biTier >= 2 ? 0.70 : P.runBoons.blood_intent.hpThreshold;
+  const lowHpBoonActive = Boolean(boonFn && boonFn("blood_intent") && curHp <= maxHp * biThresh);
+  const lowHpBoonCrit = lowHpBoonActive ? P.runBoons.blood_intent.crit : 0;
+  const lowHpBoonCritMult = (lowHpBoonActive && biTier >= 2) ? 0.30 : 0;
   const critCore = Math.min(P.critCap, 0.10 + gt.crit + (gSafe.perk === "sword_bone" ? 0.08 : 0) + (pet.id === "fox" ? 0.10 : 0) + (hasPetSkill(gSafe, "fury_fang") ? 0.05 : 0) + (hasLaw(gSafe, "crit_lotus") ? P.laws.crit_lotus.crit : 0) + (currentOmen(gSafe).id === "wolf_star" ? P.omens.wolf_star.crit : 0) + lowHpBoonCrit);
   const climSpdMult = (clim && clim.id === "sword_wind") ? P.climates.sword_wind.speedMult : 1.0;
   const climHaste = (clim && clim.id === "sword_wind") ? P.climates.sword_wind.haste : 0;
   const climCritMult = (clim && clim.id === "thunder_loom") ? P.climates.thunder_loom.critMult : 0;
-  const speedBase = 3.85 * (1 + gt.spd) * (hasLaw(gSafe, "void_haste") ? 1.18 : 1.0) * (1 + tier.spdBonus * 0.30) * climSpdMult;
+  const qinglianWindOn = Boolean(refArena && refArena.player && (refArena.player.qinglianWindTimer || 0) > 0);
+  const speedBase = 3.85 * (1 + gt.spd) * (hasLaw(gSafe, "void_haste") ? 1.18 : 1.0) * (1 + tier.spdBonus * 0.30) * climSpdMult * (qinglianWindOn ? 1.18 : 1.0);
   const pineCrit = hasDestinyFruit(gSafe, "eternal_pine") ? 0.10 : 0;
   const pineMult = hasDestinyFruit(gSafe, "eternal_pine") ? Math.min(0.32, Math.floor(safeStones / 80) * 0.03) : 0;
   const postureHasteBonus = isHeavyPosture ? -0.14 : 0.14;
@@ -437,8 +444,8 @@ export function computeCombatStatLedger(g, env = null) {
   const finalAtk = Math.max(8, Math.round(baseAtk * (1 + cappedPassivePct) * activeMult));
   const finalMaxMp = maxMpBase + starB.mp;
   const finalCrit = Math.min(P.critCap, critCore + pineCrit + gourdCrit + starB.crit + daoB.critBonus + masteryRes.critBonus);
-  const finalCritMult = Math.min(P.critMultCap, 1.48 + styleSpec.critDmg * 0.75 + starB.critMult + celCritMult + climCritMult + perkCritMult + (schoolB.critMultBonus || 0) + (hasLaw(gSafe, "crit_lotus") ? P.laws.crit_lotus.critMult : 0) + pineMult + ((setB && setB.critMult) || 0));
-  const rawAtkHaste = (1 + gt.spd + starB.spd + styleSpec.haste * 0.7 + postureHasteBonus + gourdHaste + climHaste + perkHaste + (petWrathBuffActive ? 0.15 : 0) + (schoolB.hasteBonus || 0) + (refArena && refArena.domain ? 0.24 : 0) + ((refArena && (refArena.reversedDomainTimer || 0) > 0) ? 0.20 : 0) + qimenShengHaste) * companionHasteMult;
+  const finalCritMult = Math.min(P.critMultCap, 1.48 + styleSpec.critDmg * 0.75 + starB.critMult + celCritMult + climCritMult + lowHpBoonCritMult + perkCritMult + (schoolB.critMultBonus || 0) + (hasLaw(gSafe, "crit_lotus") ? P.laws.crit_lotus.critMult : 0) + pineMult + ((setB && setB.critMult) || 0));
+  const rawAtkHaste = (1 + gt.spd + starB.spd + styleSpec.haste * 0.7 + postureHasteBonus + gourdHaste + climHaste + perkHaste + (qinglianWindOn ? 0.18 : 0) + (petWrathBuffActive ? 0.15 : 0) + (schoolB.hasteBonus || 0) + (refArena && refArena.domain ? 0.24 : 0) + ((refArena && (refArena.reversedDomainTimer || 0) > 0) ? 0.20 : 0) + qimenShengHaste) * companionHasteMult;
   const finalAtkHaste = Math.max(0.70, Math.min(1.85, rawAtkHaste));
   const finalSpeed = speedBase * postureSpdMult * (1 + gourdHaste * 0.7 + starB.spd);
 

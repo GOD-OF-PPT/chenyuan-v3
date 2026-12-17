@@ -426,6 +426,426 @@ const V7Vfx = (() => {
     }
   }
 
+  // 7. Reusable Isometric Ellipse / Arc Ribbon Helper for Shields, Shockwaves, Locks & Wards
+  function drawArcRibbon(gl, cx, cy, rx, ry, startAng, endAng, halfW, r, g, b, a, segs = 16, blend = "add") {
+    if (!gl || !gl.ready || a <= 0.01) return;
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const ang = startAng + (endAng - startAng) * u;
+      pts.push({
+        x: cx + cos(ang) * rx,
+        y: cy + sin(ang) * ry,
+        halfW, r, g, b, a
+      });
+    }
+    gl.drawRibbon(pts, 1, blend);
+  }
+
+  // 8. V7.3 Ground Reactions, Tribulation Strikes, Qimen/Shanhe Domains, ShockRings, Rifts & Aim Reticles
+  function drawGroundReactionsAndHazards(gl, nowSec, dWeight = 0, rm = false) {
+    if (!gl || !gl.ready || typeof arena === "undefined" || !arena) return;
+    const dim = 1 - clamp(dWeight * 0.36, 0, 0.40);
+
+    // 8a. Water Pools with live Electro-Charged arcs & Frost Crystal sheen
+    for (const wp of (arena.waterPools || [])) {
+      const isElec = (wp.electroTimer || 0) > 0;
+      const isFroz = (wp.frozenTimer || 0) > 0;
+      const fade = wp.tempLife !== undefined ? clamp(wp.tempLife / 0.8, 0, 1) : 1;
+      const col = isElec ? [0.76, 0.50, 1.0] : isFroz ? [0.70, 0.96, 1.0] : [0.24, 0.76, 0.90];
+      gl.drawDiegeticFloor({
+        mode: 2, x: wp.x, y: wp.y, rx: wp.r, ry: wp.r * 0.56,
+        progress: isElec ? 0.85 : isFroz ? 0.70 : 0.45,
+        readyFlag: isElec ? 1.0 : 0.0,
+        r: col[0], g: col[1], b: col[2], a: (isElec ? 0.64 : isFroz ? 0.62 : 0.44) * fade
+      });
+      if (isElec && !rm) {
+        for (let k = 0; k < 3; k++) {
+          const a0 = nowSec * 5.2 + k * 2.09;
+          const a1 = a0 + 1.45;
+          const x0 = wp.x + cos(a0) * wp.r * 0.62, y0 = wp.y + sin(a0) * wp.r * 0.34;
+          const x1 = wp.x + cos(a1) * wp.r * 0.62, y1 = wp.y + sin(a1) * wp.r * 0.34;
+          const mx = (x0 + x1) * 0.5 + sin(nowSec * 38 + k * 7) * 12;
+          const my = (y0 + y1) * 0.5 + cos(nowSec * 33 + k * 5) * 8;
+          gl.drawRibbon([
+            { x: x0, y: y0, halfW: 0.8, r: 0.62, g: 0.98, b: 1.0, a: 0.75 * fade },
+            { x: mx, y: my, halfW: 2.8, r: 0.92, g: 0.78, b: 1.0, a: 0.95 * fade },
+            { x: x1, y: y1, halfW: 0.8, r: 0.62, g: 0.98, b: 1.0, a: 0.75 * fade }
+          ], 1, "add");
+        }
+        gl.pushLight(wp.x, wp.y, wp.r * 1.45, 0.74, 0.54, 1.0, 0.65 * fade, 1.2);
+      } else if (isFroz) {
+        drawArcRibbon(gl, wp.x, wp.y, wp.r * 0.88, wp.r * 0.49, 0, PI * 2, 2.2, 0.82, 0.98, 1.0, 0.72 * fade, 18, "add");
+      }
+    }
+
+    // 8b. Fire Zones with layered ember glow
+    for (const fz of (arena.fireZones || [])) {
+      const fFade = fz.life !== undefined ? clamp(fz.life / 0.6, 0, 1) : 1;
+      gl.drawDiegeticFloor({
+        mode: 2, x: fz.x, y: fz.y, rx: fz.r, ry: fz.r * 0.56,
+        progress: 0.78, readyFlag: 0.5, r: 1.0, g: 0.46, b: 0.16, a: 0.62 * fFade
+      });
+      gl.drawDiegeticFloor({
+        mode: 2, x: fz.x, y: fz.y, rx: fz.r * 0.55, ry: fz.r * 0.30,
+        progress: 0.92, readyFlag: 1.0, r: 1.0, g: 0.78, b: 0.34, a: 0.44 * fFade
+      });
+      gl.pushLight(fz.x, fz.y, fz.r * 1.45, 1.0, 0.48, 0.18, 0.68 * fFade, 1.2);
+    }
+
+    // 8c. Frost Pools & Healing / Spirit-Vein Zones
+    for (const fp of (arena.frostPools || [])) {
+      const fFade = fp.life !== undefined ? clamp(fp.life / 0.6, 0, 1) : 1;
+      gl.drawDiegeticFloor({
+        mode: 2, x: fp.x, y: fp.y, rx: fp.r, ry: fp.r * 0.56,
+        progress: 0.58, r: 0.52, g: 0.92, b: 1.0, a: 0.58 * fFade
+      });
+    }
+    for (const z of (arena.zones || [])) {
+      const isVein = Boolean(z.isVein);
+      gl.drawDiegeticFloor({
+        mode: 2, x: z.x, y: z.y + 16, rx: z.r, ry: z.r * 0.56,
+        progress: isVein ? 0.68 : 0.52, readyFlag: isVein ? 0.8 : 0.2,
+        r: isVein ? 0.48 : 0.45, g: 0.98, b: isVein ? 0.90 : 0.86, a: isVein ? 0.66 : 0.56
+      });
+      if (isVein) {
+        gl.pushLight(z.x, z.y + 8, z.r * 1.5, 0.46, 0.98, 0.88, 0.48, 1.1);
+      }
+    }
+
+    // 8d. Relic Sword Domain (`arena.domain`), Qimen Eight-Gate Array (`arena.qimenArray`), Shanhe Domain (`arena.shanheDomain`)
+    if (arena.domain) {
+      const dm = arena.domain;
+      const dFade = clamp((dm.life || 1) / 0.6, 0, 1);
+      gl.drawDiegeticFloor({
+        mode: 2, x: dm.x, y: dm.y + 14, rx: dm.r, ry: dm.r * 0.58,
+        progress: 0.72, readyFlag: 0.6, r: 0.46, g: 0.94, b: 0.88, a: 0.52 * dFade * dim
+      });
+      if (gl.getTexture("world_vfx_relic_dharma_wheel")) {
+        gl.drawSprite("world_vfx_relic_dharma_wheel", {
+          x: dm.x, y: dm.y + 14, w: dm.r * 1.85, h: dm.r * 1.06,
+          px: 0.5, py: 0.5, rot: dm.rot || nowSec * 0.8,
+          a: 0.42 * dFade * dim, lit: 0.25, blend: "add"
+        });
+      }
+    }
+    if (arena.qimenArray && arena.qimenArray.active) {
+      const qa = arena.qimenArray;
+      const [qr, qg, qb] = hexToRgb((qa.gate && qa.gate.color) || "#ffe28a");
+      gl.drawDiegeticFloor({
+        mode: 2, x: qa.x, y: qa.y + 12, rx: qa.r, ry: qa.r * 0.58,
+        progress: 0.80, readyFlag: 0.8, r: qr, g: qg, b: qb, a: 0.55 * dim
+      });
+      if (gl.getTexture("world_vfx_qimen_bagua_dial")) {
+        gl.drawSprite("world_vfx_qimen_bagua_dial", {
+          x: qa.x, y: qa.y + 12, w: qa.r * 1.95, h: qa.r * 1.12,
+          px: 0.5, py: 0.5, rot: nowSec * 0.55,
+          r: qr, g: qg, b: qb, a: 0.52 * dim, lit: 0.2, blend: "add"
+        });
+      }
+      gl.pushLight(qa.x, qa.y, qa.r * 1.35, qr, qg, qb, 0.55, 1.2);
+    }
+    if (arena.shanheDomain && arena.shanheDomain.active) {
+      const sh = arena.shanheDomain;
+      const sx = sh.x || (arena.player ? arena.player.x : 720);
+      const sy = sh.y || (arena.player ? arena.player.y : 450);
+      const sr = sh.r || 280;
+      gl.drawDiegeticFloor({
+        mode: 2, x: sx, y: sy + 12, rx: sr, ry: sr * 0.56,
+        progress: 0.65, readyFlag: 0.5, r: 0.96, g: 0.86, b: 0.54, a: 0.46 * dim
+      });
+      drawArcRibbon(gl, sx, sy + 12, sr * 0.96, sr * 0.54, 0, PI * 2, 3.2, 1.0, 0.88, 0.54, 0.72 * dim, 28, "add");
+      for (const stp of (sh.stamps || [])) {
+        gl.drawDiegeticFloor({
+          mode: 2, x: stp.x, y: stp.y + 8, rx: 34, ry: 19,
+          progress: 0.9, readyFlag: 1.0, r: 1.0, g: 0.86, b: 0.42, a: 0.65
+        });
+      }
+    }
+
+    // 8e. Live Tribulation Purple Lightning Circles (`arena.tribulation.strikes`) — NEVER invisible!
+    if (arena.tribulation && Array.isArray(arena.tribulation.strikes)) {
+      const counterAt = (arena.tribulation.aid && arena.tribulation.aid.counterAt) || 0.42;
+      for (const s of arena.tribulation.strikes) {
+        const prog = clamp(s.t || 0, 0, 1);
+        const canParry = !s.parried && !s.hit && prog >= counterAt && prog < 1.0;
+        const col = s.parried ? [0.42, 0.96, 0.84]
+          : canParry ? [0.48, 1.0, 0.90]
+          : [0.82, 0.54, 1.0];
+        const fade = s.t >= 1.0 ? clamp(1 - (s.t - 1.0) / 0.25, 0, 1) : 1.0;
+        gl.drawDiegeticFloor({
+          mode: 2, x: s.x, y: s.y + 14, rx: s.r, ry: s.r * 0.58,
+          progress: prog, readyFlag: canParry ? 1.0 : 0.0, isSweep: 0.0,
+          r: col[0], g: col[1], b: col[2], a: (canParry ? 0.92 : 0.72) * fade
+        });
+        if (s.t < 1.0 && !s.parried) {
+          const shrinkR = Math.max(8, s.r * (1 - prog));
+          drawArcRibbon(gl, s.x, s.y + 14, shrinkR, shrinkR * 0.58, 0, PI * 2, canParry ? 3.4 : 2.2,
+            canParry ? 0.96 : 1.0, canParry ? 1.0 : 0.94, canParry ? 0.94 : 0.76, 0.92, 22, "add");
+        }
+        gl.pushLight(s.x, s.y, s.r * 1.5, col[0], col[1], col[2], (canParry ? 0.88 : 0.55) * fade, 1.3);
+      }
+    }
+
+    // 8f. Spatial Rifts (`太初裂空剑痕`) & Isometric Shockwave Rings (`arena.shockRings`)
+    for (const rf of (arena.spatialRifts || [])) {
+      const alpha = clamp((rf.life || 0) / 0.6, 0, 1);
+      if (alpha < 0.02) continue;
+      const hl = (rf.len || 120) * 0.5;
+      const x1 = rf.x - cos(rf.ang) * hl, y1 = rf.y - sin(rf.ang) * hl;
+      const x2 = rf.x + cos(rf.ang) * hl, y2 = rf.y + sin(rf.ang) * hl;
+      const mx = (x1 + x2) * 0.5 + sin(nowSec * 22 + rf.x) * 6;
+      const my = (y1 + y2) * 0.5 - cos(nowSec * 22 + rf.y) * 4;
+      gl.drawRibbon([
+        { x: x1, y: y1, halfW: 1.5, r: 0.72, g: 0.44, b: 1.0, a: 0.82 * alpha },
+        { x: mx, y: my, halfW: 6.2, r: 0.80, g: 0.54, b: 1.0, a: 0.90 * alpha },
+        { x: x2, y: y2, halfW: 1.5, r: 0.72, g: 0.44, b: 1.0, a: 0.82 * alpha }
+      ], 1, "add");
+      gl.drawRibbon([
+        { x: x1, y: y1, halfW: 0.8, r: 0.52, g: 1.0, b: 0.94, a: 0.94 * alpha },
+        { x: mx, y: my, halfW: 2.2, r: 0.96, g: 1.0, b: 1.0, a: 0.98 * alpha },
+        { x: x2, y: y2, halfW: 0.8, r: 0.52, g: 1.0, b: 0.94, a: 0.94 * alpha }
+      ], 1, "add");
+    }
+    for (const sr of (arena.shockRings || [])) {
+      const fade = clamp(1 - (sr.r || 0) / Math.max(1, sr.maxR || 260), 0, 1);
+      if (fade < 0.03) continue;
+      const [cr, cg, cb] = hexToRgb(sr.color || "#ffb142");
+      drawArcRibbon(gl, sr.x, sr.y, sr.r, sr.r * 0.56, 0, PI * 2, 4.5 * fade + 1.8, cr, cg, cb, fade * 0.92, 24, "add");
+      drawArcRibbon(gl, sr.x, sr.y, Math.max(6, sr.r - 4), Math.max(4, (sr.r - 4) * 0.56), 0, PI * 2, 1.8 * fade + 0.6, 1.0, 0.98, 0.90, fade * 0.78, 24, "add");
+      gl.pushLight(sr.x, sr.y, sr.r * 1.15, cr, cg, cb, fade * 0.55, 1.1);
+    }
+
+    // 8g. Ravine Sword-Glide Golden-Jade Cable
+    if (arena.ravineGlide) {
+      const rg = arena.ravineGlide;
+      const pts = [];
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14;
+        const inv = 1 - u;
+        pts.push({
+          x: inv * inv * rg.x0 + 2 * inv * u * rg.cx + u * u * rg.x1,
+          y: inv * inv * rg.y0 + 2 * inv * u * rg.cy + u * u * rg.y1,
+          halfW: 2.4 + sin(u * PI) * 2.2,
+          r: 0.46, g: 1.0, b: 0.92, a: 0.86
+        });
+      }
+      gl.drawRibbon(pts, 1, "add");
+    }
+
+    // 8h. Right-Click Charged Volley Fan Aim Preview & Understated Soft/Hard-Lock Foot Crescents
+    if (typeof duelControl !== "undefined" && arena.player && !arena.cloudFlight?.active) {
+      const p = arena.player;
+      if (duelControl.charging && !duelControl.spiritAimed) {
+        const ang = atan2((typeof pointer !== "undefined" ? pointer.y : p.y) - p.y, (typeof pointer !== "undefined" ? pointer.x : p.x + 100) - p.x);
+        const readyV = duelControl.charge >= 1;
+        const col = readyV ? [1.0, 0.88, 0.52] : [0.54, 0.92, 0.86];
+        gl.drawDiegeticFloor({
+          mode: 3, x: p.x, y: p.y + 12,
+          rx: duelControl.volleyRange || 450, ry: 120 * (0.45 + 0.55 * duelControl.charge),
+          angle: ang, progress: duelControl.charge, readyFlag: readyV ? 1.0 : 0.0,
+          r: col[0], g: col[1], b: col[2], a: (readyV ? 0.56 : 0.36) * dim
+        });
+      }
+      const foe = duelControl.subject;
+      if (foe && foe.hp > 0 && (!arena.sanctumMode || arena.dojoEngageTimer > 0)) {
+        const r = (foe.r || 24) + 12;
+        const isExec = typeof bladeExecutionReady === "function" && bladeExecutionReady(foe, p);
+        const fullMarks = (foe.swordMarks || 0) >= 6;
+        const lc = isExec ? [1.0, 0.34, 0.34] : fullMarks ? [1.0, 0.88, 0.46] : [0.48, 0.96, 0.88];
+        const la = (duelControl.locked || isExec ? 0.88 : 0.52) * dim;
+        for (let j = 0; j < 3; j++) {
+          const a0 = j * (PI * 2 / 3) + (rm ? 0 : nowSec * 0.45) - 0.50;
+          drawArcRibbon(gl, foe.x, foe.y + 20, r, r * 0.52, a0, a0 + 1.0, duelControl.locked || isExec ? 2.4 : 1.5, lc[0], lc[1], lc[2], la, 6, "add");
+        }
+      }
+    }
+  }
+
+  // 9. V7.3 Cloud-Sea High-Speed Flight Layer (Surf-Sword, Parallax Cloud Streaks, Sky Laser Nets & Barrel-Roll Shield)
+  function drawCloudFlightPass(gl, w, h, nowSec) {
+    if (!gl || !gl.ready || typeof arena === "undefined" || !arena.cloudFlight || !arena.cloudFlight.active) return;
+    const cf = arena.cloudFlight;
+    for (const cs of (cf.cloudStreaks || [])) {
+      const col = cs.layer === 2 ? [0.88, 1.0, 0.98] : cs.layer === 1 ? [0.50, 1.0, 0.92] : [1.0, 0.88, 0.54];
+      const a = cs.layer === 2 ? 0.52 : cs.layer === 1 ? 0.34 : 0.20;
+      const hw = cs.layer === 2 ? 2.0 : 1.2;
+      gl.drawRibbon([
+        { x: cs.x, y: cs.y, halfW: hw * 0.3, r: col[0], g: col[1], b: col[2], a: 0 },
+        { x: cs.x + cs.len * 0.5, y: cs.y, halfW: hw, r: col[0], g: col[1], b: col[2], a },
+        { x: cs.x + cs.len, y: cs.y, halfW: hw * 0.3, r: col[0], g: col[1], b: col[2], a: 0 }
+      ], 1, "add");
+    }
+    for (const ln of (cf.laserNets || [])) {
+      const yTop = ln.y - (ln.hSpan || 220) * 0.5;
+      const yBot = ln.y + (ln.hSpan || 220) * 0.5;
+      gl.drawRibbon([
+        { x: ln.x, y: yTop, halfW: 6.5, r: 1.0, g: 0.28, b: 0.42, a: 0.84 },
+        { x: ln.x, y: yBot, halfW: 6.5, r: 1.0, g: 0.28, b: 0.42, a: 0.84 }
+      ], 1, "add");
+      gl.drawRibbon([
+        { x: ln.x, y: yTop, halfW: 2.0, r: 1.0, g: 0.98, b: 0.94, a: 0.95 },
+        { x: ln.x, y: yBot, halfW: 2.0, r: 1.0, g: 0.98, b: 0.94, a: 0.95 }
+      ], 1, "add");
+      gl.pushLight(ln.x, ln.y, 160, 1.0, 0.32, 0.44, 0.70, 1.2);
+    }
+    const p = arena.player;
+    if (p) {
+      const sy = p.y - (p.z || 42) + 28;
+      // Colossal luminous azure surf-sword beneath Gu Changqing
+      gl.drawRibbon([
+        { x: p.x - 86, y: sy, halfW: 2.5, r: 0.38, g: 0.96, b: 0.88, a: 0.55 },
+        { x: p.x + 6, y: sy, halfW: 11.5, r: 0.90, g: 1.0, b: 0.96, a: 0.96 },
+        { x: p.x + 106, y: sy, halfW: 1.2, r: 0.48, g: 1.0, b: 0.94, a: 0.95 }
+      ], 0, "add");
+      gl.pushLight(p.x + 12, sy, 195, 0.44, 0.98, 0.90, 0.72, 1.3);
+      if ((p.skyDeflectTimer || 0) > 0 || (p.barrelRollTimer || 0) > 0) {
+        drawArcRibbon(gl, p.x + 12, p.y - (p.z || 42) - 6, 72, 72, -1.25, 1.25, 3.8, 0.52, 1.0, 0.94, 0.94, 14, "add");
+        drawArcRibbon(gl, p.x, sy + 4, 66, 36, 0, PI * 2, 2.4, 0.48, 0.96, 0.90, 0.78, 18, "add");
+      }
+    }
+  }
+
+  // 10. V7.3 Foreground Combat VFX (Giant Sword, Hover Chakrams, Sky Bolts, Thunder Orbs, Blink Streaks, Blade Clash, Warship Strike)
+  function drawForegroundCombatFx(gl, nowSec, dWeight = 0) {
+    if (!gl || !gl.ready || typeof arena === "undefined" || !arena) return;
+    const dim = 1 - clamp(dWeight * 0.32, 0, 0.36);
+
+    // Giant Sword stance colossal blade (`巨阙镇岳`)
+    const curStance = typeof SWORD_STANCES !== "undefined" ? SWORD_STANCES[arena.stanceIdx]?.id : "orbit";
+    const chargingV = typeof duelControl !== "undefined" && duelControl.charging;
+    const stunnedBoss = (arena.enemies || []).find(e => e.isBoss && e.state === "stun");
+    if (curStance === "giant" && !chargingV && !stunnedBoss && arena.giantSword) {
+      const gs = arena.giantSword;
+      const tipY = gs.y - (gs.z || 0);
+      gl.drawRibbon([
+        { x: gs.x, y: tipY - 126, halfW: 5.5, r: 1.0, g: 0.84, b: 0.38, a: 0.72 },
+        { x: gs.x, y: tipY - 46, halfW: 15.0, r: 1.0, g: 0.96, b: 0.82, a: 0.96 },
+        { x: gs.x, y: tipY + 12, halfW: 2.0, r: 1.0, g: 0.88, b: 0.46, a: 0.98 }
+      ], 0, "add");
+      if ((gs.slamAlpha || 0) > 0.04) {
+        drawArcRibbon(gl, gs.x, gs.y + 12, 118 * (1.2 - gs.slamAlpha * 0.3), 66 * (1.2 - gs.slamAlpha * 0.3), 0, PI * 2, 4.5 * gs.slamAlpha, 1.0, 0.88, 0.46, gs.slamAlpha * 0.88, 22, "add");
+      }
+      gl.pushLight(gs.x, tipY - 30, 165, 1.0, 0.86, 0.44, 0.65, 1.2);
+    }
+
+    // Hovering Spinning Saw Chakrams (`悬停剑轮`)
+    for (const hc of (arena.hoverChakrams || [])) {
+      const [cr, cg, cb] = hc.heavySaw ? [1.0, 0.38, 0.36] : hexToRgb(hc.color || "#d69eff");
+      drawArcRibbon(gl, hc.x, hc.y + 4, hc.r * 0.94, hc.r * 0.58, 0, PI * 2, 3.6, cr, cg, cb, 0.80 * dim, 20, "add");
+      const artK = gl.getTexture("vfx_chakram_wheel_spirit") ? "vfx_chakram_wheel_spirit" : (gl.getTexture("world_vfx_ink_dragon_slash") ? "world_vfx_ink_dragon_slash" : null);
+      if (artK) {
+        gl.drawSprite(artK, {
+          x: hc.x, y: hc.y, w: hc.r * 1.75, h: hc.r * 1.08, px: 0.5, py: 0.5,
+          rot: hc.rot || nowSec * 12, r: cr, g: cg, b: cb, a: 0.90 * dim, lit: 0.15, blend: "add"
+        });
+      }
+      gl.pushLight(hc.x, hc.y, hc.r * 1.5, cr, cg, cb, 0.55 * dim, 1.1);
+    }
+
+    // Thunder Orbs (`紫霄雷球`)
+    for (const to of (arena.thunderOrbs || [])) {
+      const fade = clamp((to.life || 1) / 0.5, 0, 1);
+      drawArcRibbon(gl, to.x, to.y, 26, 26, 0, PI * 2, 3.2, 0.82, 0.58, 1.0, 0.86 * fade, 14, "add");
+      drawArcRibbon(gl, to.x, to.y, 12, 12, 0, PI * 2, 5.5, 0.96, 0.92, 1.0, 0.95 * fade, 10, "add");
+      gl.pushLight(to.x, to.y, 130, 0.80, 0.56, 1.0, 0.68 * fade, 1.2);
+    }
+
+    // Sky Bolts (`九霄落雷柱`)
+    for (const sb of (arena.skyBolts || [])) {
+      const fade = clamp(1 - (sb.t || 0), 0, 1);
+      if (fade < 0.03) continue;
+      const [cr, cg, cb] = hexToRgb(sb.color || "#d69eff");
+      const pts = [];
+      for (let k = 0; k <= 7; k++) {
+        const u = k / 7;
+        const jit = (k === 0 || k === 7) ? 0 : sin(nowSec * 90 + k * 5.7 + sb.x) * 16;
+        pts.push({
+          x: sb.x + jit,
+          y: sb.y - (1 - u) * 380,
+          halfW: (4.5 + u * 6.5) * fade,
+          r: cr, g: cg, b: cb, a: fade * 0.95
+        });
+      }
+      gl.drawRibbon(pts, 1, "add");
+      const corePts = pts.map(pt => ({ x: pt.x, y: pt.y, halfW: pt.halfW * 0.38, r: 1, g: 1, b: 0.98, a: fade }));
+      gl.drawRibbon(corePts, 1, "add");
+      drawArcRibbon(gl, sb.x, sb.y + 8, 52 * (1.2 - fade * 0.5), 29 * (1.2 - fade * 0.5), 0, PI * 2, 3.0 * fade, cr, cg, cb, fade * 0.85, 16, "add");
+      gl.pushLight(sb.x, sb.y - 24, 210, cr, cg, cb, fade * 0.95, 1.4);
+    }
+
+    // Blink Streaks (`缩地瞬身剑痕`)
+    for (const bs of (arena.blinkStreaks || [])) {
+      const fade = clamp(1 - (bs.t || 0), 0, 1);
+      if (fade < 0.03) continue;
+      const [cr, cg, cb] = hexToRgb(bs.color || "#baf8f1");
+      gl.drawRibbon([
+        { x: bs.x1, y: bs.y1, halfW: 2.0 * fade, r: cr, g: cg, b: cb, a: fade * 0.4 },
+        { x: (bs.x1 + bs.x2) * 0.5, y: (bs.y1 + bs.y2) * 0.5, halfW: 6.5 * fade, r: 0.96, g: 1.0, b: 1.0, a: fade },
+        { x: bs.x2, y: bs.y2, halfW: 2.0 * fade, r: cr, g: cg, b: cb, a: fade * 0.85 }
+      ], 1, "add");
+    }
+
+    // Meteor Plunge Bursts (`陨星坠劈冲击纹`)
+    for (const mb of (arena.meteorBursts || [])) {
+      const fade = clamp(1 - (mb.t || 0), 0, 1);
+      if (fade < 0.03) continue;
+      const rad = (mb.r || 168) * (1.1 + (mb.t || 0) * 0.55);
+      if (gl.getTexture("world_vfx_sky_meteor_plunge")) {
+        gl.drawSprite("world_vfx_sky_meteor_plunge", {
+          x: mb.x, y: mb.y, w: rad * 1.9, h: rad * 1.15, px: 0.5, py: 0.5,
+          rot: (mb.t || 0) * 1.4, a: 0.92 * fade, lit: 0.15, blend: "add"
+        });
+      } else {
+        drawArcRibbon(gl, mb.x, mb.y, rad * 0.85, rad * 0.50, 0, PI * 2, 6 * fade, 1.0, 0.86, 0.44, fade * 0.9, 22, "add");
+      }
+      gl.pushLight(mb.x, mb.y, rad * 1.4, 1.0, 0.82, 0.42, fade * 0.9, 1.3);
+    }
+
+    // Blade Clash Tug-of-War Beams & Crossed Sword-Qi Sparks (`剑罡相交·拼刀角力`)
+    if (arena.bladeClash) {
+      const bc = arena.bladeClash;
+      const p = arena.player;
+      const foe = bc.foe;
+      const ratio = clamp((bc.power || 50) / 100, 0.12, 0.88);
+      const px0 = p ? p.x : bc.midX - 72, py0 = (p ? p.y : bc.midY) - 24;
+      const fx0 = foe ? foe.x : bc.midX + 72, fy0 = (foe ? foe.y : bc.midY) - 24;
+      const cx = px0 + (fx0 - px0) * ratio;
+      const cy = py0 + (fy0 - py0) * ratio;
+      const pulse = 1.0 + sin(nowSec * 34) * 0.14;
+      // Player azure-gold sword beam vs Enemy crimson-gold beam pushing dynamically!
+      gl.drawRibbon([
+        { x: px0, y: py0, halfW: 3.5, r: 0.42, g: 0.98, b: 0.90, a: 0.75 },
+        { x: cx, y: cy, halfW: 11.5 * pulse, r: 1.0, g: 0.94, b: 0.68, a: 0.98 }
+      ], 0, "add");
+      gl.drawRibbon([
+        { x: fx0, y: fy0, halfW: 3.5, r: 1.0, g: 0.36, b: 0.28, a: 0.75 },
+        { x: cx, y: cy, halfW: 11.5 * pulse, r: 1.0, g: 0.74, b: 0.38, a: 0.98 }
+      ], 0, "add");
+      if (gl.getTexture("world_vfx_blade_clash_sparks")) {
+        gl.drawSprite("world_vfx_blade_clash_sparks", {
+          x: cx, y: cy, w: 220 * pulse, h: 220 * pulse, px: 0.5, py: 0.5,
+          rot: sin(nowSec * 22) * 0.24, a: 0.96, lit: 0.1, blend: "add"
+        });
+      }
+      gl.pushLight(cx, cy, 240, 1.0, 0.86, 0.44, 0.98, 1.5);
+    }
+
+    // Warship Orbital Bombardment (`凌霄仙舟`)
+    if (arena.warshipStrike && arena.warshipStrike.active) {
+      const ws = arena.warshipStrike;
+      const tx = ws.tx || (arena.player ? arena.player.x + 160 : 720);
+      const ty = ws.ty || (arena.player ? arena.player.y : 450);
+      const pulse = 0.75 + 0.25 * sin(nowSec * 28);
+      gl.drawRibbon([
+        { x: tx - 90, y: ty - 480, halfW: 18 * pulse, r: 1.0, g: 0.84, b: 0.42, a: 0.88 },
+        { x: tx, y: ty, halfW: 28 * pulse, r: 1.0, g: 0.96, b: 0.84, a: 0.98 }
+      ], 0, "add");
+      drawArcRibbon(gl, tx, ty + 10, 125 * pulse, 70 * pulse, 0, PI * 2, 5.5, 1.0, 0.84, 0.42, 0.88, 22, "add");
+      gl.pushLight(tx, ty, 280, 1.0, 0.86, 0.46, 0.95, 1.4);
+    }
+  }
+
   return {
     pushSmear,
     step,
@@ -435,6 +855,10 @@ const V7Vfx = (() => {
     drawSpiritDragons,
     drawFlyingSwordsLayer,
     drawWeatherAndSparks,
+    drawArcRibbon,
+    drawGroundReactionsAndHazards,
+    drawCloudFlightPass,
+    drawForegroundCombatFx,
     hexToRgb
   };
 })();

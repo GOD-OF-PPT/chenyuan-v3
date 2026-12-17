@@ -185,6 +185,7 @@
     }
     const p = arena.player;
     if ((p.z || 0) > 18 || (p.jumpCd || 0) > 0) return;
+    if (typeof V7CombatFeel !== "undefined") V7CombatFeel.cancelPending("jump");
     if (p.meditating) toggleMeditation(false);
     bladeShow.emit("leap", {x:p.x,y:p.y});
     p.jumpCd = 0.52;
@@ -232,10 +233,12 @@
     }
 
     if (vaultedEnemy) {
-      p.vz = 14.4;
-      p.z = 36;
+      p.vz = 15.2;
+      p.z = 38;
       p.invuln = Math.max(p.invuln, 0.68);
       p.vaultPrimed = true;
+      p.skyVaultEmpowered = true;
+      arena.roomTechTriggered = true;
       arena.parryCount = (arena.parryCount || 0) + 1;
       if (arena.encounterTelemetry) arena.encounterTelemetry.parryCount += 1;
       arena.stageTechDone = true;
@@ -375,10 +378,15 @@
     const zenMult = typeof consumeZenEmpowerment === "function" ? consumeZenEmpowerment() : 1.0;
     bladeShow.emit("land",{x:p.x,y:p.y});
     const vaultAmp = p.vaultPrimed ? 1.32 : 1.0;
+    const skyEmp = Boolean(p.skyVaultEmpowered);
     const peiAmp = hasKeepsake(game, "pei") ? 1.38 : 1.0;
     const samadhiAmp = p.samadhiFireReady ? 1.45 : 1.0;
+    const aerialLv = typeof getRunBoonTier === "function" ? getRunBoonTier("aerial_reign") : 0;
+    const aerialLv2Amp = aerialLv >= 2 ? 1.35 : 1.0;
+    const hasMeteorBreaker = typeof hasRunBoonSynergy === "function" && hasRunBoonSynergy("meteor_breaker");
     p.plunging = false;
     p.vaultPrimed = false;
+    p.skyVaultEmpowered = false;
     p.airComboStep = 0;
     if (typeof playerAction !== "undefined") {
       playerAction.commit({ moveId: "plunge_land", moveName: "陨星落地", aim: p.facing < 0 ? Math.PI : 0, duration: 0.32, form: (game && game.weaponForm) || "sword" });
@@ -406,16 +414,27 @@
 
     const prevB = arena.currentDmgBucket;
     arena.currentDmgBucket = "combo_morph";
+    const impactRad = skyEmp ? Math.round(168 * 1.4) : 168;
+    const impactPosture = Math.round(62 * (skyEmp ? 1.8 : 1.0));
+    if (skyEmp) addFloat("踏波凌霄", p.x, p.y - 84, "#70ffe6", 17, true);
+    if (aerialLv >= 2) {
+      arena.lotusVortexes.push({ x: p.x, y: p.y, r: 126, life: 3.5, maxLife: 3.5, rot: 0, tickCd: 0.22, dmg: Math.round(st.atk * 0.72) });
+    }
     arena.enemies.slice().forEach(e => {
-      if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + 168) {
+      if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + impactRad) {
+        if (hasMeteorBreaker) {
+          if ((e.frontShieldHp || 0) > 0) e.frontShieldHp = 0;
+          if ((e.wardHp || 0) > 0) e.wardHp = Math.max(0, Math.round(e.wardHp * 0.5));
+          addFloat("陨星破岳", e.x, e.y - (e.r || 28) - 42, "#ffd166", 16, true);
+        }
         e.swordMarks = Math.min(6, (e.swordMarks || 0) + 3);
         e.airborneZ = 0; e.airborneVz = 0;
-        damageEnemy(e, Math.round(st.atk * 3.65 * vaultAmp * peiAmp * samadhiAmp * zenMult), true, 62, Math.atan2(e.y - p.y, e.x - p.x), 12, true);
+        damageEnemy(e, Math.round(st.atk * 3.65 * vaultAmp * peiAmp * samadhiAmp * aerialLv2Amp * zenMult), true, impactPosture, Math.atan2(e.y - p.y, e.x - p.x), 12, true);
       }
     });
     arena.props.slice().forEach(pr => {
-      if (pr.destructible && pr.hp > 0 && Math.hypot(pr.x - p.x, pr.y - p.y) < pr.r + 150) {
-        damageBattleProp(pr, st.atk * 2.8, "fire");
+      if (pr.destructible && pr.hp > 0 && Math.hypot(pr.x - p.x, pr.y - p.y) < pr.r + impactRad) {
+        damageBattleProp(pr, st.atk * 2.8 * (skyEmp ? 1.45 : 1.0), "fire");
       }
     });
     arena.currentDmgBucket = prevB;
@@ -1250,17 +1269,23 @@
 
     if (won || bc.power >= 52) {
       arena.parryCount = (arena.parryCount || 0) + 1;
+      arena.roomTechTriggered = true;
       if (arena.encounterTelemetry) arena.encounterTelemetry.parryCount += 1;
-      arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 32);
+      arena.swordIntent = 100;
       onParryOrVaultSuccess();
       Sound.coreSeverBoom();
       GamepadSystem.rumble(1.0, 0.95, 260);
       triggerImpactFrame(3, "#ffd86b", bc.midX, bc.midY - 18);
       spawnDistortionRing(bc.midX, bc.midY, 245, "#ffd86b");
+      if (typeof V7CombatFeel !== "undefined") {
+        V7CombatFeel.triggerImpactFeedback({ weight: 3, x: bc.midX, y: bc.midY, counterSuccess: true });
+      }
       arena.clashVfxList.push({ x: bc.midX, y: bc.midY - 12, r: 175, t: 0 });
       triggerKillCamStamp("拼刀破军");
       if (foe && foe.hp > 0) {
         const ang = Math.atan2(foe.y - p.y, foe.x - p.x);
+        foe.wardHp = 0;
+        foe.frontShieldHp = 0;
         foe.swordMarks = 6;
         foe.posture = 0;
         foe.state = "stun";
@@ -1895,6 +1920,13 @@
       p.comboStep = 1;
       p.comboWindow = 1.35;
       p.slashCd = 0.04;
+      if (isHeavy) {
+        p.hyperArmorTimer = Math.max(p.hyperArmorTimer || 0, 0.65);
+        addFloat("镇岳震步", p.x, p.y - 78, "#ffd278", 16, true);
+      } else {
+        p.qinglianWindTimer = 1.8;
+        addFloat("青莲掠影", p.x, p.y - 78, "#70ffe6", 16, true);
+      }
       arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 18);
       game.mp = Math.min(st.maxMp, (game.mp || 0) + 14);
 

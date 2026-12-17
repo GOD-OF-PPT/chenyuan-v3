@@ -23,13 +23,30 @@
       rawDmg = Math.round(rawDmg * 0.45);
       postureDmg = Math.round(postureDmg * 0.55);
     }
+    if ((e.isBoss || e.isDummy) && arena.fieldTigerElixir) {
+      rawDmg = Math.round(rawDmg * 1.18);
+      postureDmg = Math.round(postureDmg * 1.20);
+    }
+    if ((e.isBoss || e.isDummy) && game.sanctumGateBanner === "breaker") {
+      postureDmg = Math.round(postureDmg * 1.18);
+    }
+    if (!e.isBoss && !e.isDummy && !e.isTreasure && arena.props.some(pr => pr && pr.kind === "vanguard_banner" && pr.hp > 0)) {
+      rawDmg = Math.max(1, Math.round(rawDmg * 0.75));
+    }
+    if (e.elemBarrier) {
+      rawDmg = Math.max(1, Math.round(rawDmg * 0.55));
+      postureDmg = Math.round(postureDmg * 0.55);
+    }
 
     // V17 Boss Rush Affix 【唯识破防】
     if (arena.bossRush && arena.bossRush.active && arena.rushAffixes.includes("rush_parry_only") && !isHeavyBreak && e.state !== "stun") {
       rawDmg = Math.max(1, Math.round(rawDmg * 0.25));
       postureDmg = Math.round(postureDmg * 0.30);
     }
-    if (hasRunBoon("posture_shatter")) postureDmg = Math.round(postureDmg * P.runBoons.posture_shatter.postureMult);
+    if (hasRunBoon("posture_shatter")) {
+      const psTier = typeof getRunBoonTier === "function" ? getRunBoonTier("posture_shatter") : 1;
+      postureDmg = Math.round(postureDmg * (psTier >= 2 ? 1.75 : P.runBoons.posture_shatter.postureMult));
+    }
 
     // V17 Inner Demon Parry Stance (`心魔识破架势`: deflects light spam unless broken by Heavy Posture / Switch-Slash!)
     if (e.isInnerDemon && (e.demonParryTimer || 0) > 0) {
@@ -221,6 +238,7 @@
       }
     }
 
+    if (execBonus > 1.0) arena.roomTechTriggered = true;
     if (execBonus > 1.0 && st.daoBonuses && st.daoBonuses.execMult > 1.0) {
       execBonus *= st.daoBonuses.execMult;
     }
@@ -336,19 +354,25 @@
     if (arena.stageElement === "frost" || game.loadout.builder === "talisman_frost") e.chillTimer = 2.6;
     if (game.school === "talisman" || hasLaw(game, "yinyang")) e.burnTimer = 2.5;
 
-    // M2 Run Boon 【玄霜剑爆】: 38% chance on hit to unleash an icy splash nova!
-    if (hasRunBoon("frost_splash") && Math.random() < 0.38) {
-      e.chillTimer = Math.max(e.chillTimer || 0, 3.0);
-      addRipple(e.x, e.y + 12, 118, "#80ecff");
-      const splashDmg = Math.max(5, Math.round(st.atk * 0.42));
-      arena.enemies.slice().forEach(o => {
-        if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < 125) {
-          o.chillTimer = Math.max(o.chillTimer || 0, 2.8);
-          o.hp -= splashDmg;
-          o.hitFlash = 0.10;
-          if (o.hp <= 0 && !o.isDummy) handleEnemyDeath(o, kAng);
-        }
-      });
+    // M2/V7.3 Run Boon 【玄霜剑爆】(Lv.1: 38%/125px; Lv.2 极意: 55%/162px +2 Sword Marks)
+    if (hasRunBoon("frost_splash")) {
+      const fsTier = typeof getRunBoonTier === "function" ? getRunBoonTier("frost_splash") : 1;
+      if (Math.random() < (fsTier >= 2 ? 0.55 : 0.38)) {
+        const fsRad = fsTier >= 2 ? 162 : 125;
+        e.chillTimer = Math.max(e.chillTimer || 0, 3.0);
+        if (fsTier >= 2) e.swordMarks = Math.min(6, (e.swordMarks || 0) + 2);
+        addRipple(e.x, e.y + 12, fsRad, "#80ecff");
+        const splashDmg = Math.max(5, Math.round(st.atk * (fsTier >= 2 ? 0.55 : 0.42)));
+        arena.enemies.slice().forEach(o => {
+          if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < fsRad) {
+            o.chillTimer = Math.max(o.chillTimer || 0, 2.8);
+            if (fsTier >= 2) o.swordMarks = Math.min(6, (o.swordMarks || 0) + 2);
+            o.hp -= splashDmg;
+            o.hitFlash = 0.10;
+            if (o.hp <= 0 && !o.isDummy) handleEnemyDeath(o, kAng);
+          }
+        });
+      }
     }
 
     if (e.isBoss && !e.enraged && e.hp > 0 && e.hp / e.maxHp < 0.55) {
@@ -381,6 +405,7 @@
       e.posture = Math.max(0, e.posture - postureDmg);
       if (guarded && !e.atkSeq) e.posture = Math.max(1, e.posture);
       if (e.posture <= 0) {
+        arena.roomTechTriggered = true;
         e.state = "stun";
         e.executedThisStun = false;
         e.timer = e.gatekeeper ? 1.05 : e.isBoss ? 2.4 : 2.1;
@@ -391,16 +416,24 @@
           arena.player.ultCd = Math.max(0, arena.player.ultCd - P.laws.stagger_surge.breakUltCdReduce);
         }
         if (hasRunBoon("posture_shatter") && !e.isDummy) {
-          const shatterRatio = e.isBoss ? P.runBoons.posture_shatter.bossTrueDmgRatio : P.runBoons.posture_shatter.mobTrueDmgRatio;
+          const psTier = typeof getRunBoonTier === "function" ? getRunBoonTier("posture_shatter") : 1;
+          const shatterRatio = (e.isBoss ? P.runBoons.posture_shatter.bossTrueDmgRatio : P.runBoons.posture_shatter.mobTrueDmgRatio) * (psTier >= 2 ? 1.4 : 1.0);
           const shatterTrue = Math.max(12, Math.round(e.maxHp * shatterRatio));
           e.hp -= shatterTrue;
-          addFloat(`💥 崩岳破势真伤 -${shatterTrue}！`, e.x, e.y - e.r - 46, "#ffd166", 20, true);
+          addFloat(`崩岳真伤 -${shatterTrue}`, e.x, e.y - e.r - 46, "#ffd166", 20, true);
         }
         if (hasRunBoon("vampiric_qi")) {
-          const vHeal = Math.max(5, Math.round(st.maxHp * P.runBoons.vampiric_qi.breakHealPct));
+          const vqTier = typeof getRunBoonTier === "function" ? getRunBoonTier("vampiric_qi") : 1;
+          const synLotus = typeof hasRunBoonSynergy === "function" && hasRunBoonSynergy("undying_lotus");
+          const vHeal = Math.max(5, Math.round(st.maxHp * P.runBoons.vampiric_qi.breakHealPct * (vqTier >= 2 ? 1.6 : 1.0) * (synLotus ? 2.0 : 1.0)));
+          const prevHp = game.hp;
           game.hp = Math.min(st.maxHp, game.hp + vHeal);
+          const overflow = (prevHp + vHeal) - st.maxHp;
+          if (vqTier >= 2 && overflow > 0) {
+            arena.player.shieldHp = Math.min(Math.round(st.maxHp * 0.35), (arena.player.shieldHp || 0) + overflow);
+          }
           game.mp = Math.min(st.maxMp, (game.mp || 0) + P.runBoons.vampiric_qi.mpGain);
-          addFloat(`✦ 噬灵归元 +${vHeal}血`, arena.player.x, arena.player.y - 44, "#70ffe6", 14);
+          addFloat(`噬灵回元 +${vHeal}`, arena.player.x, arena.player.y - 44, "#70ffe6", 14);
         }
         Sound.postureBreak();
         bladeShow.emit("break",{x:e.x,y:e.y-(e.airborneZ||0),angle:kAng});
@@ -425,14 +458,26 @@
     }
 
     const climNow = getActiveDungeonClimate();
-    const critChainCount = (isCrit && hasRunBoon("lightning_chain")) ? 2 : (isCrit && climNow && climNow.id === "thunder_loom") ? 1 : 0;
+    const lcTier = typeof getRunBoonTier === "function" ? getRunBoonTier("lightning_chain") : 0;
+    const critChainCount = (isCrit && lcTier > 0) ? (lcTier >= 2 ? 3 : 2) : (isCrit && climNow && climNow.id === "thunder_loom") ? 1 : 0;
     const baseChainChance = arena.stageElement === "thunder" ? 0.78 : (hasLaw(game, "yinyang") || game.school === "talisman") ? 0.44 : 0;
     const totalJumps = critChainCount > 0 ? critChainCount : ((baseChainChance > 0 && Math.random() < baseChainChance) ? 1 : 0);
     if (totalJumps > 0) {
-      const candidates = arena.enemies.filter(o => o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < 245).slice(0, totalJumps);
+      const hasFrostThunder = typeof hasRunBoonSynergy === "function" && hasRunBoonSynergy("frost_thunder");
+      const candidates = arena.enemies.filter(o => o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < 255).slice(0, totalJumps);
       candidates.forEach(other => {
         arena.lightnings.push({ x1: e.x, y1: e.y, x2: other.x, y2: other.y, t: 0, color: "#c792ff" });
-        other.hp -= Math.round(dmg * 0.46);
+        let chainDmg = Math.round(dmg * 0.46);
+        if (lcTier >= 2 && other.state !== "stun") {
+          other.posture = Math.max(1, (other.posture || 0) - 10);
+        }
+        if (hasFrostThunder && (other.chillTimer || 0) > 0) {
+          chainDmg = Math.round(dmg * 0.65);
+          other.posture = Math.max(1, (other.posture || 0) - 18);
+          addRipple(other.x, other.y + 10, 96, "#85e8ff");
+          addFloat("霜雷超导", other.x, other.y - other.r - 22, "#85e8ff", 15, true);
+        }
+        other.hp -= chainDmg;
         other.hitFlash = 0.1;
         if (other.hp <= 0 && !other.isDummy) handleEnemyDeath(other, kAng);
       });
@@ -512,8 +557,34 @@
       }
     } else if (!inPractice && e.guaranteedGearRarity !== undefined) {
       spawnGearDrop(e.x, e.y, Math.min(4, e.guaranteedGearRarity + (calDrop.dropBonus || 0)));
-    } else if (!inPractice && !e.isTreasure && Math.random() < (0.24 + (calDrop.tier > 0 ? 0.08 : 0))) {
+    } else if (!inPractice && !e.isTreasure && Math.random() < (0.24 + (calDrop.tier > 0 ? 0.08 : 0) + (game.sanctumGateBanner === "seeker" ? 0.10 : 0))) {
       spawnGearDrop(e.x, e.y, Math.min(3, calDrop.dropBonus || 0));
+    }
+
+    if (e.isBloodTrial && !inPractice) {
+      const beforeSwT = typeof getSwordCount === "function" ? getSwordCount(game) : 2;
+      game.bonusSwords = (game.bonusSwords || 0) + 2;
+      syncFlyingSwords();
+      const afterSwT = typeof getSwordCount === "function" ? getSwordCount(game) : beforeSwT + 2;
+      spawnDrop("stone", e.x, e.y, 45);
+      arena.props.push({
+        id: "trial_jade_" + Date.now(), kind: "rough_jade", destructible: true, art: "item_rough_jade",
+        name: "太初剑意原石", badge: "斩裂开玉 · 领悟免费大道法则",
+        x: e.x, y: e.y, r: 30, hp: 30, maxHp: 30, hitFlash: 0
+      });
+      Sound.fanfare();
+      if (afterSwT <= beforeSwT) {
+        arena.bloodSwordFury = true;
+        addFloat("血煞剑狂", e.x, e.y - 44, "#ff9e9b", 19, true);
+        showToast("拔剑试炼功成！获【血煞剑狂】爆剑+32%与太初剑意原石！");
+      } else {
+        addFloat("试炼功成", e.x, e.y - 44, "#70ffe6", 19, true);
+        showToast("拔剑试炼功成！本命飞剑 +2 并掉落剑意原石与灵石！");
+      }
+      if (typeof spawnMapExitGateAndBoon === "function") spawnMapExitGateAndBoon();
+      saveGame();
+      updateHud();
+      return;
     }
 
     if (e.isTreasure) {
@@ -538,10 +609,16 @@
     const curNodeD = getCurrentDungeonNode();
     if (hasRunBoon("vampiric_qi")) {
       const stV = getCombatStats(game);
-      const vHeal = Math.max(5, Math.round(stV.maxHp * COMBAT_RULE_PARAMS.runBoons.vampiric_qi.killHealPct));
+      const vqTier = typeof getRunBoonTier === "function" ? getRunBoonTier("vampiric_qi") : 1;
+      const vHeal = Math.max(5, Math.round(stV.maxHp * COMBAT_RULE_PARAMS.runBoons.vampiric_qi.killHealPct * (vqTier >= 2 ? 1.6 : 1.0)));
+      const prevHp = game.hp;
       game.hp = Math.min(stV.maxHp, game.hp + vHeal);
+      const overflow = (prevHp + vHeal) - stV.maxHp;
+      if (vqTier >= 2 && overflow > 0) {
+        arena.player.shieldHp = Math.min(Math.round(stV.maxHp * 0.35), (arena.player.shieldHp || 0) + overflow);
+      }
       game.mp = Math.min(stV.maxMp, (game.mp || 0) + COMBAT_RULE_PARAMS.runBoons.vampiric_qi.mpGain);
-      addFloat(`✦ 噬灵归元 +${vHeal}血`, arena.player.x, arena.player.y - 44, "#70ffe6", 14);
+      addFloat(`噬灵回元 +${vHeal}`, arena.player.x, arena.player.y - 44, "#70ffe6", 14);
     }
     if (!inPractice) {
       const specD = ENEMIES[e.id] || ENEMIES.wolf;
@@ -551,15 +628,22 @@
       const isPrologueWave = arena.stageIdx === 0 && !arena.towerMode && !game.openingChoice;
       const baseEnemyXp = (specD.xp || 14) * (1 + arena.stageIdx * 0.25);
       const roomXpMult = e.isBoss ? 3.2 : (curNodeD && curNodeD.type === "vanguard_clash" ? 1.4 : (curNodeD && curNodeD.type === "elite_loot" ? 1.3 : 1.0));
+      const surgeMult = (curNodeD && curNodeD.affix === "demon_surge") ? 1.45 : 1.0;
       const capShare = (r.xpCap || 60) * (e.isBoss ? 0.18 : 0.036) * realmPenalty;
       const rawXpOrb = isPrologueWave
         ? 7
         : (stageDelta >= 2
             ? Math.max(2, Math.round(baseEnemyXp * roomXpMult * realmPenalty))
             : Math.max(Math.min(baseEnemyXp * roomXpMult, capShare * 1.45), capShare));
-      const xpOrbVal = Math.max(2, Math.round(rawXpOrb * calDrop.rewardMult));
+      const xpOrbVal = Math.max(2, Math.round(rawXpOrb * calDrop.rewardMult * surgeMult));
       const daoDropB = getDaoBonuses(game);
-      const wolfStarMult = (currentOmen(game).id === "wolf_star" ? COMBAT_RULE_PARAMS.omens.wolf_star.stoneMult : 1.0) * (hasRunBoon("gold_alchemist") ? COMBAT_RULE_PARAMS.runBoons.gold_alchemist.stoneDropMult : 1.0) * calDrop.rewardMult * daoDropB.stoneMult;
+      const gaTier = typeof getRunBoonTier === "function" ? getRunBoonTier("gold_alchemist") : 0;
+      const drunkenGoldMult = (typeof hasRunBoonSynergy === "function" && hasRunBoonSynergy("drunken_gold") && (arena.player.boonOverloadTimer || 0) > 0) ? 2.0 : 1.0;
+      const bannerSeekerMult = game.sanctumGateBanner === "seeker" ? 1.20 : 1.0;
+      const towerGuardianMult = e.isTowerGuardianBoss ? 2.0 : 1.0;
+      const wolfStarMult = (currentOmen(game).id === "wolf_star" ? COMBAT_RULE_PARAMS.omens.wolf_star.stoneMult : 1.0)
+        * (gaTier > 0 ? COMBAT_RULE_PARAMS.runBoons.gold_alchemist.stoneDropMult * (gaTier >= 2 ? 1.35 : 1.0) : 1.0)
+        * calDrop.rewardMult * daoDropB.stoneMult * surgeMult * drunkenGoldMult * bannerSeekerMult * towerGuardianMult;
       const realmStoneMult = (e && e.realmScaledDelta > 0)
         ? Math.max(1, num(e.realmStoneMult, computeMainlineRealmScaling(arena.stageIdx, game.realm, !!e.isBoss).stoneMult))
         : 1.0;
@@ -658,6 +742,7 @@
         const fl = game.towerFloor;
         game.towerBest = Math.max(game.towerBest, fl);
         game.towerFloor += 1;
+        if (fl % 3 === 0) arena.towerBoonReady = true;
         if (fl >= 5) unlockAchievement("ach_tower5");
         if (fl >= 10) unlockAchievement("ach_tower10");
         const st = getCombatStats(game);
@@ -669,9 +754,23 @@
         arena.towerFloorCleared = true;
         arena.departureCollapsed = false;
         arena.waveTransitioning = false;
-        showToast(`锁妖塔第 ${fl} 层破关（${towerGrade} 级）· 气血恢复 25%，可于下方【去向】冲第 ${game.towerFloor} 层`);
+        showToast(`锁妖塔第 ${fl} 层破关（${towerGrade} 级）· 气血恢复 25%${arena.towerBoonReady ? " · 可领悟古塔道韵！" : ""}`);
         if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
       } else {
+        // V7.3 Outpost 2-Wave Escalation: spawn flanking Wave 2 scouts before clearing!
+        if (!arena.towerMode && arena.dungeonMap && arena.outpostWave2Pending) {
+          arena.outpostWave2Pending = false;
+          const stgOut = STAGES[arena.stageIdx] || STAGES[0];
+          const w0 = Array.isArray(stgOut.waves[0]) ? stgOut.waves[0] : ["wolf", "wolf"];
+          const canvasO = document.getElementById("fx-canvas");
+          const ow = (canvasO && canvasO.width) || 1440, oh = (canvasO && canvasO.height) || 900;
+          const flankX = (arena.player && arena.player.x > ow * 0.5) ? ow * 0.27 : ow * 0.74;
+          spawnEnemyPack([w0[0] || "wolf", w0[1] || w0[0] || "wolf"], flankX, oh * 0.52, 85, STAGE_SCALING[arena.stageIdx] || 1.0, false);
+          Sound.drum(0.18);
+          addFloat("侧翼敌袭", flankX, oh * 0.42, "#ffae66", 17, true);
+          updateHud();
+          return;
+        }
         const shenProp = arena.props.find(p => p.id === "shen_rescue" && !p.rescued);
         if (shenProp) {
           shenProp.rescued = true;
@@ -709,7 +808,37 @@
               delay: 0.28,
               onDone: () => {
                 arena.waveTransitioning = false;
-                vacuumArenaDrops(arena.player, getCombatStats(game));
+                const stClr = getCombatStats(game);
+                if (curNode.type === "outpost") {
+                  const elapsedMs = performance.now() - (arena.roomCombatStartAt || 0);
+                  const vanguardBonus = elapsedMs <= 24000 || arena.roomTechTriggered || ((arena.encounterTelemetry && arena.encounterTelemetry.parryCount) || 0) > 0;
+                  if (vanguardBonus && Array.isArray(arena.deferredRoomProps)) {
+                    const cachePr = arena.deferredRoomProps.find(pr => pr && pr.kind === "search_cache");
+                    if (cachePr) {
+                      cachePr.isVanguardBonus = true;
+                      cachePr.name = "先机破阵金匣";
+                      cachePr.badge = "先机破阵 · 双倍灵石灵材与剑意";
+                      addFloat("先机破阵", arena.player.x, arena.player.y - 62, "#ffe28a", 18, true);
+                    }
+                  }
+                }
+                if (!inPractice && curNode.affix) {
+                  if (curNode.affix === "spirit_vein") {
+                    const vHealClr = Math.round(stClr.maxHp * 0.20);
+                    game.hp = Math.min(stClr.maxHp, game.hp + vHealClr);
+                    addFloat("灵脉回春", arena.player.x, arena.player.y - 44, "#70ffe6", 16, true);
+                  } else if (curNode.affix === "hidden_edge") {
+                    spawnGearDrop(arena.player.x + 28, arena.player.y, Math.min(4, 1 + Math.floor((arena.stageIdx || 0) / 2)));
+                    addFloat("古剑藏锋", arena.player.x, arena.player.y - 44, "#ffe28a", 16, true);
+                  } else if (curNode.affix === "mist_veil") {
+                    const actM = CAMPAIGN_ACTS[arena.stageIdx] || CAMPAIGN_ACTS[0];
+                    const matPoolM = (actM.matDrops || ["herb"]).filter(k => ITEMS[k]);
+                    const mKey = matPoolM.length ? matPoolM[Math.floor(Math.random() * matPoolM.length)] : "herb";
+                    spawnDrop(mKey, arena.player.x + 18, arena.player.y + 8, 2);
+                    addFloat("迷雾秘藏", arena.player.x, arena.player.y - 44, "#c7a8ff", 16, true);
+                  }
+                }
+                vacuumArenaDrops(arena.player, stClr);
                 if (typeof revealDeferredRoomProps === "function") revealDeferredRoomProps();
                 spawnMapExitGateAndBoon();
                 if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
@@ -1055,6 +1184,10 @@
     if (typeof V7CombatFeel !== "undefined") V7CombatFeel.step(dt);
     if (typeof V7AIDirector !== "undefined") V7AIDirector.step(dt, w, h);
     if (p && (p.parryPoseTimer || 0) > 0) p.parryPoseTimer = Math.max(0, p.parryPoseTimer - dt);
+    if (p && (p.witchEdgeTimer || 0) > 0) p.witchEdgeTimer = Math.max(0, p.witchEdgeTimer - dt);
+    if (p && (p.qinglianWindTimer || 0) > 0) p.qinglianWindTimer = Math.max(0, p.qinglianWindTimer - dt);
+    if ((arena.weaponSwapStrikeCd || 0) > 0) arena.weaponSwapStrikeCd = Math.max(0, arena.weaponSwapStrikeCd - dt);
+    if ((arena.stancePulseCd || 0) > 0) arena.stancePulseCd = Math.max(0, arena.stancePulseCd - dt);
     stepElementalHazards(dt, st);
     stepSectDefenseSiege(dt);
     stepCloudSeaFlight(dt, w, h);
@@ -1771,7 +1904,7 @@
         pushBladeArc(dc.x, dc.y, 0, 120, "#70ffe6", 1, true);
         arena.enemies.slice().forEach(e => {
           if (Math.hypot(e.x - dc.x, e.y - dc.y) < 145) {
-            e.swordMarks = Math.min(6, (e.swordMarks || 0) + 2);
+            e.swordMarks = Math.min(6, (e.swordMarks || 0) + (dc.addMarks || 2));
             damageEnemy(e, dc.dmg, true, 26, 0, 8, true);
           }
         });
@@ -1864,10 +1997,16 @@
 
     for (let i = arena.zones.length - 1; i >= 0; i--) {
       const z = arena.zones[i];
-      z.life -= dt;
-      if (z.life <= 0) { arena.zones.splice(i, 1); continue; }
+      z.t = (z.t || 0) + dt;
+      if (z.life !== undefined) {
+        z.life -= dt;
+        if (z.life <= 0) { arena.zones.splice(i, 1); continue; }
+      }
       if (z.kind === "lotus_heal" && Math.hypot(p.x - z.x, p.y - z.y) < z.r) {
         game.hp = Math.min(st.maxHp, game.hp + st.maxHp * 0.08 * dt);
+      } else if (z.isVein && Math.hypot(p.x - z.x, p.y - z.y) < z.r) {
+        game.mp = Math.min(st.maxMp, (game.mp || 0) + st.maxMp * 0.09 * dt);
+        arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 3.2 * dt);
       }
     }
 
@@ -2012,17 +2151,47 @@
       e.sy += (targetSy - e.sy) * 0.22;
 
       if (e.isDummy) { stepDojoDummyAI(e, dt); continue; }
+      if (e.isBloodTrial && e.trialTimer !== undefined) {
+        e.trialTimer -= dt;
+        if (e.trialTimer <= 0) {
+          const curTIdx = arena.enemies.indexOf(e);
+          if (curTIdx >= 0) arena.enemies.splice(curTIdx, 1);
+          addFloat("剑影消散", e.x, e.y - 44, "#ffb4ae", 17, true);
+          if (typeof spawnMapExitGateAndBoon === "function") spawnMapExitGateAndBoon();
+          continue;
+        }
+      }
       if (e.isTreasure) {
         e.timer -= dt;
-        e.x += e.vx; e.y += e.vy;
+        e.dropTick = (e.dropTick === undefined ? 2.2 : e.dropTick) - dt;
+        if (e.dropTick <= 0) {
+          e.dropTick = 2.2;
+          spawnDrop("stone", e.x, e.y, 8 + (arena.stageIdx || 0) * 3);
+        }
+        const wps = [
+          clampToPlaza(w * 0.72, h * 0.38, w, h),
+          clampToPlaza(w * 0.36, h * 0.40, w, h),
+          clampToPlaza(w * 0.64, h * 0.70, w, h)
+        ];
+        const wp = wps[(e.wpIdx || 0) % wps.length];
+        const dWp = Math.hypot(wp.x - e.x, wp.y - e.y);
+        if (dWp < 48) {
+          e.wpIdx = ((e.wpIdx || 0) + 1) % wps.length;
+        } else {
+          const slowF = ((e.chillTimer || 0) > 0 || (e.flinchTimer || 0) > 0) ? 0.28 : 1.0;
+          const spdT = 2.75 * slowF;
+          e.vx = ((wp.x - e.x) / dWp) * spdT;
+          e.vy = ((wp.y - e.y) / dWp) * spdT;
+          e.x += e.vx;
+          e.y += e.vy;
+        }
         if (Math.abs(e.vx) > 0.05) e.facing = e.vx >= 0 ? 1 : -1;
         const cp = clampToPlaza(e.x, e.y, w, h);
-        if (Math.abs(cp.x - e.x) > 0.5) e.vx *= -1;
-        if (Math.abs(cp.y - e.y) > 0.5) e.vy *= -1;
         e.x = cp.x; e.y = cp.y;
         if (e.timer <= 0) {
           const curIdx = arena.enemies.indexOf(e);
           if (curIdx >= 0) arena.enemies.splice(curIdx, 1);
+          addFloat("金灵遁走", e.x, e.y - 36, "#ffe28a", 15, true);
         }
         continue;
       }
@@ -2684,22 +2853,25 @@
       if (!guardNotInTribulation("战后藏匣")) return false;
       pr.used = true;
       arena.props.splice(idx, 1);
-      const stGain = 28 + (arena.stageIdx || 0) * 14;
+      const isVanBonus = Boolean(pr.isVanguardBonus);
+      const stGain = (28 + (arena.stageIdx || 0) * 14) * (isVanBonus ? 2 : 1);
+      const matQty = isVanBonus ? 2 : 1;
       const actSpec = CAMPAIGN_ACTS[arena.stageIdx] || CAMPAIGN_ACTS[0];
       const matPool = (actSpec.matDrops || ["herb"]).filter(k => ITEMS[k]);
       const matId = matPool.length ? matPool[Math.floor(Math.random() * matPool.length)] : "herb";
       if (!isPracticeModeActive()) {
         game.stones += stGain;
-        game.inventory[matId] = (game.inventory[matId] || 0) + 1;
+        game.inventory[matId] = (game.inventory[matId] || 0) + matQty;
+        if (isVanBonus) arena.swordIntent = Math.min(100, (arena.swordIntent || 0) + 30);
         if (typeof recordRoomLootGain === "function") {
           recordRoomLootGain("stone", stGain);
-          recordRoomLootGain("mat", { id: matId, qty: 1 });
+          recordRoomLootGain("mat", { id: matId, qty: matQty });
         }
         saveGame();
       }
       Sound.fanfare();
       addRipple(pr.x, pr.y + 14, 96, "#ffe28a");
-      addFloat(`藏匣启封 +${stGain}灵石 · ${(ITEMS[matId] && ITEMS[matId].name) || matId}×1`, pr.x, pr.y - 36, "#ffe89e", 15, true);
+      addFloat(`${isVanBonus ? "先机金匣" : "藏匣启封"} +${stGain}石 · ${(ITEMS[matId] && ITEMS[matId].name) || matId}×${matQty}`, pr.x, pr.y - 36, "#ffe89e", 15, true);
       if (typeof renderBattleClearStrip === "function") renderBattleClearStrip();
       updateHud();
     } else if (pr.kind === "pedestal") {
@@ -2736,11 +2908,12 @@
       arena.props.splice(idx, 1);
       openEncounterModal();
     } else if (pr.kind === "elem_stele") {
-      arena.stageElement = pr.elem;
+      arena.stageElement = pr.elem || ((arena.stageIdx % 2 === 0) ? "frost" : "thunder");
       Sound.fanfare();
-      const col = pr.elem === "frost" ? "#80ecff" : "#d69eff";
-      addRipple(pr.x, pr.y + 18, 95, col);
-      addFloat(pr.elem === "frost" ? "剑碑赐福 · 玄冥寒霜附刃！" : "剑碑赐福 · 九霄紫电附刃！", pr.x, pr.y - 44, col, 20, true);
+      const col = arena.stageElement === "frost" ? "#80ecff" : "#d69eff";
+      addRipple(pr.x, pr.y + 18, 125, col);
+      addFloat(arena.stageElement === "frost" ? "玄霜附刃" : "紫电附刃", pr.x, pr.y - 44, col, 20, true);
+      if (typeof shatterElementalVaultBarriers === "function") shatterElementalVaultBarriers(pr.x, pr.y, st);
       arena.props.splice(idx, 1);
       saveGame();
       updateHud();
@@ -2784,6 +2957,10 @@
       updateHud();
     } else if (pr.kind === "immortal_spring") {
       if (!guardNotInTribulation("太初满灵泉")) return false;
+      if (!isPracticeModeActive() && arena.dungeonMap && !arena.sanctumMode && typeof openSpiritSpringChoiceModal === "function") {
+        openSpiritSpringChoiceModal(pr);
+        return true;
+      }
       game.hp = st.maxHp; game.mp = st.maxMp;
       refillImmortalGourd();
       arena.swordIntent = 100;
@@ -3151,7 +3328,10 @@
     const pactEnemyMult = hasPact(game, "frenzy_hp") ? 1.25 : 1.0;
     const hasLotusSoak = game && game.gourd && Array.isArray(game.gourd.soaks) && game.gourd.soaks.includes("iron_lotus");
     const hyperMult = (p.hyperArmorTimer || 0) > 0 ? (hasLotusSoak ? 0.52 : 0.65) : 1.0;
-    const wardMult = (hasGearAffix(game, "xuanwu_ward") ? 0.86 : 1.0) * hyperMult;
+    const wardMult = (hasGearAffix(game, "xuanwu_ward") ? 0.86 : 1.0)
+      * hyperMult
+      * (game.sanctumGateBanner === "bulwark" ? 0.90 : 1.0)
+      * ((typeof hasRunBoonSynergy === "function" && hasRunBoonSynergy("undying_lotus") && game.hp <= st.maxHp * 0.55) ? 0.82 : 1.0);
     let dmg = applySingleHitCap(rawDmg, st.maxHp, st.dmgReduce, {
       pactEnemyMult,
       wardMult,

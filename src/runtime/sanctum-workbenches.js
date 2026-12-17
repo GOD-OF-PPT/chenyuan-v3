@@ -2073,6 +2073,12 @@
             <div><b>五层拓扑：</b>${sc.layers}</div>
             <div style="color:#70ffe6;margin-top:2px;"><b>克敌策论：</b>${sc.counter}（天象：${escapeHtml(om.name)}）</div>
           </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;border-radius:6px;background:rgba(22,18,42,0.72);border:1px solid rgba(199,168,255,0.38);">
+            <div style="font-size:10.5px;color:#e5d8ff;">
+              <b>星图勘破：</b>${(game.luScoutedStages && game.luScoutedStages[String(v72LuStageIdx)]) ? "已勘破本卷全部【迷雾奇域】真容（入图直显房型与双倍灵材）" : "本卷星图仍存迷雾奇域，可请玄松提前推演勘破"}
+            </div>
+            <button type="button" class="${(game.luScoutedStages && game.luScoutedStages[String(v72LuStageIdx)]) ? "btn-ghost" : "btn-jade"}" style="padding:4px 10px;font-size:10.5px;white-space:nowrap;" data-wb-lu-scout="${v72LuStageIdx}" ${(game.luScoutedStages && game.luScoutedStages[String(v72LuStageIdx)]) ? "disabled" : ""}>${(game.luScoutedStages && game.luScoutedStages[String(v72LuStageIdx)]) ? "已勘破" : "推演勘破迷雾"}</button>
+          </div>
           <div style="font-size:11px;color:#ffe89e;font-weight:700;">择一面【青云山门令旗】插于洞府北山门（庭院实景显现）：</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">
             ${V72_GATE_BANNERS.map(bn => `
@@ -2410,24 +2416,34 @@
     const costHp = Math.max(1, Math.round(curHp * 0.25));
     const remHp = curHp - costHp;
     const safe = remHp >= 10;
+    const swordCapped = (game.bonusSwords || 0) >= 3 || (typeof getSwordCount === "function" && getSwordCount(game) >= 10);
+    const rewardLabel = swordCapped ? "【血煞剑狂】本趟爆剑伤害 +32%" : "本命环身飞剑 +2 柄";
     openModal(`
       <div class="wb-shell">
         <div class="wb-header">
           <div>
             <span class="cinnabar-seal">险境抉择 · 血祭剑坛</span>
-            <h2 style="font-family:var(--font-serif);font-size:18px;color:#ffb4ae;margin-top:3px;">确认以气血祭剑？</h2>
+            <h2 style="font-family:var(--font-serif);font-size:18px;color:#ffb4ae;margin-top:3px;">心魔血剑坛 · 择一道途问剑</h2>
           </div>
-          <button type="button" class="btn-ghost" data-modal-close="1">暂不血祭 ✕</button>
+          <button type="button" class="btn-ghost" data-modal-close="1">暂离剑坛 ✕</button>
         </div>
         <div class="wb-ledger">
           <div class="wb-ledger-cell"><span>当前气血</span><strong>${curHp}</strong></div>
-          <div class="wb-ledger-cell"><span>本次献祭代价</span><strong style="color:#ffb4ae;">-${costHp} 气血（余 ${Math.max(0, remHp)}）</strong></div>
-          <div class="wb-ledger-cell"><span>永久剑道收益</span><strong style="color:#70ffe6;">本命环身飞剑 +2 柄</strong></div>
+          <div class="wb-ledger-cell"><span>燃血祭剑代价</span><strong style="color:#ffb4ae;">-${costHp} 气血（余 ${Math.max(0, remHp)}）</strong></div>
+          <div class="wb-ledger-cell"><span>剑坛机缘</span><strong style="color:#70ffe6;">${rewardLabel}</strong></div>
         </div>
-        ${!safe ? `<div class="lifespan-preview-strip danger">气血过低，血祭将危及性命，请先疗伤后再择血祭。</div>` : ""}
-        <div style="display:flex;justify-content:flex-end;gap:8px;">
-          <button type="button" class="btn-ghost" data-modal-close="1">放弃</button>
-          <button type="button" class="btn-gold" data-confirm-blood-altar="${escapeHtml(pr.id)}" ${safe ? "" : "disabled"}>确认血祭 (-${costHp} 血)</button>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+          <div class="jade-card" style="padding:11px;gap:6px;border-color:rgba(255,130,130,0.45);">
+            <strong style="color:#ffb4ae;font-family:var(--font-serif);font-size:15px;">其一 · 燃血祭剑</strong>
+            <div style="font-size:11.5px;color:#d6eee8;line-height:1.5;">立刻损耗 25% 当前气血（-${costHp}），直接获得【${rewardLabel}】，无需开战。</div>
+            ${!safe ? `<div style="font-size:11px;color:#ff8a8a;">当前气血过低，强行燃血将危及性命。</div>` : ""}
+            <button type="button" class="btn-gold" data-confirm-blood-altar="${escapeHtml(pr.id)}" ${safe ? "" : "disabled"}>确认血祭 (-${costHp} 血)</button>
+          </div>
+          <div class="jade-card" style="padding:11px;gap:6px;border-color:rgba(112,255,230,0.45);">
+            <strong style="color:#70ffe6;font-family:var(--font-serif);font-size:15px;">其二 · 拔剑试炼</strong>
+            <div style="font-size:11.5px;color:#d6eee8;line-height:1.5;">无损气血！唤醒【血坛剑影护法】限时 22 秒死斗，斩破后同获【${rewardLabel}】并额外得剑意原石与灵石！</div>
+            <button type="button" class="btn-jade" data-blood-altar-trial="${escapeHtml(pr.id)}">拔剑死斗 (22秒试炼)</button>
+          </div>
         </div>
       </div>
     `, true, { kind: "blood_altar_confirm" });
@@ -2435,38 +2451,120 @@
 
   function openFieldMerchantRoomModal(pr) {
     if (!game) return;
+    if (pr && pr.id) arena.activeMerchantPropId = pr.id;
+    const mProp = pr || (arena.props || []).find(p => p && p.id === arena.activeMerchantPropId) || (arena.props || []).find(p => p && p.kind === "field_merchant_stall") || null;
+    if (mProp && !mProp.specialStock) {
+      mProp.specialStock = {
+        gear: rollGearItem(arena.stageIdx || 0, Math.min(4, 2 + Math.floor((arena.stageIdx || 0) / 2))),
+        gearBought: false,
+        boonBought: false,
+        wildBrewDone: false
+      };
+    }
+    const sp = mProp ? mProp.specialStock : null;
     const fairDisc = currentOmen(game).id === "fair" ? 0.8 : 1.0;
     const healPrice = Math.round(28 * fairDisc);
     const herbPrice = Math.round(18 * fairDisc);
     const fullHealPrice = Math.round(35 * fairDisc);
+    const spGearPrice = Math.round((75 + (arena.stageIdx || 0) * 22) * fairDisc);
+    const spBoonPrice = Math.round((68 + (arena.stageIdx || 0) * 18) * fairDisc);
+    const herbs = Math.floor(num(game.inventory.herb, 0));
+    const cores = Math.floor(num(game.inventory.core, 0));
+    const canWildTiger = cores >= 1 || herbs >= 3;
+    const junkItems = (game.gearBag || []).filter(it => it && (it.rarity || 0) <= 2);
+    const junkStones = junkItems.reduce((acc, it) => acc + 12 + (it.rarity || 0) * 10, 0);
+    const rarCol = sp && sp.gear && RARITIES[sp.gear.rarity] ? RARITIES[sp.gear.rarity].color : "#ffe28a";
+
     openModal(`
       <div class="wb-shell">
         <div class="wb-header">
           <div>
-            <span class="cinnabar-seal">秘境行商 · 轻装补给</span>
+            <span class="cinnabar-seal">秘境行商 · 商旅野炼</span>
             <h2 style="font-family:var(--font-serif);font-size:18px;color:var(--gold-bright);margin-top:3px;">云游灵商摊（当前灵石：${num(game.stones)}）</h2>
           </div>
           <button type="button" class="btn-ghost" data-modal-close="1">离开商摊 ✕</button>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">
-          <div class="jade-card" style="padding:10px;gap:6px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px;">
+          <div class="jade-card" style="padding:10px;gap:5px;">
             <strong style="color:#ffe89e;">回春丹 ×1</strong>
             <div style="font-size:11px;color:#b8d7d0;">战中应急回血（持有 ${Math.floor(num(game.inventory.healing_pill, 0))}）</div>
             <button type="button" class="btn-gold" style="padding:5px 10px;font-size:11px;" data-field-shop-buy="healing_pill" data-price="${healPrice}" ${(game.stones || 0) < healPrice ? "disabled" : ""}>购入 (${healPrice} 石)</button>
           </div>
-          <div class="jade-card" style="padding:10px;gap:6px;">
+          <div class="jade-card" style="padding:10px;gap:5px;">
             <strong style="color:#ffe89e;">凝气草 ×2</strong>
-            <div style="font-size:11px;color:#b8d7d0;">回府炼丹基料（持有 ${Math.floor(num(game.inventory.herb, 0))}）</div>
+            <div style="font-size:11px;color:#b8d7d0;">炼丹与野炼基料（持有 ${herbs}）</div>
             <button type="button" class="btn-jade" style="padding:5px 10px;font-size:11px;" data-field-shop-buy="herb2" data-price="${herbPrice}" ${(game.stones || 0) < herbPrice ? "disabled" : ""}>购入 (${herbPrice} 石)</button>
           </div>
-          <div class="jade-card" style="padding:10px;gap:6px;">
+          <div class="jade-card" style="padding:10px;gap:5px;">
             <strong style="color:#80ffea;">行商疗脉药汤</strong>
             <div style="font-size:11px;color:#b8d7d0;">立即回满气血与剑元，续战无忧</div>
             <button type="button" class="btn-jade" style="padding:5px 10px;font-size:11px;" data-field-shop-buy="full_heal" data-price="${fullHealPrice}" ${(game.stones || 0) < fullHealPrice ? "disabled" : ""}>饮汤回满 (${fullHealPrice} 石)</button>
           </div>
+          ${sp && sp.gear ? `
+          <div class="jade-card" style="padding:10px;gap:5px;border-color:${rarCol};">
+            <strong style="color:${rarCol};">奇货 · ${escapeHtml(sp.gear.name)}</strong>
+            <div style="font-size:11px;color:#d6eee8;">${escapeHtml(typeof formatGearStats === "function" ? formatGearStats(sp.gear) : "高品阶秘境仙装")}</div>
+            <button type="button" class="btn-gold" style="padding:5px 10px;font-size:11px;" data-field-shop-buy="special_gear" data-price="${spGearPrice}" ${(sp.gearBought || (game.stones || 0) < spGearPrice) ? "disabled" : ""}>${sp.gearBought ? "已售罄" : `买下奇货 (${spGearPrice} 石)`}</button>
+          </div>` : ""}
+          ${sp ? `
+          <div class="jade-card" style="padding:10px;gap:5px;border-color:rgba(199,168,255,0.5);">
+            <strong style="color:#e2c6ff;">太虚悟道残卷</strong>
+            <div style="font-size:11px;color:#b8d7d0;">立刻开启一次【秘境道韵三选一】或二阶极意升阶</div>
+            <button type="button" class="btn-jade" style="padding:5px 10px;font-size:11px;" data-field-shop-buy="special_boon" data-price="${spBoonPrice}" ${(sp.boonBought || (game.stones || 0) < spBoonPrice) ? "disabled" : ""}>${sp.boonBought ? "已研读" : `请购参悟 (${spBoonPrice} 石)`}</button>
+          </div>` : ""}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:4px;">
+          <div class="jade-card" style="padding:10px;gap:6px;border-color:rgba(112,255,230,0.4);">
+            <strong style="color:#70ffe6;">战地小丹炉（本摊限炼 1 次）</strong>
+            <div style="font-size:11px;color:#b8d7d0;">可借行商余火野炼【回春丹×2】或【虎狼剑威散（对首领伤+18% · 破势+20%）】</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn-jade" style="padding:5px 9px;font-size:11px;" data-field-shop-buy="wild_heal_pill" data-price="0" ${(sp && sp.wildBrewDone) || herbs < 2 ? "disabled" : ""}>${sp && sp.wildBrewDone ? "余火已熄" : "野炼回春丹 (耗草×2)"}</button>
+              <button type="button" class="btn-gold" style="padding:5px 9px;font-size:11px;" data-field-shop-buy="wild_tiger_elixir" data-price="0" ${(sp && sp.wildBrewDone) || arena.fieldTigerElixir || !canWildTiger ? "disabled" : ""}>${arena.fieldTigerElixir ? "已服剑威散" : (sp && sp.wildBrewDone ? "余火已熄" : (cores >= 1 ? "炼虎狼散 (耗妖核×1)" : "炼虎狼散 (耗草×3)"))}</button>
+            </div>
+          </div>
+          <div class="jade-card" style="padding:10px;gap:6px;border-color:rgba(255,226,138,0.4);">
+            <strong style="color:#ffe89e;">行囊一键清包 · 仙装熔石</strong>
+            <div style="font-size:11px;color:#b8d7d0;">可熔炼行囊内 <b>${junkItems.length}</b> 件蓝/绿/白冗余仙装，换取 <b>+${junkStones} 灵石</b></div>
+            <button type="button" class="btn-ghost" style="padding:5px 10px;font-size:11px;" data-field-shop-buy="sell_junk_gear" data-price="0" ${junkItems.length === 0 ? "disabled" : ""}>${junkItems.length ? `一键熔石 (+${junkStones} 灵石)` : "行囊无低品冗余仙装"}</button>
+          </div>
         </div>
       </div>
     `, true, { kind: "field_merchant" });
+  }
+
+  function openSpiritSpringChoiceModal(pr) {
+    if (!game || !pr) return;
+    const st = getCombatStats(game);
+    const maxGourdNow = (game.gourd ? game.gourd.maxCharges : 5) + (arena.bonusGourdCap || 0);
+    openModal(`
+      <div class="wb-shell">
+        <div class="wb-header">
+          <div>
+            <span class="cinnabar-seal">灵泉造化 · 三择其一</span>
+            <h2 style="font-family:var(--font-serif);font-size:18px;color:#80ffea;margin-top:3px;">太初灵泉 · 择一修行机缘</h2>
+          </div>
+          <button type="button" class="btn-ghost" data-modal-close="1">暂缓离开 ✕</button>
+        </div>
+        <div style="font-size:12px;color:#b8d7d0;">清冽泉气自灵脉涌出，当前气血 ${Math.round(game.hp)}/${st.maxHp} · 仙葫余量 ${game.gourd ? game.gourd.charges : 0}/${maxGourdNow}。</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:9px;">
+          <div class="jade-card" style="padding:11px;gap:6px;border-color:rgba(112,255,230,0.5);">
+            <strong style="color:#80ffea;font-family:var(--font-serif);font-size:15px;">一 · 清泉洗髓</strong>
+            <div style="font-size:11.5px;color:#d6eee8;line-height:1.5;">回满气血、剑元、仙葫与 100% 剑意，并永久提升剑道攻击 +8！</div>
+            <button type="button" class="btn-jade" data-spring-choice="cleanse" data-spring-id="${escapeHtml(pr.id)}">踏泉洗髓</button>
+          </div>
+          <div class="jade-card" style="padding:11px;gap:6px;border-color:rgba(255,226,138,0.55);">
+            <strong style="color:#ffe28a;font-family:var(--font-serif);font-size:15px;">二 · 灵泉淬韵</strong>
+            <div style="font-size:11.5px;color:#d6eee8;line-height:1.5;">回复 60% 气血与剑元，并立刻升阶一道已有道韵至【极意 II】（或领悟新道韵）！</div>
+            <button type="button" class="btn-gold" data-spring-choice="temper_boon" data-spring-id="${escapeHtml(pr.id)}">引泉淬韵</button>
+          </div>
+          <div class="jade-card" style="padding:11px;gap:6px;border-color:rgba(199,168,255,0.5);">
+            <strong style="color:#d6b8ff;font-family:var(--font-serif);font-size:15px;">三 · 凝露封葫</strong>
+            <div style="font-size:11.5px;color:#d6eee8;line-height:1.5;">回满气血与剑元，本趟秘境仙葫容量上限 +1 且灌满，并获 18 秒剑暴增幅！</div>
+            <button type="button" class="btn-jade" data-spring-choice="bottle_gourd" data-spring-id="${escapeHtml(pr.id)}">凝露封葫</button>
+          </div>
+        </div>
+      </div>
+    `, true, { kind: "spirit_spring_choice" });
   }
 
   function openReturnSanctumConfirmModal() {

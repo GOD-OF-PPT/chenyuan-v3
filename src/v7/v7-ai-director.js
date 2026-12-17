@@ -43,22 +43,57 @@ const V7AIDirector = (() => {
       }
     }
 
-    // 2. Assign evenly-spaced radial flanking/encircling slots sorted by current angle around player
+    // 2. V7.3 3-Role Tactical Positioning + evenly-spaced radial encircling slots
     const flankers = live.filter(e => !e.isBoss);
     flankers.sort((a, b) => atan2(a.y - p.y, a.x - p.x) - atan2(b.y - p.y, b.x - p.x));
     const n = flankers.length;
     const baseAngle = n ? atan2(flankers[0].y - p.y, flankers[0].x - p.x) : 0;
+    const chanters = flankers.filter(e => e.tacticalRole === "hex_chanter" || e.attackType === "shot");
+    const chanterMeanAngle = chanters.length
+      ? atan2(
+          chanters.reduce((acc, c) => acc + (c.y - p.y), 0) / chanters.length,
+          chanters.reduce((acc, c) => acc + (c.x - p.x), 0) / chanters.length
+        )
+      : 0;
 
     for (let i = 0; i < n; i++) {
       const e = flankers[i];
       if (e._v7FlankSeed === undefined) e._v7FlankSeed = (i % 2 === 0 ? 1 : -1);
-      // Gently orbit while stalking so wolves feel alive & predatory
       const orbitDrift = e.state === "chase" ? sin((performance.now() * 0.0012) + i * 2.1) * 0.34 * e._v7FlankSeed : 0;
-      const targetAngle = baseAngle + (i * PI * 2) / Math.max(1, n) + orbitDrift;
       const isRanged = e.tacticalRole === "hex_chanter" || e.attackType === "shot";
-      const idealR = isRanged ? 285 : (e.id === "wolf" ? 195 : 165);
-      e._v7SlotX = p.x + cos(targetAngle) * idealR;
-      e._v7SlotY = p.y + sin(targetAngle) * idealR * 0.68;
+
+      if (e.tacticalRole === "shield_vanguard" && chanters.length > 0) {
+        // Shield vanguard intercepts the sightline between player and nearest caster at 44% distance (min 135px)
+        let nearestC = chanters[0], bestD = Infinity;
+        for (const c of chanters) {
+          const d = hypot(c.x - e.x, c.y - e.y);
+          if (d < bestD) { bestD = d; nearestC = c; }
+        }
+        const vx = nearestC.x - p.x, vy = nearestC.y - p.y;
+        const vd = hypot(vx, vy) || 1;
+        const guardDist = Math.max(135, Math.min(205, vd * 0.44));
+        e._v7SlotX = p.x + (vx / vd) * guardDist;
+        e._v7SlotY = p.y + (vy / vd) * guardDist;
+      } else if (isRanged) {
+        // Multiple ranged casters spread >= 0.72 rad apart at 285-315px radius so projectiles form readable crossfires
+        const cIdx = chanters.indexOf(e);
+        const offsetIdx = cIdx - (chanters.length - 1) * 0.5;
+        const targetAngle = chanterMeanAngle + offsetIdx * 0.74 + orbitDrift * 0.35;
+        const idealR = 295 + (cIdx % 2) * 18;
+        e._v7SlotX = p.x + cos(targetAngle) * idealR;
+        e._v7SlotY = p.y + sin(targetAngle) * idealR * 0.68;
+      } else if (e.tacticalRole === "flank_assassin") {
+        // Flank assassins bias toward the player's rear arc to punish tunnel vision
+        const rearAngle = ((p.facing || 1) >= 0 ? PI : 0) + e._v7FlankSeed * 0.48 + orbitDrift * 0.45;
+        e._v7SlotX = p.x + cos(rearAngle) * 175;
+        e._v7SlotY = p.y + sin(rearAngle) * 175 * 0.68;
+      } else {
+        const targetAngle = baseAngle + (i * PI * 2) / Math.max(1, n) + orbitDrift;
+        const idealR = e.id === "wolf" ? 195 : 165;
+        e._v7SlotX = p.x + cos(targetAngle) * idealR;
+        e._v7SlotY = p.y + sin(targetAngle) * idealR * 0.68;
+      }
+
       if (typeof clampToPlaza === "function") {
         const cl = clampToPlaza(e._v7SlotX, e._v7SlotY, w || 1440, h || 900);
         e._v7SlotX = cl.x;
@@ -137,12 +172,21 @@ const V7AIDirector = (() => {
 
   // Computes flanking movement vector during `chase` so non-attackers circle cleanly instead of stacking
   function getChaseTarget(e, p) {
-    if (!e || !p || e.isBoss || e.isDummy || e._v7TokenGranted || e.tacticalRole === "hex_chanter") {
+    if (!e || !p || e.isBoss || e.isDummy) {
       return { x: p.x, y: p.y, stalking: false };
     }
-    // If another packmate is currently winding up / lunging, hold our flank orbit cleanly!
     const dist = hypot(p.x - e.x, p.y - e.y);
-    const holdingFlank = !canEnterWindup(e) || (e.timer > 0.32 && dist < 245);
+    if (e.tacticalRole === "hex_chanter" || e.attackType === "shot") {
+      if (dist < 210 && Number.isFinite(e._v7SlotX) && Number.isFinite(e._v7SlotY)) {
+        return { x: e._v7SlotX, y: e._v7SlotY, stalking: true };
+      }
+      return { x: p.x, y: p.y, stalking: false };
+    }
+    if (e._v7TokenGranted) {
+      return { x: p.x, y: p.y, stalking: false };
+    }
+    // If another packmate is currently winding up / lunging, hold our flank/guard slot cleanly!
+    const holdingFlank = !canEnterWindup(e) || (e.timer > 0.32 && dist < 245) || (e.tacticalRole === "shield_vanguard" && dist > 155);
     if (holdingFlank && Number.isFinite(e._v7SlotX) && Number.isFinite(e._v7SlotY)) {
       return { x: e._v7SlotX, y: e._v7SlotY, stalking: true };
     }

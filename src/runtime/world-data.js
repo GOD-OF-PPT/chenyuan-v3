@@ -727,30 +727,104 @@
     blood_haze:   { id: "blood_haze",   name: "煞气凝重", icon: "🩸", badge: `我方伤+${Math.round((COMBAT_RULE_PARAMS.climates.blood_haze.playerActiveMult - 1) * 100)}% · 敌攻+${Math.round((COMBAT_RULE_PARAMS.climates.blood_haze.enemyAtkMult - 1) * 100)}%`, desc: `凶煞翻涌：我方主动增伤 +${Math.round((COMBAT_RULE_PARAMS.climates.blood_haze.playerActiveMult - 1) * 100)}%（受主动倍率上限约束）、敌方攻击 +${Math.round((COMBAT_RULE_PARAMS.climates.blood_haze.enemyAtkMult - 1) * 100)}%，精英仙装爆率大增` }
   };
 
+  const DUNGEON_ROUTE_AFFIXES = {
+    demon_surge: {
+      id: "demon_surge", name: "妖潮涌动", short: "妖潮", col: "#ff8c78",
+      badge: "增援1名精英 · 灵石修为+45%",
+      desc: "妖潮汇聚：额外镇守1名精英妖将，清场后本房灵石与修为收益 +45%"
+    },
+    spirit_vein: {
+      id: "spirit_vein", name: "地脉充盈", short: "灵脉", col: "#70ffe6",
+      badge: "场现聚灵地脉 · 战后回血20%",
+      desc: "灵脉贯通：场中涌现聚灵地脉助回剑元，战后自动回复 20% 最大气血"
+    },
+    hidden_edge: {
+      id: "hidden_edge", name: "古剑藏锋", short: "藏锋", col: "#ffe28a",
+      badge: "清场必多掉1件高品仙装",
+      desc: "剑意藏锋：扫清此室妖邪后，必定额外析出 1 件高品阶仙装"
+    },
+    mist_veil: {
+      id: "mist_veil", name: "迷雾奇域", short: "迷雾", col: "#c7a8ff",
+      badge: "入内方现真容 · 清场双倍灵材",
+      desc: "雾锁星途：入内方可窥见真容（洞府陆玄松星图可提前勘破），清场必得本卷双倍灵材"
+    }
+  };
+
   const DUNGEON_ROOM_TYPES = {
-    outpost:         { id: "outpost",         icon: "⚔", name: "前哨试剑",   short: "妖潮", reward: "灵石与妖材 · 探明秘境", peaceful: false, grantsBoon: false },
-    elite_loot:      { id: "elite_loot",      icon: "🔥", name: "凶煞剑冢",   short: "精英", reward: "必爆高品仙装 + 秘境道韵", peaceful: false, grantsBoon: true },
-    merchant_event:  { id: "merchant_event",  icon: "🏮", name: "奇遇仙商",   short: "商遇", reward: "云游仙商 · 丹鼎 · 机缘碑", peaceful: true,  grantsBoon: false },
-    spirit_spring:   { id: "spirit_spring",   icon: "💧", name: "太初灵泉",   short: "灵泉", reward: "满态恢复 + 秘境道韵玉简", peaceful: true,  grantsBoon: true },
-    elemental_vault: { id: "elemental_vault", icon: "⚡", name: "五行秘窟",   short: "秘窟", reward: "五行剑碑 · 双倍灵材 + 道韵", peaceful: false, grantsBoon: true },
-    vanguard_clash:  { id: "vanguard_clash",  icon: "🛡", name: "妖卫剑阵",   short: "战阵", reward: "战术三兵种 · 高修为 + 道韵", peaceful: false, grantsBoon: true },
-    mystery_shrine:  { id: "mystery_shrine",  icon: "🩸", name: "血坛机缘",   short: "血坛", reward: "心魔血剑坛 · 原石 · 奇遇碑", peaceful: true,  grantsBoon: false },
+    outpost:         { id: "outpost",         icon: "⚔", name: "前哨试剑",   short: "妖潮", reward: "先机破阵金匣 · 灵石妖材", peaceful: false, grantsBoon: false },
+    elite_loot:      { id: "elite_loot",      icon: "🔥", name: "凶煞剑冢",   short: "精英", reward: "古剑共鸣破势 · 必出高品仙装 + 道韵", peaceful: false, grantsBoon: true },
+    merchant_event:  { id: "merchant_event",  icon: "🏮", name: "奇遇仙商",   short: "商遇", reward: "奇货商旅 · 战地野炼 · 一键清包", peaceful: true,  grantsBoon: false },
+    spirit_spring:   { id: "spirit_spring",   icon: "💧", name: "太初灵泉",   short: "灵泉", reward: "三择洗髓/淬韵/凝露 + 秘境道韵", peaceful: true,  grantsBoon: true },
+    elemental_vault: { id: "elemental_vault", icon: "⚡", name: "五行秘窟",   short: "秘窟", reward: "破五行灵障 · 追捕聚宝金灵 + 道韵", peaceful: false, grantsBoon: true },
+    vanguard_clash:  { id: "vanguard_clash",  icon: "🛡", name: "妖卫剑阵",   short: "战阵", reward: "斩聚煞战旗破三兵种 · 高修为 + 道韵", peaceful: false, grantsBoon: true },
+    mystery_shrine:  { id: "mystery_shrine",  icon: "🩸", name: "血坛机缘",   short: "血坛", reward: "燃血祭剑或拔剑试炼 · 原石奇遇", peaceful: true,  grantsBoon: false },
     boss:            { id: "boss",            icon: "👑", name: "镇守妖王",   short: "首领", reward: "三星秘宝 · 贯通下一卷", peaceful: false, grantsBoon: false }
   };
 
   const RUN_BOONS = [
-    { id: "frost_splash",   name: "玄霜剑爆", badge: "寒霜溅射", art: "relic_frost_sword", desc: "本趟秘境：剑击命中 38% 迸发寒霜冲击波，冰缓并重创周围妖兽。" },
-    { id: "parry_reset",    name: "镜花水月", badge: "识破刷冷", art: "icon_seal",         desc: "本趟秘境：空格完美一闪/识破剑反立即重置爆剑冷却、减 4s 大招冷却并 +25% 剑意。" },
-    { id: "blood_intent",   name: "背水剑意", badge: "残血暴击", art: "icon_blade",        desc: `本趟秘境：气血低于 ${Math.round(COMBAT_RULE_PARAMS.runBoons.blood_intent.hpThreshold * 100)}% 时暴击率 +${Math.round(COMBAT_RULE_PARAMS.runBoons.blood_intent.crit * 100)}%，剑意获取速率提升至 ${COMBAT_RULE_PARAMS.runBoons.blood_intent.intentGainMult.toFixed(2)}×！` },
-    { id: "lightning_chain",name: "九霄链雷", badge: "暴击链雷", art: "relic_soul_lamp",   desc: "本趟秘境：每次暴击引动 2 道九霄紫电跳跃连锁打击周围妖兽。" },
-    { id: "sword_echo",     name: "剑影回响", badge: "三剑齐射", art: "icon_blade",        desc: "本趟秘境：每第 3 次挥剑额外激射 3 道贯穿敌阵的灵剑残影！" },
-    { id: "posture_shatter",name: "崩岳破势", badge: "破势真伤", art: "relic_jade_seal",   desc: `本趟秘境：削势效率提升至 ${COMBAT_RULE_PARAMS.runBoons.posture_shatter.postureMult.toFixed(2)}×（+${Math.round((COMBAT_RULE_PARAMS.runBoons.posture_shatter.postureMult - 1) * 100)}%）；击破敌方架势瞬间引爆目标高额破势真伤（杂兵${Math.round(COMBAT_RULE_PARAMS.runBoons.posture_shatter.mobTrueDmgRatio * 100)}%/首领${Math.round(COMBAT_RULE_PARAMS.runBoons.posture_shatter.bossTrueDmgRatio * 100)}%）！` },
-    { id: "gourd_overload", name: "仙酿剑狂", badge: "饮葫狂暴", art: "item_immortal_gourd", desc: `本趟秘境：饮用仙葫后 ${COMBAT_RULE_PARAMS.runBoons.gourd_overload.durationSec} 秒内常驻攻击池 +${Math.round(COMBAT_RULE_PARAMS.runBoons.gourd_overload.passiveAtkPct * 100)}%、攻速 +${Math.round(COMBAT_RULE_PARAMS.runBoons.gourd_overload.haste * 100)}%，并获 ${COMBAT_RULE_PARAMS.runBoons.gourd_overload.hyperArmorSec} 秒霸体护身！` },
-    { id: "vampiric_qi",    name: "噬灵归元", badge: "斩妖回血", art: "item_lotus",        desc: `本趟秘境：破势回复 ${Math.round(COMBAT_RULE_PARAMS.runBoons.vampiric_qi.breakHealPct * 100)}% 最大气血、斩杀妖兽回复 ${Math.round(COMBAT_RULE_PARAMS.runBoons.vampiric_qi.killHealPct * 100)}% 最大气血，并均回复 ${COMBAT_RULE_PARAMS.runBoons.vampiric_qi.mpGain} 点真元。` },
-    { id: "recall_nova",    name: "万剑归墟", badge: "爆剑清弹", art: "relic_frost_sword", desc: "本趟秘境：右键爆剑引爆印记时清散周身妖丹并绽放范围剑莲震爆！" },
-    { id: "dash_clone",     name: "残影剑分身",badge: "闪避留影", art: "clone_yuqing_cyan", desc: "本趟秘境：空格闪避在原地留下剑影分身，0.85 秒后自动爆裂重创群妖！" },
-    { id: "aerial_reign",   name: "御风凌霄", badge: "空战增伤", art: "vfx_sky_meteor_plunge", desc: `本趟秘境：腾空斩与下坠陨星劈伤害提升至 ${COMBAT_RULE_PARAMS.runBoons.aerial_reign.dmgMult.toFixed(2)}×（+${Math.round((COMBAT_RULE_PARAMS.runBoons.aerial_reign.dmgMult - 1) * 100)}%），命中令目标额外失衡眩晕！` },
-    { id: "gold_alchemist", name: "点石成剑", badge: "灵石增威", art: "item_jade",         desc: `本趟秘境：灵石掉落 +${Math.round((COMBAT_RULE_PARAMS.runBoons.gold_alchemist.stoneDropMult - 1) * 100)}%，每持有 ${COMBAT_RULE_PARAMS.runBoons.gold_alchemist.perStones} 灵石额外提供 +${Math.round(COMBAT_RULE_PARAMS.runBoons.gold_alchemist.pctPerStep * 100)}% 常驻池攻击（上限 +${Math.round(COMBAT_RULE_PARAMS.runBoons.gold_alchemist.maxPct * 100)}%）。` }
+    { id: "frost_splash",   name: "玄霜剑爆", badge: "寒霜溅射", art: "relic_frost_sword",
+      desc: "本趟秘境：剑击命中 38% 迸发寒霜冲击波，冰缓并重创周围妖兽。",
+      lv2Desc: "【极意 II】触发率升至 55%、范围扩至 162px，且每次霜爆额外叠 +2 层剑印！" },
+    { id: "parry_reset",    name: "镜花水月", badge: "识破刷冷", art: "icon_seal",
+      desc: "本趟秘境：空格完美一闪/识破剑反立即重置爆剑冷却、减 4s 大招冷却并 +25% 剑意。",
+      lv2Desc: "【极意 II】额外刷新青鸾/赤鲤灵宠冷却、剑意回复升至 +40%，并获 1.2s 霸体！" },
+    { id: "blood_intent",   name: "背水剑意", badge: "残血暴击", art: "icon_blade",
+      desc: `本趟秘境：气血低于 ${Math.round(COMBAT_RULE_PARAMS.runBoons.blood_intent.hpThreshold * 100)}% 时暴击率 +${Math.round(COMBAT_RULE_PARAMS.runBoons.blood_intent.crit * 100)}%，剑意获取速率提升至 ${COMBAT_RULE_PARAMS.runBoons.blood_intent.intentGainMult.toFixed(2)}×！`,
+      lv2Desc: "【极意 II】触发门槛放宽至气血 70% 以下，且暴击伤害额外 +30%！" },
+    { id: "lightning_chain",name: "九霄链雷", badge: "暴击链雷", art: "relic_soul_lamp",
+      desc: "本趟秘境：每次暴击引动 2 道九霄紫电跳跃连锁打击周围妖兽。",
+      lv2Desc: "【极意 II】链雷增至 3 道跳跃，每道额外削减 10 点架势！" },
+    { id: "sword_echo",     name: "剑影回响", badge: "三剑齐射", art: "icon_blade",
+      desc: "本趟秘境：每第 3 次挥剑额外激射 3 道贯穿敌阵的灵剑残影！",
+      lv2Desc: "【极意 II】激射升级为 5 道扇形剑影，每道命中均叠 +1 层剑印！" },
+    { id: "posture_shatter",name: "崩岳破势", badge: "破势真伤", art: "relic_jade_seal",
+      desc: `本趟秘境：削势效率提升至 ${COMBAT_RULE_PARAMS.runBoons.posture_shatter.postureMult.toFixed(2)}×（+${Math.round((COMBAT_RULE_PARAMS.runBoons.posture_shatter.postureMult - 1) * 100)}%）；击破敌方架势瞬间引爆目标高额破势真伤（杂兵${Math.round(COMBAT_RULE_PARAMS.runBoons.posture_shatter.mobTrueDmgRatio * 100)}%/首领${Math.round(COMBAT_RULE_PARAMS.runBoons.posture_shatter.bossTrueDmgRatio * 100)}%）！`,
+      lv2Desc: "【极意 II】削势效率升至 1.75×，破势真伤再放大 1.4×！" },
+    { id: "gourd_overload", name: "仙酿剑狂", badge: "饮葫狂暴", art: "item_immortal_gourd",
+      desc: `本趟秘境：饮用仙葫后 ${COMBAT_RULE_PARAMS.runBoons.gourd_overload.durationSec} 秒内常驻攻击池 +${Math.round(COMBAT_RULE_PARAMS.runBoons.gourd_overload.passiveAtkPct * 100)}%、攻速 +${Math.round(COMBAT_RULE_PARAMS.runBoons.gourd_overload.haste * 100)}%，并获 ${COMBAT_RULE_PARAMS.runBoons.gourd_overload.hyperArmorSec} 秒霸体护身！`,
+      lv2Desc: "【极意 II】狂暴延长至 11 秒、霸体延长至 5 秒，并瞬间回复 +30 剑意！" },
+    { id: "vampiric_qi",    name: "噬灵归元", badge: "斩妖回血", art: "item_lotus",
+      desc: `本趟秘境：破势回复 ${Math.round(COMBAT_RULE_PARAMS.runBoons.vampiric_qi.breakHealPct * 100)}% 最大气血、斩杀妖兽回复 ${Math.round(COMBAT_RULE_PARAMS.runBoons.vampiric_qi.killHealPct * 100)}% 最大气血，并均回复 ${COMBAT_RULE_PARAMS.runBoons.vampiric_qi.mpGain} 点真元。`,
+      lv2Desc: "【极意 II】回血效率升至 1.6×，满血溢出治疗自动转化为护体灵盾！" },
+    { id: "recall_nova",    name: "万剑归墟", badge: "爆剑清弹", art: "relic_frost_sword",
+      desc: "本趟秘境：右键爆剑引爆印记时清散周身妖丹并绽放范围剑莲震爆！",
+      lv2Desc: "【极意 II】清散的每枚敌方妖丹自动反向化为追踪回击剑波！" },
+    { id: "dash_clone",     name: "残影剑分身",badge: "闪避留影", art: "clone_yuqing_cyan",
+      desc: "本趟秘境：空格闪避在原地留下剑影分身，0.85 秒后自动爆裂重创群妖！",
+      lv2Desc: "【极意 II】剑影分身爆裂伤害 +65%，并令周围所有妖兽叠 +3 层剑印！" },
+    { id: "aerial_reign",   name: "御风凌霄", badge: "空战增伤", art: "vfx_sky_meteor_plunge",
+      desc: `本趟秘境：腾空斩与下坠陨星劈伤害提升至 ${COMBAT_RULE_PARAMS.runBoons.aerial_reign.dmgMult.toFixed(2)}×（+${Math.round((COMBAT_RULE_PARAMS.runBoons.aerial_reign.dmgMult - 1) * 100)}%），命中令目标额外失衡眩晕！`,
+      lv2Desc: "【极意 II】空战增伤升至 1.75×，陨星劈落地激起聚怪引力漩涡！" },
+    { id: "gold_alchemist", name: "点石成剑", badge: "灵石增威", art: "item_jade",
+      desc: `本趟秘境：灵石掉落 +${Math.round((COMBAT_RULE_PARAMS.runBoons.gold_alchemist.stoneDropMult - 1) * 100)}%，每持有 ${COMBAT_RULE_PARAMS.runBoons.gold_alchemist.perStones} 灵石额外提供 +${Math.round(COMBAT_RULE_PARAMS.runBoons.gold_alchemist.pctPerStep * 100)}% 常驻池攻击（上限 +${Math.round(COMBAT_RULE_PARAMS.runBoons.gold_alchemist.maxPct * 100)}%）。`,
+      lv2Desc: "【极意 II】灵石增威上限升至 +50%，斩妖额外多掉 35% 灵石！" }
+  ];
+
+  const RUN_BOON_SYNERGIES = [
+    {
+      id: "frost_thunder", name: "霜雷超导", pair: ["frost_splash", "lightning_chain"], col: "#85e8ff",
+      desc: "玄霜剑爆 + 九霄链雷：链雷命中冰缓目标触发 65% 超导震爆并额外削减 18 点架势。"
+    },
+    {
+      id: "phantom_parry", name: "镜影斩", pair: ["parry_reset", "dash_clone"], col: "#ffe28a",
+      desc: "镜花水月 + 残影剑分身：完美一闪或识破剑反在原地瞬生高伤剑影分身并回复 20 真元。"
+    },
+    {
+      id: "meteor_breaker", name: "陨岳碎盾", pair: ["aerial_reign", "posture_shatter"], col: "#ff9a68",
+      desc: "御风凌霄 + 崩岳破势：陨星劈落地直接粉碎敌方前盾与护法金障并触发破势重创。"
+    },
+    {
+      id: "undying_lotus", name: "血莲不灭", pair: ["vampiric_qi", "blood_intent"], col: "#ff7ba0",
+      desc: "噬灵归元 + 背水剑意：气血 ≤55% 时受击减伤 18%，且破势回血效果翻倍。"
+    },
+    {
+      id: "myriad_return", name: "万剑归宗", pair: ["sword_echo", "recall_nova"], col: "#70ffe6",
+      desc: "剑影回响 + 万剑归墟：爆剑引爆 ≥3 层剑印时召落 3 道追踪天剑并返还剑意。"
+    },
+    {
+      id: "drunken_gold", name: "醉剑生金", pair: ["gourd_overload", "gold_alchemist"], col: "#ffd66b",
+      desc: "仙酿剑狂 + 点石成剑：饮用仙葫立获 18% 最大气血金罡护盾，狂暴期内灵石翻倍！"
+    }
   ];
 
   // ==================== 5B. IMMORTAL GEAR & MARKET SYSTEM (4-SLOT LOOT ENGINE) ====================

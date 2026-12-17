@@ -648,6 +648,37 @@
     return !!(arena && Array.isArray(arena.runBoons) && arena.runBoons.includes(id));
   }
 
+  function getRunBoonTier(id) {
+    if (!hasRunBoon(id)) return 0;
+    const raw = arena && arena.runBoonTiers ? Number(arena.runBoonTiers[id]) : 1;
+    return Number.isFinite(raw) && raw >= 2 ? 2 : 1;
+  }
+
+  function upgradeRunBoonTier(id) {
+    if (!arena || !id) return false;
+    if (!Array.isArray(arena.runBoons)) arena.runBoons = [];
+    if (!arena.runBoonTiers || typeof arena.runBoonTiers !== "object") arena.runBoonTiers = {};
+    if (!arena.runBoons.includes(id)) {
+      arena.runBoons.push(id);
+      arena.runBoonTiers[id] = 1;
+      return false;
+    }
+    arena.runBoonTiers[id] = 2;
+    return true;
+  }
+
+  function hasRunBoonSynergy(synId) {
+    if (!arena || !Array.isArray(arena.runBoons) || typeof RUN_BOON_SYNERGIES === "undefined") return false;
+    const spec = RUN_BOON_SYNERGIES.find(s => s.id === synId);
+    if (!spec || !Array.isArray(spec.pair)) return false;
+    return spec.pair.every(bid => arena.runBoons.includes(bid));
+  }
+
+  function getActiveRunBoonSynergies() {
+    if (!arena || !Array.isArray(arena.runBoons) || typeof RUN_BOON_SYNERGIES === "undefined") return [];
+    return RUN_BOON_SYNERGIES.filter(s => Array.isArray(s.pair) && s.pair.every(bid => arena.runBoons.includes(bid)));
+  }
+
   function getActiveDungeonClimate() {
     if (!arena || !arena.dungeonMap || !arena.dungeonMap.activeClimate) return null;
     return DUNGEON_CLIMATES[arena.dungeonMap.activeClimate] || null;
