@@ -1647,15 +1647,17 @@
       const portraitKey = "portrait_" + npcId;
       const portraitSrc = (typeof ART !== "undefined" && ART[portraitKey]) || (typeof ART !== "undefined" && ART.portrait_shen) || "";
 
+      const isEscort = typeof V9Systems !== "undefined" && V9Systems.getEscortCompanionId(game) === npcId;
       companionStripEl.innerHTML = `
         <img class="v8-comp-portrait" src="${portraitSrc}" alt="${escapeHtml(meta.name)}" />
         <div class="v8-comp-body">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <strong style="font-family:var(--font-serif);font-size:15.5px;color:#f9e6ba;">${escapeHtml(meta.name)} · <span style="color:#70ffe6;font-size:12.5px;">${escapeHtml(title)}</span></strong>
+            <strong style="font-family:var(--font-serif);font-size:15.5px;color:#f9e6ba;">${escapeHtml(meta.name)} · <span style="color:#70ffe6;font-size:12.5px;">${escapeHtml(title)}</span>${isEscort ? ` <span class="tag-chip done" style="font-size:10px;">随行护道中(V)</span>` : ""}</strong>
             <button type="button" class="v8-slip-btn" style="padding:3px 9px;font-size:11px;" data-v8-comp-close="1">告辞 ✕</button>
           </div>
           <div style="font-size:12.5px;color:#dff3ef;line-height:1.5;">「${escapeHtml(lines[npcId] || lines.shen)}」</div>
           <div class="v8-comp-actions">
+            <button type="button" class="v8-slip-btn ${isEscort ? "active" : ""}" data-v8-comp-escort="${npcId}">${isEscort ? "✓ 当前随行护道" : "🛡 钦定随行护道(V)"}</button>
             <button type="button" class="v8-slip-btn" data-v8-comp-tea="${npcId}">🍵 院中奉茶话旧</button>
             <button type="button" class="v8-slip-btn" data-v8-comp-gift="${npcId}">🎁 赠${escapeHtml(pref.label)}</button>
             ${npcId === "shen" ? `<button type="button" class="v8-slip-btn active" data-v8-comp-aid="shen">🌿 青囊配香囊</button>` : ""}
@@ -1667,6 +1669,13 @@
       companionStripEl.classList.add("open");
 
       companionStripEl.querySelector("[data-v8-comp-close]").addEventListener("click", closeCompanionStrip);
+      const escBtn = companionStripEl.querySelector("[data-v8-comp-escort]");
+      if (escBtn) {
+        escBtn.addEventListener("click", () => {
+          if (typeof V9Systems !== "undefined") V9Systems.setEscortCompanion(npcId);
+          openCompanionTeaStrip(npcId);
+        });
+      }
       companionStripEl.querySelector("[data-v8-comp-tea]").addEventListener("click", () => {
         const st = getCombatStats(game);
         game.hp = st.maxHp; game.mp = st.maxMp;
@@ -1682,6 +1691,9 @@
         game.inventory[pref.matId] = have - pref.qty;
         if (!game.bondTiers) game.bondTiers = { shen: 1, pei: 0, lu: 0, yan: 0 };
         game.bondTiers[npcId] = Math.min(3, (game.bondTiers[npcId] || 0) + 1);
+        if (typeof V9Systems !== "undefined" && game.bondTiers[npcId] >= 2) {
+          V9Systems.recordChronicle(`bond_t${game.bondTiers[npcId]}_${npcId}`, `与${meta.name}结【${COMPANION_KEEPSAKES[npcId]?.tierTitles[game.bondTiers[npcId]] || "深契"}】`, `于听雨茶廊赠礼交心，红尘羁绊升至第 ${game.bondTiers[npcId]} 阶。`, { kind: "bond" });
+        }
         Sound.fanfare();
         addFloat(`羁绊加深 · ${meta.name} 好感升阶！`, arena.player.x, arena.player.y - 52, "#ffe28a", 16, true);
         saveGame();

@@ -33,7 +33,10 @@ const protectedRgbaKeys = [
   "v7_crane_flight", "v7_carp_swim",
   "ui_jade_boulders_sheet", "ui_forge_blades_sheet",
   "world_prop_vanguard_banner", "world_prop_treasure_spirit",
-  "v8_weapons_sheet", "v8_fg_canopy_sheet"
+  "v8_weapons_sheet", "v8_fg_canopy_sheet",
+  "v9_lu_anim", "v9_yan_anim",
+  "v9_pet_fox_anim", "v9_pet_turtle_anim", "v9_pet_roc_anim", "v9_pet_sword_anim",
+  "v9_mounts_sheet"
 ];
 const payload = JSON.stringify({ schemaVersion: 1, protectedRgbaKeys, assets }, null, 2) + "\n";
 if (process.argv.includes("--check")) {

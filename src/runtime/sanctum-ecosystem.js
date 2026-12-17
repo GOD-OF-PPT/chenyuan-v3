@@ -302,6 +302,20 @@
     if (source === "bingjie" && (!game || game.status !== "ascended")) {
       ensureMetaState();
       metaState.bingjieCount = Math.max(0, Math.floor(num(metaState.bingjieCount, 0))) + 1;
+      if (game) {
+        const eqW = game.equippedGear && game.equippedGear.weapon;
+        const ksNow = typeof getKarmaState === "function" ? getKarmaState(game) : { mode: "neutral" };
+        metaState.pastLifeRelic = {
+          lifeNum: Math.max(1, (metaState.ascensions || 0) + metaState.bingjieCount),
+          daoName: game.name || "顾长青",
+          epithet: "兵解孤剑",
+          swordName: (eqW && eqW.name) || "青霜遗剑",
+          swordAffix: (eqW && eqW.affix) || "blade_echo",
+          karmaMode: ksNow.mode,
+          quote: "大限兵解而剑魂不灭，待来世重逢此碑再续未竟仙途。",
+          recordedAt: Date.now()
+        };
+      }
     } else if (game && game.status === "ascended" && game.ending && !game.lifeRecorded) {
       recordPastLifeInHall(game, game.ending, { skipSave: true });
     }
@@ -975,6 +989,7 @@
     const karmaEnd = getKarmaEndingEpilogue(g, endId);
     const calTier = Math.max(0, Math.floor(Number(g.calamityTier) || 0));
 
+    const eqWeapon = g.equippedGear && g.equippedGear.weapon;
     const entry = {
       lifeNum: Math.max(1, metaState.ascensions || 1),
       name: g.name || "顾长青",
@@ -994,10 +1009,23 @@
       perkId: g.perk || "sword_bone",
       calamityTier: calTier,
       swordAura: (g.cosmetics && g.cosmetics.swordAura) || "azure_jade",
+      pastSwordName: (eqWeapon && eqWeapon.name) || "太虚青霜剑",
+      pastSwordAffix: (eqWeapon && eqWeapon.affix) || "blade_echo",
+      pastQuote: (karmaEnd.poem || "").split("\n")[0] || "飞升九霄留剑意，后世有缘自相逢。",
       recordedAt: Date.now()
     };
 
     g.lifeRecorded = true;
+    metaState.pastLifeRelic = {
+      lifeNum: entry.lifeNum,
+      daoName: entry.name,
+      epithet: entry.epithet || "九霄剑尊",
+      swordName: entry.pastSwordName,
+      swordAffix: entry.pastSwordAffix,
+      karmaMode: entry.karmaMode,
+      quote: entry.pastQuote,
+      recordedAt: entry.recordedAt
+    };
     metaState.hallOfLives.unshift(entry);
     if (metaState.hallOfLives.length > 18) metaState.hallOfLives.length = 18;
     if (!metaState.unlockedEndings.includes(endSpec.id)) metaState.unlockedEndings.push(endSpec.id);

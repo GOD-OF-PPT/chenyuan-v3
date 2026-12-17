@@ -249,9 +249,12 @@ const V7Renderer = (() => {
     const curStance = typeof SWORD_STANCES !== "undefined" ? SWORD_STANCES[arena.stanceIdx]?.id : "orbit";
     const chargingVolley = typeof duelControl !== "undefined" && duelControl.charging;
     const stunnedBoss = (arena.enemies || []).find(e => e.isBoss && e.state === "stun");
+    const karmaMode = (game && typeof getKarmaState === "function") ? getKarmaState(game).mode : "neutral";
     const swordTint = (arena.comboCount >= 18 || (arena.player?.zenStacks || 0) > 0) ? "gold"
       : arena.stageElement === "frost" ? "frost"
-      : (arena.stageElement === "thunder" || (game && game.school === "talisman")) ? "thunder" : "jade";
+      : (arena.stageElement === "thunder" || (game && game.school === "talisman")) ? "thunder"
+      : (karmaMode === "demonic" && (!game?.cosmetics?.swordAura || game.cosmetics.swordAura === "azure_jade")) ? "crimson"
+      : "jade";
 
     const actors = [
       ...(arena.props || []).map(pr => ({ kind: "prop", y: pr.y + 24, obj: pr })),
@@ -259,6 +262,7 @@ const V7Renderer = (() => {
       ...(arena.activeAllies || []).map(al => ({ kind: "ally", y: al.y + 31, obj: al })),
       ...(arena.enemies || []).filter(e => e && e.hp > 0).map(e => ({ kind: "enemy", y: e.y + (e.r || 28) * 0.68, obj: e })),
       ...(heroSample ? [{ kind: "player", y: arena.player.y + 42, obj: arena.player }] : []),
+      ...(game && game.pet?.id && arena.petActor && typeof SPIRIT_PETS !== "undefined" && SPIRIT_PETS[game.pet.id] ? [{ kind: "pet", y: arena.petActor.y + 24, obj: arena.petActor }] : []),
       ...(game && arena.coop2P?.active ? [{ kind: "coop2p", y: arena.coop2P.y + 34, obj: arena.coop2P }] : [])
     ].sort((a, b) => a.y - b.y);
 
@@ -478,6 +482,29 @@ const V7Renderer = (() => {
           }
           V7GL.drawDiegeticFloor({ mode: 2, x: pr.x, y: pr.y + 20, rx: 48, ry: 24, progress: 0.85, readyFlag: 1.0, r: 1.0, g: 0.82, b: 0.38, a: 0.65 });
           V7GL.pushLight(pr.x, pr.y - 42, 165, 1.0, 0.84, 0.40, 0.66, 1.2);
+        } else if (pr.kind === "past_life_sword_stele") {
+          // V9.0 Cross-Life Past-Life Sword Mound Stele (`前世遗剑碑`) from v9_mounts_sheet frame 3!
+          const steleH = 158 * prDepth;
+          const focusStele = Boolean(pr.nearby || isHovered);
+          V7GL.drawDiegeticFloor({
+            mode: 2, x: pr.x, y: pr.y + 20, rx: 56, ry: 27,
+            progress: 0.72, readyFlag: focusStele ? 1.0 : 0.2, isSweep: 1.0, liveRatio: 0.92,
+            r: 0.54, g: 0.96, b: 0.88, a: focusStele ? 0.82 : 0.44
+          });
+          V7GL.pushLight(pr.x, pr.y - 46, 185, 0.58, 0.96, 0.88, 0.56, 1.25);
+          if (V7GL.getTexture("v9_mounts_sheet")) {
+            const stW = cellWidth("v9_mounts_sheet", 2, 2, steleH);
+            V7GL.drawSprite("v9_mounts_sheet", {
+              cols: 2, rows: 2, frame: 3,
+              x: pr.x, y: pr.y + 24, w: stW, h: steleH, px: 0.5, py: 0.92,
+              a: pr.used ? 0.60 : 1.0,
+              rimR: 0.62, rimG: 0.98, rimB: 0.90, rimA: focusStele ? 0.88 : 0.48
+            });
+            if (!dropsInCombat || focusStele) sanctumOverlays.push({ pr, yOff: -steleH * 0.88, focus: focusStele });
+            continue;
+          }
+          artKey = "world_prop_sword_remnant"; sz = 128;
+          if (!dropsInCombat || focusStele) sanctumOverlays.push({ pr, yOff: -96, focus: focusStele });
         } else if (pr.kind === "vanguard_banner") {
           artKey = V7GL.getTexture("world_prop_vanguard_banner") ? "world_prop_vanguard_banner" : "world_prop_ward_pylon"; sz = 140;
           // Crimson-violet formation command tethers linking banner to all live vanguard soldiers!
@@ -526,6 +553,31 @@ const V7Renderer = (() => {
           rimR: tc[0], rimG: tc[1], rimB: tc[2], rimA: firing ? 0.85 : 0.42
         });
         V7GL.pushLight(tw.x, tw.y - 84, firing ? 185 : 120, tc[0], tc[1], tc[2], firing ? 0.72 : 0.34, 1.2);
+      } else if (ac.kind === "pet" && game && game.pet?.id && typeof SPIRIT_PETS !== "undefined" && SPIRIT_PETS[game.pet.id]) {
+        // V9.0 Living Y-Sorted Multi-Frame Spirit Pet Entity (`arena.petActor` — ZERO teleporting shoulder sticker!)
+        const pa = ac.obj;
+        const sp = SPIRIT_PETS[game.pet.id];
+        const petLv = Math.max(1, Math.min(5, Math.floor(Number(game.pet.level) || 1)));
+        const ps = V7Anim.samplePet(sp.id, pa, petLv, nowSec);
+        const [prR, prG, prB] = V7Vfx.hexToRgb(sp.color || "#70ffe6");
+        const shRad = (ps.isAerial ? 18 : 24) * ps.depthScale * (petLv >= 5 ? 1.12 : 1.0);
+        drawContactShadowGL(ps.x, ps.shadowY, shRad, shRad * 0.45, ps.isAerial ? 0.36 : 0.54);
+        if (petLv >= 5 || (pa.dharmaBoost || 0) > 0) {
+          V7GL.drawDiegeticFloor({
+            mode: 2, x: ps.x, y: ps.shadowY, rx: shRad * 1.55, ry: shRad * 0.72,
+            progress: 0.78, readyFlag: (pa.dharmaBoost || 0) > 0 ? 1.0 : 0.25, isSweep: 1.0, liveRatio: 0.92,
+            r: prR, g: prG, b: prB, a: (pa.dharmaBoost || 0) > 0 ? 0.78 : 0.38
+          });
+          V7GL.pushLight(ps.x, ps.y - 16, (pa.dharmaBoost || 0) > 0 ? 190 : 120, prR, prG, prB, (pa.dharmaBoost || 0) > 0 ? 0.68 : 0.32, 1.2);
+        }
+        const petW = cellWidth(ps.sheet, ps.cols, ps.rows, ps.height);
+        V7GL.drawSprite(ps.sheet, {
+          cols: ps.cols, rows: ps.rows, frame: ps.frame,
+          x: ps.x, y: ps.y, w: petW, h: ps.height, px: ps.ax, py: ps.ay,
+          flipX: ps.flipX,
+          flashR: 1.0, flashG: 0.96, flashB: 0.84, flashA: pa.animState === "attack" ? 0.22 : 0,
+          rimR: prR, rimG: prG, rimB: prB, rimA: petLv >= 3 ? 0.72 : 0.48
+        });
       } else if (ac.kind === "ally" || ac.kind === "coop2p") {
         const al = ac.obj;
         const artKey = ac.kind === "coop2p" ? ((typeof PLAYABLE_COMPANIONS !== "undefined" && PLAYABLE_COMPANIONS[al.partnerId]?.sprite) || "actor_shen") : al.art;
@@ -731,18 +783,32 @@ const V7Renderer = (() => {
           });
           V7GL.pushLight(p.x, p.y - 80, 260, acCol[0], acCol[1], acCol[2], 0.75, 1.3);
         }
-        // Mythic Mount (`山海灵骑`) carrying hero
+        // Mythic Mount (`山海灵骑`) carrying hero — dedicated v9_mounts_sheet (Qilin=0, Qingluan=1, Baize=2)!
         if (onMount && arena.mountState) {
-          const mSpec = (typeof MYTHIC_MOUNTS !== "undefined" && MYTHIC_MOUNTS[arena.mountState.mountId || "qilin"]) || null;
-          const mKey = (mSpec && mSpec.art && V7GL.getTexture(mSpec.art)) ? mSpec.art : (V7GL.getTexture("pet_roc") ? "pet_roc" : "pet_fox");
-          if (V7GL.getTexture(mKey)) {
-            const mh = 112;
-            const mw = cellWidth(mKey, 1, 1, mh);
-            V7GL.drawSprite(mKey, {
-              x: p.x, y: p.y + 26 - heroSample.liftZ, w: mw, h: mh, px: 0.5, py: 0.82,
-              flipX: p.facing < 0, rimR: 1.0, rimG: 0.84, rimB: 0.42, rimA: 0.85
+          const mId = arena.mountState.mountId || "qilin";
+          const hasV9Mounts = Boolean(V7GL.getTexture("v9_mounts_sheet"));
+          if (hasV9Mounts) {
+            const mFrame = mId === "qingluan" ? 1 : mId === "baize" ? 2 : 0;
+            const mh = 128 * (heroSample.depthScale || 1.0);
+            const mw = cellWidth("v9_mounts_sheet", 2, 2, mh);
+            const mCol = mId === "qingluan" ? [0.46, 0.98, 0.88] : mId === "baize" ? [0.64, 0.92, 1.0] : [1.0, 0.78, 0.36];
+            V7GL.drawSprite("v9_mounts_sheet", {
+              cols: 2, rows: 2, frame: mFrame,
+              x: p.x, y: p.y + 30 - heroSample.liftZ, w: mw, h: mh, px: 0.5, py: 0.84,
+              flipX: p.facing < 0, rimR: mCol[0], rimG: mCol[1], rimB: mCol[2], rimA: 0.85
             });
-            V7GL.pushLight(p.x, p.y + 12, 160, 1.0, 0.76, 0.34, 0.58, 1.2);
+            V7GL.pushLight(p.x, p.y + 12, 175, mCol[0], mCol[1], mCol[2], 0.60, 1.2);
+          } else {
+            const mSpec = (typeof MYTHIC_MOUNTS !== "undefined" && MYTHIC_MOUNTS[mId]) || null;
+            const mKey = (mSpec && mSpec.art && V7GL.getTexture(mSpec.art)) ? mSpec.art : (V7GL.getTexture("mount_ink_qilin") ? "mount_ink_qilin" : "pet_fox");
+            if (V7GL.getTexture(mKey)) {
+              const mh = 118;
+              const mw = cellWidth(mKey, 1, 1, mh);
+              V7GL.drawSprite(mKey, {
+                x: p.x, y: p.y + 26 - heroSample.liftZ, w: mw, h: mh, px: 0.5, py: 0.82,
+                flipX: p.facing < 0, rimR: 1.0, rimG: 0.84, rimB: 0.42, rimA: 0.85
+              });
+            }
           }
         }
         // Sanqing Tri-Clones (`一气化三清`) flanking hero
@@ -825,16 +891,7 @@ const V7Renderer = (() => {
           });
         }
 
-        // Spirit Pet floating lightly at shoulder
-        if (game.pet?.id && typeof SPIRIT_PETS !== "undefined" && SPIRIT_PETS[game.pet.id]) {
-          const sp = SPIRIT_PETS[game.pet.id];
-          const pxPet = p.x - p.facing * 56;
-          const pyPet = p.y - 22 + (rm ? 0 : sin(nowSec * 3.8) * 5);
-          const pw = cellWidth(sp.art, 1, 1, 52);
-          V7GL.drawSprite(sp.art, { x: pxPet, y: pyPet, w: pw, h: 52, px: 0.5, py: 0.5, flipX: p.facing < 0, rimR: 0.65, rimG: 0.95, rimB: 0.90, rimA: 0.5 });
-        }
-
-        // Front-layer active striking flying swords
+        // Front-layer active striking flying swords (V9.0 Spirit Pet is now rendered as its own Y-sorted world actor!)
         if (!(curStance === "giant" && !chargingVolley && !stunnedBoss)) {
           V7Vfx.drawFlyingSwordsLayer(V7GL, "front", swordTint, nowSec, perilDim);
         }

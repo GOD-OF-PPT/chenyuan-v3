@@ -36,10 +36,17 @@ const V7Anim = (() => {
     // ── Companions ──
     v7_shen_anim:         { cols: 3, rows: 2, ax: 0.50, ay: 0.96, hScale: 1.00 },
     v7_pei_anim:          { cols: 3, rows: 2, ax: 0.50, ay: 0.96, hScale: 1.02 },
+    v9_lu_anim:           { cols: 4, rows: 2, ax: 0.50, ay: 0.96, hScale: 1.03 },
+    v9_yan_anim:          { cols: 4, rows: 2, ax: 0.50, ay: 0.96, hScale: 1.03 },
 
-    // ── Living Spirit Beasts & V8.0 Hand-Socket Weapons ──
+    // ── Living Spirit Beasts, V9 Multi-Frame Pets, Mounts & V8.0 Hand-Socket Weapons ──
     v7_crane_flight:      { cols: 4, rows: 2, ax: 0.50, ay: 0.52, hScale: 1.00 },
     v7_carp_swim:         { cols: 4, rows: 2, ax: 0.50, ay: 0.52, hScale: 1.00 },
+    v9_pet_fox_anim:      { cols: 3, rows: 2, ax: 0.50, ay: 0.92, hScale: 1.00 },
+    v9_pet_turtle_anim:   { cols: 3, rows: 2, ax: 0.50, ay: 0.92, hScale: 1.00 },
+    v9_pet_roc_anim:      { cols: 3, rows: 2, ax: 0.50, ay: 0.60, hScale: 1.00 },
+    v9_pet_sword_anim:    { cols: 3, rows: 2, ax: 0.50, ay: 0.64, hScale: 1.00 },
+    v9_mounts_sheet:      { cols: 2, rows: 2, ax: 0.50, ay: 0.90, hScale: 1.00 },
     v8_weapons_sheet:     { cols: 2, rows: 2, ax: 0.24, ay: 0.50, hScale: 1.00 }
   };
 
@@ -314,18 +321,21 @@ const V7Anim = (() => {
       cols = def.cols; rows = def.rows; ax = def.ax; ay = def.ay; hScale = def.hScale;
       frame = p.isMoving ? pickFrameFromClip(HERO_CLIPS.run, heroState.t) : 0;
     } else if (!isGu) {
-      // Playable companion (Shen / Pei / Lu / Yan)
+      // Playable companion (Shen / Pei / Lu / Yan) — all 4 have full multi-frame atlases in V9.0!
       const compSheet = activeSpec.id === "shen" ? "v7_shen_anim"
         : activeSpec.id === "pei" ? "v7_pei_anim"
+        : activeSpec.id === "lu" ? "v9_lu_anim"
+        : activeSpec.id === "yan" ? "v9_yan_anim"
         : null;
       if (compSheet && hasAtlas(compSheet)) {
         const def = ATLAS[compSheet];
         sheet = compSheet;
         cols = def.cols; rows = def.rows; ax = def.ax; ay = def.ay; hScale = def.hScale;
+        const is8f = (cols * rows) >= 8;
         const compFrames = (clipName.startsWith("light") || clipName === "heavy" || clipName === "spirit_send")
-          ? [3, 4, 5]
-          : p.isMoving ? [1, 2] : [0, 1];
-        frame = pickFrameFromClip({ frames: compFrames, fps: p.isMoving ? 8 : 4.5, loop: true }, heroState.t);
+          ? (is8f ? [4, 5, 6] : [3, 4, 5])
+          : p.isMoving ? (is8f ? [2, 3] : [1, 2]) : [0, 1];
+        frame = pickFrameFromClip({ frames: compFrames, fps: p.isMoving ? 8.5 : 4.5, loop: true }, heroState.t);
       } else {
         sheet = activeSpec.sprite || "actor_player_battle";
       }
@@ -696,11 +706,17 @@ const V7Anim = (() => {
     const scaledH = height * depthScale;
     const sheetKey = artKey === "actor_shen" ? "v7_shen_anim"
       : artKey === "actor_pei" ? "v7_pei_anim"
+      : artKey === "actor_lu" ? "v9_lu_anim"
+      : artKey === "actor_yan" ? "v9_yan_anim"
       : null;
     if (sheetKey && hasAtlas(sheetKey)) {
       const d = ATLAS[sheetKey];
-      const frames = warded ? [0, 1] : attacking ? [3, 4, 5] : moving ? [1, 2] : [0, 1];
-      const fps = attacking ? 10 : moving ? 7 : 3.5;
+      const is8f = (d.cols * d.rows) >= 8;
+      const frames = warded ? (is8f ? [6] : [0, 1])
+        : attacking ? (is8f ? [4, 5, 6] : [3, 4, 5])
+        : moving ? (is8f ? [2, 3] : [1, 2])
+        : [0, 1];
+      const fps = attacking ? 10 : moving ? 7.5 : 3.5;
       const frame = frames[Math.floor(nowSec * fps) % frames.length];
       return {
         sheet: sheetKey, cols: d.cols, rows: d.rows, frame,
@@ -712,6 +728,45 @@ const V7Anim = (() => {
       sheet: artKey, cols: 1, rows: 1, frame: 0,
       x, y: floorY, height: scaledH, ax: 0.5, ay: 0.90,
       flipX: facing < 0, isMultiFrame: false
+    };
+  }
+
+  function samplePet(petId, petActor, petLevel, nowSec) {
+    const map = {
+      fox: "v9_pet_fox_anim",
+      turtle: "v9_pet_turtle_anim",
+      roc: "v9_pet_roc_anim",
+      sword_spirit: "v9_pet_sword_anim"
+    };
+    const isAerial = petId === "roc" || petId === "sword_spirit";
+    const lv = Math.max(1, Math.min(5, Math.floor(Number(petLevel) || 1)));
+    const evoScale = lv >= 5 ? 1.15 : lv >= 3 ? 1.00 : 0.86;
+    const depthScale = (typeof V8StageSpace !== "undefined" && V8StageSpace.getDepthScale) ? V8StageSpace.getDepthScale(petActor.y) : 1.0;
+    const sheetKey = map[petId] || "v9_pet_fox_anim";
+    const baseH = (isAerial ? 78 : 70) * evoScale * depthScale * ((petActor.dharmaBoost || 0) > 0 ? 1.32 : 1.0);
+    const hoverY = isAerial ? (-26 + sin(nowSec * 4.4) * 6) : 0;
+    if (hasAtlas(sheetKey)) {
+      const d = ATLAS[sheetKey];
+      const st = petActor.animState || "idle";
+      let frame = 0;
+      if (st === "attack") frame = 4;
+      else if (st === "joy") frame = 5;
+      else if (st === "move") frame = [2, 3][Math.floor(nowSec * 9.5) % 2];
+      else frame = [0, 1][Math.floor(nowSec * 4.2) % 2];
+      return {
+        sheet: sheetKey, cols: d.cols, rows: d.rows, frame,
+        x: petActor.x, y: petActor.y + (isAerial ? 10 : 22) + hoverY,
+        shadowY: petActor.y + 22,
+        height: baseH * d.hScale, ax: d.ax, ay: d.ay,
+        flipX: (petActor.facing || 1) < 0, isAerial, lv, depthScale, isMultiFrame: true
+      };
+    }
+    const fallbackArt = (typeof SPIRIT_PETS !== "undefined" && SPIRIT_PETS[petId]?.art) || "pet_fox";
+    return {
+      sheet: fallbackArt, cols: 1, rows: 1, frame: 0,
+      x: petActor.x, y: petActor.y + 10 + hoverY, shadowY: petActor.y + 22,
+      height: baseH * 0.85, ax: 0.5, ay: 0.65,
+      flipX: (petActor.facing || 1) < 0, isAerial, lv, depthScale, isMultiFrame: false
     };
   }
 
@@ -740,6 +795,7 @@ const V7Anim = (() => {
     sampleHero,
     sampleEnemy,
     sampleCompanion,
+    samplePet,
     sampleSpirit,
     get lastHeroSample() { return heroState.lastSample; },
     reset() {

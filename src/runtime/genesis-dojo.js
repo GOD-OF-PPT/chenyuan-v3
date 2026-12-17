@@ -604,6 +604,7 @@
       if (opts && opts.forceSwap) {
         delete ex.assignments[conflictNode.id];
         ex.assignments[nodeId] = heroId;
+        if (typeof V9Systems !== "undefined") V9Systems.onCompanionAssignedToExpedition(heroId);
         saveGame();
         showToast(`已将【${hero.name}】由【${conflictNode.name}】改派至【${node.name}】`);
         return { ok: true, action: "redeployed", fromNodeId: conflictNode.id };
@@ -612,6 +613,7 @@
       return { ok: false, reason: "already_assigned", existingNodeId: conflictNode.id };
     }
     ex.assignments[nodeId] = heroId;
+    if (typeof V9Systems !== "undefined") V9Systems.onCompanionAssignedToExpedition(heroId);
     saveGame();
     showToast(`已委派【${hero.name}】驻防【${node.name}】`);
     return { ok: true, action: "assigned" };
@@ -1553,24 +1555,27 @@
     if (act === "pet") return (arena.petUltCd || 0) <= 0;
     if (act === "ult") return p.ultCd <= 0;
     if (act === "finisher") return (arena.swordIntent || 0) >= 100 && (arena.ultCineTimer || 0) <= 0;
+    if (act === "arcana1" || act === "arcana2") return true;
     return true;
   }
 
   function executeActionImmediate(act, fromBuffer = false) {
     if (!guardActionRealm(act)) return;
-    if (["slash", "recall", "dash", "jump", "spiritCrest", "ult", "finisher", "posture", "swordBlink"].includes(act) &&
+    if (["slash", "recall", "dash", "jump", "spiritCrest", "ult", "finisher", "posture", "swordBlink", "arcana1", "arcana2"].includes(act) &&
         typeof collapseDepartureStrip === "function" && arena && !arena.departureCollapsed) {
       collapseDepartureStrip("combat_input");
     }
     notifyUnlockCardTried(act);
     bladeShow.pulse(act);
     const respite = (typeof BLADE_RESPONSE !== "undefined" && BLADE_RESPONSE.respite) ? BLADE_RESPONSE.respite : 0.25;
-    const labelMap = { posture: (arena.player.comboWindow > 0.12 || arena.player.dashTimer > 0) ? "☯易剑连携斩" : "易剑切姿", slash: `${arena.weaponPosture === "xuanzhong" ? "巨阙" : "疾剑"}S${((arena.player.comboWindow > 0 ? arena.player.comboStep + 1 : 0) % 4) + 1}`, recall: (arena.player.comboWindow > respite && (arena.morphCd || 0) <= 0) ? "切手重技" : "收剑爆印", dash: "闪身/剑反", stance: "变阵", ult: "法宝剑域", finisher: "真传奥义", ally: "故人助阵", pet: "灵兽绝技", pill: "仙葫/回春丹", meditate: "吐纳/渡劫", spiritCrest: "灵契唤灵" };
+    const labelMap = { posture: (arena.player.comboWindow > 0.12 || arena.player.dashTimer > 0) ? "☯易剑连携斩" : "易剑切姿", slash: `${arena.weaponPosture === "xuanzhong" ? "巨阙" : "疾剑"}S${((arena.player.comboWindow > 0 ? arena.player.comboStep + 1 : 0) % 4) + 1}`, recall: (arena.player.comboWindow > respite && (arena.morphCd || 0) <= 0) ? "切手重技" : "收剑爆印", dash: "闪身/剑反", stance: "变阵", ult: "法宝剑域", finisher: "真传奥义", ally: "护道挚友", pet: "灵兽绝技", pill: "仙葫/回春丹", meditate: "吐纳/渡劫", spiritCrest: "灵契唤灵", arcana1: "本命神通·壹", arcana2: "本命神通·贰" };
     if (labelMap[act]) pushTelemetryInput((fromBuffer ? "⚡" : "") + labelMap[act], fromBuffer);
     if (arena.bladeClash && ["slash", "recall", "dash", "soul", "posture"].includes(act)) {
       pumpBladeClashInput();
       return;
     }
+    if (act === "arcana1") { if (typeof V9Systems !== "undefined") V9Systems.castEquippedArcana(0); return; }
+    if (act === "arcana2") { if (typeof V9Systems !== "undefined") V9Systems.castEquippedArcana(1); return; }
     if (act === "spiritCrest") { if (typeof rainSpirits !== "undefined") rainSpirits.cast(false); return; }
     if (act === "astral") { triggerAstralGiantForm(); return; }
     if (act === "mount") { triggerMythicMountAction(); return; }
@@ -1797,6 +1802,31 @@
           kind: "vanguard_banner", destructible: true, art: "world_prop_vanguard_banner",
           name: "妖卫聚煞战旗", badge: "斩旗断全军护盾 · 震晕群妖",
           x: pBan.x, y: pBan.y, r: 36, colR: 32, hp: banHp, maxHp: banHp, hitFlash: 0
+        });
+      }
+    }
+    // V9.0 Pillar 4: Cross-Life Reincarnation Encounter (`前世遗剑碑`) & In-World Karma Altar (`问心古碑`)
+    if (!arena.sanctumMode && !arena.bossRush && !arena.towerMode && !arena.spireMode && game) {
+      const hasPastLife = typeof metaState !== "undefined" && metaState &&
+        ((Array.isArray(metaState.hallOfLives) && metaState.hallOfLives.length > 0) || (metaState.bingjieCount || 0) > 0 || !!metaState.pastLifeRelic);
+      if (stageIdx >= 1 && hasPastLife && !game.pastLifeSteleResolved && !arena.props.some(p => p && p.kind === "past_life_sword_stele")) {
+        const sPos = clampToPlaza(w * 0.28, h * 0.36, w, h);
+        arena.props.push({
+          id: "past_life_stele_" + stageIdx,
+          kind: "past_life_sword_stele", destructible: false, art: "v9_mounts_sheet",
+          name: "前世遗剑碑", badge: "宿世遗剑 · 按 E 瞻仰抉择",
+          x: sPos.x, y: sPos.y, r: 36, progress: 0
+        });
+      }
+      if ((roomType === "mystery_shrine" || roomType === "spirit_spring" || roomType === "merchant_event") &&
+          typeof getKarmaDilemmaProgress === "function" && getKarmaDilemmaProgress(game).eligibleCount > 0 &&
+          !arena.props.some(p => p && p.kind === "field_traveler_altar")) {
+        const kPos = clampToPlaza(w * 0.70, h * 0.38, w, h);
+        arena.props.push({
+          id: "karma_stele_" + Math.random().toString(36).slice(2, 7),
+          kind: "field_traveler_altar", destructible: false, art: "world_prop_traveler_altar",
+          name: "红尘问心古碑", badge: "按 E 参悟红尘因果",
+          x: kPos.x, y: kPos.y, r: 34, progress: 0
         });
       }
     }
@@ -3291,6 +3321,24 @@
     if (raw.leylineEvents && typeof raw.leylineEvents === "object" && !Array.isArray(raw.leylineEvents)) {
       g.leylineEvents = safeAssignPlain({}, raw.leylineEvents);
     }
+    // V9.0 Escort, 2-Slot Arcana Deck, Chronicle, Letters & Cross-Life Persistence (100% V3-V8 compatible)
+    g.escortCompanionId = ["shen", "pei", "lu", "yan"].includes(raw.escortCompanionId) ? raw.escortCompanionId : "shen";
+    const validV9Arcana = new Set(["soul", "finisher", "mount", "qimen", "astral", "sanqing", "shanhe", "warship"]);
+    if (Array.isArray(raw.equippedArcana) && raw.equippedArcana.length >= 2) {
+      const a0 = validV9Arcana.has(raw.equippedArcana[0]) ? raw.equippedArcana[0] : "soul";
+      let a1 = validV9Arcana.has(raw.equippedArcana[1]) ? raw.equippedArcana[1] : "finisher";
+      if (a0 === a1) a1 = a0 === "soul" ? "finisher" : "soul";
+      g.equippedArcana = [a0, a1];
+    } else {
+      g.equippedArcana = ["soul", "finisher"];
+    }
+    g.lifeChronicle = Array.isArray(raw.lifeChronicle) ? raw.lifeChronicle.filter(e => e && typeof e === "object").slice(-64) : [];
+    g.companionLetters = Array.isArray(raw.companionLetters) ? raw.companionLetters.filter(l => l && typeof l === "object").slice(0, 24) : [];
+    g.burnedLifespanRealms = {};
+    if (raw.burnedLifespanRealms && typeof raw.burnedLifespanRealms === "object" && !Array.isArray(raw.burnedLifespanRealms)) {
+      Object.keys(raw.burnedLifespanRealms).forEach(rk => { if (raw.burnedLifespanRealms[rk]) g.burnedLifespanRealms[rk] = true; });
+    }
+    g.pastLifeSteleResolved = !!raw.pastLifeSteleResolved;
     g.tutorialDismissed = !!raw.tutorialDismissed;
     if (typeof raw.tutorialStep === "number" && Number.isFinite(raw.tutorialStep)) {
       g.tutorialStep = Math.max(0, Math.min(4, Math.floor(raw.tutorialStep)));

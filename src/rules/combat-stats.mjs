@@ -77,6 +77,38 @@ export function getPermGrowthCaps(g) {
   };
 }
 
+export function getDaoAgeWisdom(g) {
+  if (!g) {
+    return { id: "youth", title: "少年锋芒", spdBonus: 0.04, atkPct: 0, postureMult: 1.0, critDmgBonus: 0, cdMult: 1.0, lifeRatio: 0.29, desc: "朝气初发：身法移速 +4%" };
+  }
+  const rSpec = REALMS[g.realm] || REALMS.mortal;
+  const curM = Math.max(12, Math.round(num(g.startAgeMonths, 216) + num(g.elapsedMonths, 0)));
+  const maxM = Math.max(240, num(rSpec.lifespanMonths, 744) + (g.perk === "immortal_echo" ? 480 : 0) + num(g.lifespanBonusMonths, 0));
+  const lifeRatio = g.realm === "ascended" ? 0.55 : (curM / maxM);
+  if (lifeRatio >= 0.90) {
+    return {
+      id: "twilight", title: "暮年剑仙", spdBonus: 0, atkPct: 0.08, postureMult: 1.22, critDmgBonus: 0.28, cdMult: 0.85, lifeRatio,
+      desc: "沧桑通神：虽气血吐纳放缓，然剑意老辣——剑威 +8% · 破势削韧 +22% · 暴伤 +28% · 神通与护道调息 -15%"
+    };
+  }
+  if (lifeRatio >= 0.75) {
+    return {
+      id: "master", title: "宗师沉潜", spdBonus: 0, atkPct: 0.06, postureMult: 1.14, critDmgBonus: 0.16, cdMult: 0.92, lifeRatio,
+      desc: "岁月沉淀：剑威 +6% · 破势削韧 +14% · 暴伤 +16% · 神通与护道调息 -8%"
+    };
+  }
+  if (lifeRatio >= 0.45) {
+    return {
+      id: "prime", title: "盛年鼎盛", spdBonus: 0.02, atkPct: 0.05, postureMult: 1.05, critDmgBonus: 0.06, cdMult: 1.0, lifeRatio,
+      desc: "血气方刚：剑威 +5% · 破势削韧 +5% · 暴伤 +6% · 移速 +2%"
+    };
+  }
+  return {
+    id: "youth", title: "少年锋芒", spdBonus: 0.04, atkPct: 0, postureMult: 1.0, critDmgBonus: 0, cdMult: 1.0, lifeRatio,
+    desc: "朝气初发：轻灵迅捷，身法移速 +4%"
+  };
+}
+
 export function getKarmaState(g) {
   const score = Math.max(-100, Math.min(100, (g && typeof g.karmaScore === "number") ? g.karmaScore : 0));
   if (score >= 25) return { mode: "righteous", score, label: `清虚正道 +${score}`, artName: "太清镇世诀", color: "#70ffe6" };
@@ -351,6 +383,11 @@ export function computeCombatStatLedger(g, env = null) {
     rawPassivePct += masteryRes.passiveAtkPct;
     addEntry("endgame_mastery_atk", `诸天道果共鸣 (${masteryRes.activeCount}/${masteryRes.total})`, "mastery", "passive_pct", masteryRes.passiveAtkPct, 0.15, "终局六柱试炼联动常驻", true);
   }
+  const daoAge = getDaoAgeWisdom(gSafe);
+  if (daoAge.atkPct > 0) {
+    rawPassivePct += daoAge.atkPct;
+    addEntry("dao_age_wisdom", `岁时道韵 · ${daoAge.title}`, "dao", "passive_pct", daoAge.atkPct, 0.08, daoAge.desc, true);
+  }
   const cappedPassivePct = softCapPct(rawPassivePct, P.passiveSoftCapKnee, P.passiveSoftCapMax);
   const passiveRatio = rawPassivePct > 0 ? (cappedPassivePct / rawPassivePct) : 1;
   entries.forEach(ent => {
@@ -414,7 +451,7 @@ export function computeCombatStatLedger(g, env = null) {
   const climHaste = (clim && clim.id === "sword_wind") ? P.climates.sword_wind.haste : 0;
   const climCritMult = (clim && clim.id === "thunder_loom") ? P.climates.thunder_loom.critMult : 0;
   const qinglianWindOn = Boolean(refArena && refArena.player && (refArena.player.qinglianWindTimer || 0) > 0);
-  const speedBase = 3.85 * (1 + gt.spd) * (hasLaw(gSafe, "void_haste") ? 1.18 : 1.0) * (1 + tier.spdBonus * 0.30) * climSpdMult * (qinglianWindOn ? 1.18 : 1.0);
+  const speedBase = 3.85 * (1 + gt.spd + (daoAge.spdBonus || 0)) * (hasLaw(gSafe, "void_haste") ? 1.18 : 1.0) * (1 + tier.spdBonus * 0.30) * climSpdMult * (qinglianWindOn ? 1.18 : 1.0);
   const pineCrit = hasDestinyFruit(gSafe, "eternal_pine") ? 0.10 : 0;
   const pineMult = hasDestinyFruit(gSafe, "eternal_pine") ? Math.min(0.32, Math.floor(safeStones / 80) * 0.03) : 0;
   const postureHasteBonus = isHeavyPosture ? -0.14 : 0.14;
@@ -444,7 +481,7 @@ export function computeCombatStatLedger(g, env = null) {
   const finalAtk = Math.max(8, Math.round(baseAtk * (1 + cappedPassivePct) * activeMult));
   const finalMaxMp = maxMpBase + starB.mp;
   const finalCrit = Math.min(P.critCap, critCore + pineCrit + gourdCrit + starB.crit + daoB.critBonus + masteryRes.critBonus);
-  const finalCritMult = Math.min(P.critMultCap, 1.48 + styleSpec.critDmg * 0.75 + starB.critMult + celCritMult + climCritMult + lowHpBoonCritMult + perkCritMult + (schoolB.critMultBonus || 0) + (hasLaw(gSafe, "crit_lotus") ? P.laws.crit_lotus.critMult : 0) + pineMult + ((setB && setB.critMult) || 0));
+  const finalCritMult = Math.min(P.critMultCap, 1.48 + styleSpec.critDmg * 0.75 + starB.critMult + celCritMult + climCritMult + lowHpBoonCritMult + perkCritMult + (daoAge.critDmgBonus || 0) + (schoolB.critMultBonus || 0) + (hasLaw(gSafe, "crit_lotus") ? P.laws.crit_lotus.critMult : 0) + pineMult + ((setB && setB.critMult) || 0));
   const rawAtkHaste = (1 + gt.spd + starB.spd + styleSpec.haste * 0.7 + postureHasteBonus + gourdHaste + climHaste + perkHaste + (qinglianWindOn ? 0.18 : 0) + (petWrathBuffActive ? 0.15 : 0) + (schoolB.hasteBonus || 0) + (refArena && refArena.domain ? 0.24 : 0) + ((refArena && (refArena.reversedDomainTimer || 0) > 0) ? 0.20 : 0) + qimenShengHaste) * companionHasteMult;
   const finalAtkHaste = Math.max(0.70, Math.min(1.85, rawAtkHaste));
   const finalSpeed = speedBase * postureSpdMult * (1 + gourdHaste * 0.7 + starB.spd);
@@ -472,6 +509,7 @@ export function computeCombatStatLedger(g, env = null) {
   if (schoolB.critMultBonus > 0) addEntry("school_crit_mult", `流派 · ${schoolB.name}暴伤`, "school", "crit_mult", schoolB.critMultBonus, P.critMultCap, "御剑专精 +8%", true);
   if (pineMult > 0) addEntry("fruit_pine_mult", "道果 · 万古长青暴伤", "fruit", "crit_mult", pineMult, 0.32, "每 80 灵石 +3%（上限 +32%）", true);
   if (perkCritMult > 0) addEntry("perk_sovereign_mult", "命格 · 轮回剑主暴伤", "perk", "crit_mult", perkCritMult, P.critMultCap, "常驻暴伤 +18%", true);
+  if (daoAge.critDmgBonus > 0) addEntry("dao_age_crit_mult", `岁时道韵 · ${daoAge.title}暴伤`, "dao", "crit_mult", daoAge.critDmgBonus, P.critMultCap, daoAge.desc, true);
 
   if (schoolB.hasteBonus > 0) addEntry("school_haste", `流派 · ${schoolB.name}攻速`, "school", "haste", schoolB.hasteBonus, 1.85, "御剑专精 +10%", true);
   addEntry("posture_haste", isHeavyPosture ? "剑势 · 玄重巨阙攻速" : "剑势 · 青莲疾剑攻速", "posture", "haste", postureHasteBonus, 1.85, isHeavyPosture ? "重剑姿态 -14%" : "疾剑姿态 +14%", true);
@@ -500,6 +538,7 @@ export function computeCombatStatLedger(g, env = null) {
       speed: finalSpeed,
       drMult: Number(drMult.toFixed(4)),
       daoBonuses: daoB,
+      daoAge,
       schoolSpec: schoolB,
       statBreakdown: {
         baseAtk: Math.round(baseAtk),
@@ -533,6 +572,7 @@ export function getCombatStats(g, env = null) {
     atkHaste: t.atkHaste,
     speed: t.speed,
     daoBonuses: t.daoBonuses,
+    daoAge: t.daoAge,
     schoolSpec: t.schoolSpec,
     statBreakdown: t.statBreakdown
   };

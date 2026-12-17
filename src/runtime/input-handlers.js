@@ -40,6 +40,10 @@
     if (typeof V8SanctumTables !== "undefined" && V8SanctumTables.isOpen()) {
       return;
     }
+    // 1c. V9.0 Inner-Vision Destiny Scroll / Chronicle overlay active: block background combat shortcuts
+    if (typeof V9Systems !== "undefined" && V9Systems.isDestinyOpen()) {
+      return;
+    }
 
     // 2. Modal open (MUST run before cutscene so a modal over a cutscene still traps Tab and closes on Escape)
     const bd = document.getElementById("modal-backdrop");
@@ -433,13 +437,20 @@
     for (const [act, cfg] of Object.entries(keybinds)) {
       if (cfg.kb === ev.code) { matchedBind = act; break; }
     }
-    // V8.0 8-Key Streamlined Core + 100% Legacy Key Aliases (`Backquote -> posture`, `Z -> jump`, `X -> finisher`, `C -> soul`, `Y -> stance`)
+    // V9.0 Streamlined Core + Clean Arcana Z/X & Calm Destiny Scroll (`C`)
     if (!matchedBind) {
       if (ev.code === "Backquote") matchedBind = "posture";
-      else if (ev.code === "KeyZ" || ev.code === "ShiftLeft" || ev.code === "ShiftRight") matchedBind = "jump";
-      else if (ev.code === "KeyX") matchedBind = "finisher";
-      else if (ev.code === "KeyC") matchedBind = "soul";
-      else if (ev.code === "KeyY") matchedBind = "stance";
+      else if (ev.code === "ShiftLeft" || ev.code === "ShiftRight") matchedBind = "jump";
+      else if (ev.code === "KeyZ") matchedBind = "arcana1";
+      else if (ev.code === "KeyX") matchedBind = "arcana2";
+      else if (ev.code === "KeyC") {
+        const calmNow = !!(arena && (arena.sanctumMode || !(arena.enemies || []).some(e => e && e.hp > 0 && !e.isTreasure)));
+        if (calmNow && typeof V9Systems !== "undefined") {
+          V9Systems.openDestinyScroll("destiny");
+          return;
+        }
+        matchedBind = "soul";
+      } else if (ev.code === "KeyY") matchedBind = "stance";
     }
     if (matchedBind) {
       if (ev.code === "Space") ev.preventDefault();
@@ -2320,6 +2331,10 @@
         syncV24GenesisDock();
         openComboSequencerModal();
       }
+      return;
+    }
+    if (t.getAttribute("data-action") === "v9-burn-lifespan-combat") {
+      if (typeof V9Systems !== "undefined") V9Systems.triggerLifespanBurn("combat");
       return;
     }
     if (t.getAttribute("data-action") === "open-expedition") {

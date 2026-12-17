@@ -4,7 +4,7 @@
     <div class="boot-veil-card">
       <div class="boot-veil-seal" aria-hidden="true">剑韵</div>
       <div class="boot-veil-title">尘缘问道 · 剑阵万象</div>
-      <div class="boot-veil-sub"><span>实 景 新 生</span><i></i><span>V8.0</span></div>
+      <div class="boot-veil-sub"><span>道 侣 灵 契</span><i></i><span>V9.0</span></div>
       <div class="boot-veil-bar" aria-hidden="true"><span class="boot-veil-bar-fill"></span></div>
       <p class="boot-veil-hint">正在展开 WebGL2 水墨长卷与 218 项国风多帧动画资源（约 28 MB）…</p>
       <p class="boot-veil-note">首次在线加载约需 15–60 秒，画卷就绪后将自动揭幕，请勿关闭页面</p>
@@ -51,7 +51,7 @@
         <svg viewBox="0 0 24 24" class="svg-ico" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
       </button>
     </div>
-    <small class="edition">实景新生　·　V8.0</small>
+    <small class="edition">道侣灵契　·　V9.0</small>
     <div id="title-custom-drawer" class="title-custom-box" role="region" aria-label="新卷道号与命格">
         <div class="origin-head"><strong>落笔定命</strong><button type="button" id="close-origin" aria-label="收起命格">收起 ×</button></div>
         <div class="origin-person">
@@ -438,10 +438,10 @@
       <div id="cd-ult" class="skill-cd-mask"></div>
     </button>
 
-    <button type="button" id="orb-ally" class="skill-orb-btn" data-unlock-rank="1" data-arena-skill="ally" data-tip="故人真身降临 (R)|结识故人或炼气期解封：召唤已结契道侣真身降临战场结成【三才同心剑链】协同御敌！">
-      <img id="orb-img-ally" alt="助阵" />
-      <span class="skill-key-cap" data-bind-cap="ally">R</span>
-      <span class="skill-orb-lbl" id="lbl-ally-count">助阵</span>
+    <button type="button" id="orb-ally" class="skill-orb-btn" data-unlock-rank="1" data-arena-skill="ally" data-tip="随行护道挚友连携 (V)|常态邀战夹击 · 受创/红危瞬按挡刀救场 · 首领破势双人合璧！">
+      <img id="orb-img-ally" alt="护道" />
+      <span class="skill-key-cap" data-bind-cap="ally">V</span>
+      <span class="skill-orb-lbl" id="lbl-ally-count">护道</span>
       <div id="cd-ally" class="skill-cd-mask"></div>
     </button>
 
@@ -466,11 +466,25 @@
       <div id="cd-finisher" class="skill-cd-mask"></div>
     </button>
 
-    <button type="button" id="orb-pet" class="skill-orb-btn" data-unlock-rank="1" data-arena-skill="pet_ult" data-tip="灵宠觉醒神通 (G)|结契灵兽或炼气期解封：催动随行本命灵兽释放全屏本源绝技！">
+    <button type="button" id="orb-pet" class="skill-orb-btn" data-unlock-rank="1" data-arena-skill="pet_ult" data-tip="本命活体灵宠觉醒 (G)|催动随行活体灵宠施展本源神通；平时自动呼应主招、清场衔宝、洞府栖居！">
       <img id="orb-img-pet" alt="灵兽" />
       <span class="skill-key-cap" data-bind-cap="pet">G</span>
       <span class="skill-orb-lbl" id="lbl-pet-orb">灵宠</span>
       <div id="cd-pet" class="skill-cd-mask"></div>
+    </button>
+
+    <button type="button" id="orb-arcana-z" class="skill-orb-btn v9-arcana-orb" data-unlock-rank="2" data-arena-skill="arcana1" data-tip="本命神通槽·壹 (Z)|在内视道躯命盘自由装配高阶大道神通玉牌">
+      <img id="orb-img-arcana-z" alt="神通壹" />
+      <span class="skill-key-cap" data-bind-cap="arcana1">Z</span>
+      <span class="skill-orb-lbl" id="lbl-arcana-z">魂印</span>
+      <div id="cd-arcana-z" class="skill-cd-mask"></div>
+    </button>
+
+    <button type="button" id="orb-arcana-x" class="skill-orb-btn v9-arcana-orb" data-unlock-rank="2" data-arena-skill="arcana2" data-tip="本命神通槽·贰 (X)|在内视道躯命盘自由装配高阶大道神通玉牌">
+      <img id="orb-img-arcana-x" alt="神通贰" />
+      <span class="skill-key-cap" data-bind-cap="arcana2">X</span>
+      <span class="skill-orb-lbl" id="lbl-arcana-x">奥义</span>
+      <div id="cd-arcana-x" class="skill-cd-mask"></div>
     </button>
 
     <button type="button" id="orb-meditate" class="skill-orb-btn" data-unlock-rank="0" data-arena-skill="meditate" data-tip="周天吐纳 · 满修渡劫 (B)|盘膝悬浮引天地灵气入体（每 3 秒耗 1 月寿元）：安全区（洞府/清场）全屏吸纳掉落（战中仅近身 200px 拾取）、积攒渡劫修为；修为圆满后按 B 引动天劫破境！">
@@ -489,37 +503,33 @@
       <span class="skill-orb-lbl" id="lbl-pill-count">葫5/5</span>
     </button>
   </div>
+  <button type="button" id="v9-burn-lifespan-cue" data-action="v9-burn-lifespan-combat">燃寿三载 · 绝境逆命剑</button>
 
   <!-- RIGHT-EDGE COLLAPSIBLE DRAWER BUTTONS -->
   <nav id="bottom-nav" aria-label="修行卷宗导航">
-    <button type="button" id="nav-btn-cultivate" class="nav-tab-btn" data-tab="cultivate" data-tip="命盘神通|切换流派、灵兽与已悟神通">
+    <button type="button" id="nav-btn-cultivate" class="nav-tab-btn" data-tab="cultivate" data-tip="内视道躯命盘 (C)|配置剑诀、护道挚友、本命灵宠与神通双槽">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-      <span class="sr-only">🧘 </span>
-      <span class="nav-tab-text"><strong><span class="sr-only">洞府</span>修行</strong><small class="sr-only">吐纳 · 功法 · 破境</small></span>
+      <span class="nav-tab-text"><strong>命盘</strong><small class="sr-only">剑心 · 神通 · 道韵</small></span>
       <span id="badge-cultivate" class="nav-badge-dot" style="display:none;">!</span>
     </button>
-    <button type="button" id="nav-btn-story" class="nav-tab-btn" data-tab="story" data-tip="故人盟契|结交沈清禾、裴照、陆玄松、砚尘">
+    <button type="button" id="nav-btn-story" class="nav-tab-btn" data-tab="story" data-tip="尘缘生平长卷|阅览今世编年履历、实时五维判词与故人尺素书信">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg>
-      <span class="sr-only">📜 </span>
-      <span class="nav-tab-text"><strong><span class="sr-only">红尘</span>故人</strong><small class="sr-only">结缘 · 羁绊 · 问心</small></span>
+      <span class="nav-tab-text"><strong>生平</strong><small class="sr-only">编年 · 判词 · 尺素</small></span>
       <span id="badge-story" class="nav-badge-dot" style="display:none;">1</span>
     </button>
-    <button type="button" id="nav-btn-explore" class="nav-tab-btn" data-tab="explore" data-tip="五大道场|传送青岚石坪、青云仙台、照影莲台、锁妖内坛与登仙台">
+    <button type="button" id="nav-btn-explore" class="nav-tab-btn" data-tab="explore" data-tip="九州山海舆图 (M)|选择五大道场、镇妖古塔或返回听雨洞府">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19l6-11 4.5 7L17 9l4 10H3z"/></svg>
-      <span class="sr-only">⛰️ </span>
-      <span class="nav-tab-text"><strong><span class="sr-only">九州</span>历练</strong><small class="sr-only">秘境 · 讨伐 · 委托</small></span>
+      <span class="nav-tab-text"><strong>舆图</strong><small class="sr-only">秘境 · 试炼 · 洞府</small></span>
       <span id="badge-explore" class="nav-badge-dot" style="display:none;">!</span>
     </button>
-    <button type="button" id="nav-btn-alchemy" class="nav-tab-btn" data-tab="alchemy" data-tip="丹鼎神兵|炼制灵丹、铸造法宝与切玉">
+    <button type="button" id="nav-btn-alchemy" class="nav-tab-btn" data-tab="alchemy" data-tip="丹鼎百工">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10h10l-1 8a4 4 0 0 1-8 0L7 10z"/><path d="M5 20h14"/></svg>
-      <span class="sr-only">🔥 </span>
-      <span class="nav-tab-text"><strong><span class="sr-only">丹器</span>百工</strong><small class="sr-only">控火炼丹 · 法宝 · 坊市</small></span>
+      <span class="nav-tab-text"><strong>百工</strong></span>
       <span id="badge-alchemy" class="nav-badge-dot" style="display:none;">!</span>
     </button>
-    <button type="button" id="nav-btn-bag" class="nav-tab-btn" data-tab="bag" data-tip="乾坤道果|查看灵物与五维道果总评">
+    <button type="button" id="nav-btn-bag" class="nav-tab-btn" data-tab="bag" data-tip="储物行囊|整理神兵仙装、随身灵丹与待安置战利品">
       <svg class="svg-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 8h12l1.5 9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3L6 8z"/></svg>
-      <span class="sr-only">🎒 </span>
-      <span class="nav-tab-text"><strong><span class="sr-only">行囊</span>生平</strong><small class="sr-only">灵物 · 纪事 · 道果</small></span>
+      <span class="nav-tab-text"><strong>行囊</strong><small class="sr-only">仙装 · 灵丹 · 战获</small></span>
     </button>
   </nav>
 

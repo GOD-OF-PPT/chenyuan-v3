@@ -47,6 +47,9 @@
       const psTier = typeof getRunBoonTier === "function" ? getRunBoonTier("posture_shatter") : 1;
       postureDmg = Math.round(postureDmg * (psTier >= 2 ? 1.75 : P.runBoons.posture_shatter.postureMult));
     }
+    if (st && st.daoAge && st.daoAge.postureMult && st.daoAge.postureMult !== 1) {
+      postureDmg = Math.round(postureDmg * st.daoAge.postureMult);
+    }
 
     // V17 Inner Demon Parry Stance (`心魔识破架势`: deflects light spam unless broken by Heavy Posture / Switch-Slash!)
     if (e.isInnerDemon && (e.demonParryTimer || 0) > 0) {
@@ -1101,6 +1104,7 @@
     if (p.comboWindow > 0) p.comboWindow = Math.max(0, p.comboWindow - dt);
     if (p.ultCd > 0) p.ultCd = Math.max(0, p.ultCd - dt);
     if (p.allyCd > 0) p.allyCd = Math.max(0, p.allyCd - dt);
+    if (arena.dualFinisherCd > 0) arena.dualFinisherCd = Math.max(0, arena.dualFinisherCd - dt);
     if (p.jumpCd > 0) p.jumpCd = Math.max(0, p.jumpCd - dt);
     if (p.blinkCd > 0) p.blinkCd = Math.max(0, p.blinkCd - dt);
     if (p.guardShieldCd > 0) p.guardShieldCd = Math.max(0, p.guardShieldCd - dt);
@@ -1703,59 +1707,9 @@
       });
     }
 
-    if (!dojoIdle && game.pet.id && arena.enemies.length > 0) {
-      petAssistTimer -= dt;
-      if (petAssistTimer <= 0) {
-        petAssistTimer = (hasLaw(game, "beast_soul") ? 2.2 : 3.2) * (hasPetSkill(game, "swift_bond") ? 0.75 : 1.0);
-        const sp = SPIRIT_PETS[game.pet.id];
-        let tgt = null, bestPetDist = Infinity;
-        for (const e of arena.enemies) {
-          if (e.hp <= 0) continue;
-          const d = Math.hypot(e.x - p.x, e.y - p.y);
-          if (d < bestPetDist) { bestPetDist = d; tgt = e; }
-        }
-        const furyOn = hasPetSkill(game, "fury_fang");
-        const petScale = (1 + (game.pet.level - 1) * 0.22) * (furyOn ? 1.35 : 1.0);
-        const posMult = furyOn ? 1.5 : 1.0;
-        const prevPetB = arena.currentDmgBucket;
-        arena.currentDmgBucket = "ally_pet";
-        if (sp && sp.id === "fox" && tgt) {
-          const ang = Math.atan2(tgt.y - p.y, tgt.x - p.x);
-          arena.projectiles.push({
-            friendly: true, kind: "fireball", x: p.x - p.facing * 28, y: p.y - 16,
-            vx: Math.cos(ang) * 10.8, vy: Math.sin(ang) * 10.8, ang, r: 20,
-            dmg: Math.round(st.atk * 0.48 * petScale), postureDmg: Math.round(6 * posMult), knock: 3.0, addMark: 1, life: 0.9, pierced: new Set(), color: "#ff8a65", dmgBucket: "ally_pet"
-          });
-        } else if (sp && sp.id === "turtle") {
-          game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.03 * petScale));
-          p.shieldHp = Math.min(Math.round(st.maxHp * 0.65), (p.shieldHp || 0) + Math.round(st.maxHp * 0.03 * petScale));
-        } else if (sp && sp.id === "sword_spirit" && tgt) {
-          const ang = Math.atan2(tgt.y - p.y, tgt.x - p.x);
-          game.mp = Math.min(st.maxMp, (game.mp || 0) + 5);
-          arena.projectiles.push({
-            friendly: true, kind: "twin_x", x: p.x - p.facing * 24, y: p.y - 18,
-            vx: Math.cos(ang) * 15.0, vy: Math.sin(ang) * 15.0, ang, r: 52,
-            dmg: Math.round(st.atk * 0.55 * petScale), postureDmg: Math.round(8 * posMult), knock: 3.5, addMark: 1, life: 0.55, pierced: new Set(), color: "#ffe28a", dmgBucket: "ally_pet"
-          });
-        } else if (tgt) {
-          arena.lightnings.push({ x1: p.x, y1: p.y - 40, x2: tgt.x, y2: tgt.y, t: 0, color: "#c792ff" });
-          damageEnemy(tgt, Math.round(st.atk * 0.55 * petScale), false, Math.round(8 * posMult), 0, 2.5, false);
-        }
-        if (hasPetSkill(game, "spirit_ward")) {
-          p.shieldHp = Math.min(Math.round(st.maxHp * 0.65), (p.shieldHp || 0) + Math.round(st.maxHp * 0.03));
-          game.mp = Math.min(st.maxMp, (game.mp || 0) + 4);
-        }
-        if (hasPetSkill(game, "soul_siphon")) {
-          game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.04));
-          game.mp = Math.min(st.maxMp, (game.mp || 0) + 8);
-        }
-        if (hasPetSkill(game, "twin_resonance") && tgt && tgt.hp > 0) {
-          tgt.swordMarks = Math.min(6, (tgt.swordMarks || 0) + 1);
-          arena.lightnings.push({ x1: p.x - p.facing * 20, y1: p.y - 26, x2: tgt.x, y2: tgt.y, t: 0, color: "#80ecff" });
-          damageEnemy(tgt, Math.max(4, Math.round(st.atk * 0.36 * petScale)), false, Math.round(6 * posMult), 0, 2.0, false);
-        }
-        arena.currentDmgBucket = prevPetB;
-      }
+    // V9.0 Living Multi-Frame Pet Actor (smooth follow, master-action synergy, post-combat loot-fetch & Sanctum habitat)
+    if (typeof V9Systems !== "undefined" && typeof V9Systems.stepPetActor === "function") {
+      V9Systems.stepPetActor(dt, w, h, dojoIdle);
     }
 
     if (!dojoIdle && hasLaw(game, "thunder_body") && arena.enemies.length > 0) {
@@ -3032,6 +2986,9 @@
       pr.badge = "奇遇已阅";
       Sound.fanfare();
       openEncounterModal();
+    } else if (pr.kind === "past_life_sword_stele") {
+      if (!guardNotInTribulation("前世遗剑碑")) return false;
+      if (typeof V9Systems !== "undefined") V9Systems.openPastLifeSteleModal(pr);
     } else if (pr.kind === "search_cache") {
       if (!guardNotInTribulation("战后藏匣")) return false;
       pr.used = true;
@@ -3583,6 +3540,7 @@
       playerAction.interrupt("stagger");
     }
     setPlayerAnimState("hit", (opts && opts.isHeavy) ? 0.28 : 0.20, { recoilDir: -p.facing });
+    if (typeof V9Systems !== "undefined") V9Systems.onHeroCombatEvent("player_hurt");
     updateHud();
   }
 
@@ -3615,6 +3573,14 @@
       addFloat("参透《惊鸿剑诀》· 飞剑+1 且获惊鸿剑！", arena.player.x, arena.player.y - 54, "#f8e3ac", 20, true);
     }
     Sound.fanfare();
+    if (typeof V9Systems !== "undefined") {
+      V9Systems.recordChronicle(
+        "prologue_rescue",
+        "破庙雨夜 · 拔剑护沈清禾",
+        choice === "help" ? "义不受报，以清霜剑荡平雾隐妖狼，与沈清禾初结尘缘。" : "雨夜定约，斩狼取酬，踏上冷峻修仙路。",
+        { kind: "bond" }
+      );
+    }
     // V6.5 Departure Overhaul: NEVER spawn portal_act1_wilderness / portal_sanctum_prep entities on the battlefield!
     // Record minimal prologue progress and surface 「回洞府 / 追击狼王」 cleanly inside the single bottom departure bar.
     game.prologueStage = "await_depart";

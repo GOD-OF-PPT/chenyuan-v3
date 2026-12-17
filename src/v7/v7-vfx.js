@@ -367,6 +367,7 @@ const V7Vfx = (() => {
       gold:    [1.00, 0.86, 0.44],
       frost:   [0.52, 0.92, 1.00],
       thunder: [0.80, 0.58, 1.00],
+      crimson: [0.98, 0.36, 0.44],
       jade:    [0.42, 0.95, 0.86]
     };
     const [cr, cg, cb] = tintColors[swordTint] || tintColors.jade;

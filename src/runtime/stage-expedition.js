@@ -593,6 +593,7 @@
   function enterSanctumHub(opts = {}) {
     if (!game) return;
     if (typeof V8SanctumTables !== "undefined") { V8SanctumTables.close(); V8SanctumTables.closeCompanionStrip(); }
+    if (typeof V9Systems !== "undefined") V9Systems.closeDestinyScroll();
     const wasAlreadyRest = Boolean(arena.sanctumMode && arena.sanctumScene === "rest" && !arena.sectDefense?.active);
     const wasPractice = isPracticeModeActive();
     if (arena.dojoFormalGearSnapshot && typeof restoreDojoTrialLoadout === "function") {
@@ -716,6 +717,8 @@
 
   function initArenaStage(stageIdx, towerMode = false, opts = {}) {
     if (typeof V8SanctumTables !== "undefined") { V8SanctumTables.close(); V8SanctumTables.closeCompanionStrip(); }
+    if (typeof V9Systems !== "undefined") V9Systems.closeDestinyScroll();
+    arena.burnedLifespanThisRun = false;
     const wasPractice = isPracticeModeActive();
     const wasSanctum = !!arena.sanctumMode;
     if (!wasPractice) {
@@ -1846,6 +1849,14 @@
         game.stageStars[stageIdx] = bestStars;
       }
       advanceLifespanMonths(6, "stage_clear", { silentToast: true });
+      if (!vanguard && typeof V9Systems !== "undefined") {
+        V9Systems.recordChronicle(
+          `boss_clear_${stageIdx}`,
+          `剑斩【${act.bossName}】`,
+          `于【${(STAGES[stageIdx] && STAGES[stageIdx].name) || "秘境"}】破除首领威压（${starStr}），名动九州。`,
+          { kind: "boss" }
+        );
+      }
       if (Array.isArray(game.journal)) {
         game.journal.unshift(vanguard
           ? `【第五卷 · 元神试剑】击退天门道影先遣（${starStr}）`

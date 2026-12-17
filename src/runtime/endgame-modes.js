@@ -566,6 +566,9 @@
 
   function triggerTagTeamSwitch(forcedCharId = null) {
     if (!game) return false;
+    if (!(arena.coop2P && arena.coop2P.active) && typeof V9Systems !== "undefined") {
+      return V9Systems.triggerEscortAssist();
+    }
     if (!guardEcosystemAccess("tag_team")) return false;
     if ((arena.tagSwitchCd || 0) > 0) {
       showToast(`同心换人调息中 (${arena.tagSwitchCd.toFixed(1)}s)`);

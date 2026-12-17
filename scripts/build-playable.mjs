@@ -58,7 +58,14 @@ const PROTECTED_RGBA_KEYS_REQUIRED = [
   "v7_crane_flight",
   "v7_carp_swim",
   "v8_weapons_sheet",
-  "v8_fg_canopy_sheet"
+  "v8_fg_canopy_sheet",
+  "v9_lu_anim",
+  "v9_yan_anim",
+  "v9_pet_fox_anim",
+  "v9_pet_turtle_anim",
+  "v9_pet_roc_anim",
+  "v9_pet_sword_anim",
+  "v9_mounts_sheet"
 ];
 
 /**
@@ -107,6 +114,7 @@ export const RUNTIME_MODULE_ORDER = [
   "src/runtime/sanctum-craft-stage.js",
   "src/runtime/sanctum-workbenches.js",
   "src/runtime/sanctum-diegetic-tables.js",
+  "src/runtime/v9-companion-pet-chronicle.js",
   "src/runtime/stage-expedition.js",
   "src/runtime/combat-skills.js",
   "src/runtime/combat-step.js",
@@ -416,7 +424,7 @@ export function assemblePlayableHtml(options = {}) {
     ? options.repoRoot
     : REPO_ROOT;
   const template = readUtf8Strict(TEMPLATE_REL, repoRoot);
-  const css = [STYLE_REL, "src/styles/ink.css", "src/styles/campaign.css", "src/styles/moon.css", "src/styles/v6-sanctum-battle.css", "src/styles/v7-combat-hud.css", "src/styles/v8-diegetic-sanctum.css"].map(p => stripTrailingNewline(readUtf8Strict(p, repoRoot))).join("\n");
+  const css = [STYLE_REL, "src/styles/ink.css", "src/styles/campaign.css", "src/styles/moon.css", "src/styles/v6-sanctum-battle.css", "src/styles/v7-combat-hud.css", "src/styles/v8-diegetic-sanctum.css", "src/styles/v9-destiny-chronicle.css"].map(p => stripTrailingNewline(readUtf8Strict(p, repoRoot))).join("\n");
   const body = stripTrailingNewline(readUtf8Strict(BODY_REL, repoRoot));
 
   if (/<\/style/i.test(css)) {

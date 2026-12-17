@@ -38,7 +38,14 @@
     "world_prop_vanguard_banner",
     "world_prop_treasure_spirit",
     "v8_weapons_sheet",
-    "v8_fg_canopy_sheet"
+    "v8_fg_canopy_sheet",
+    "v9_lu_anim",
+    "v9_yan_anim",
+    "v9_pet_fox_anim",
+    "v9_pet_turtle_anim",
+    "v9_pet_roc_anim",
+    "v9_pet_sword_anim",
+    "v9_mounts_sheet"
   ],
   "assets": [
     {
@@ -460,6 +467,55 @@
       "mime": "image/webp",
       "bytes": 33380,
       "sha256": "467440d8f7566af598c51e409eb15c6bfbbf135a3828eb52549d969cb25d1d2b"
+    },
+    {
+      "key": "v9_lu_anim",
+      "file": "src/assets/actors/v9_lu_anim.webp",
+      "mime": "image/webp",
+      "bytes": 118836,
+      "sha256": "d8f3837bfd6bc8914021dfb3caa33445a8feca963353f0be1f0397eaabb4e87e"
+    },
+    {
+      "key": "v9_mounts_sheet",
+      "file": "src/assets/actors/v9_mounts_sheet.webp",
+      "mime": "image/webp",
+      "bytes": 115744,
+      "sha256": "81ee09b44c71daccbdbe8a3942e112f7f91c8c698259e3862b20edec3ddeceb7"
+    },
+    {
+      "key": "v9_pet_fox_anim",
+      "file": "src/assets/actors/v9_pet_fox_anim.webp",
+      "mime": "image/webp",
+      "bytes": 61040,
+      "sha256": "b1e88440f0ab3486c20dfcb6cf3d7fe79f6debcd65936ec30f6fc02a32530e9f"
+    },
+    {
+      "key": "v9_pet_roc_anim",
+      "file": "src/assets/actors/v9_pet_roc_anim.webp",
+      "mime": "image/webp",
+      "bytes": 73990,
+      "sha256": "7350437af105056e1dd6ec756620d596e99d6af2d85d33f0aee2a70ab07c29eb"
+    },
+    {
+      "key": "v9_pet_sword_anim",
+      "file": "src/assets/actors/v9_pet_sword_anim.webp",
+      "mime": "image/webp",
+      "bytes": 68164,
+      "sha256": "6ca591750279e5744feb13fa9dbecc45c4c4bc87f6890c5f92be62aa081bcadf"
+    },
+    {
+      "key": "v9_pet_turtle_anim",
+      "file": "src/assets/actors/v9_pet_turtle_anim.webp",
+      "mime": "image/webp",
+      "bytes": 75482,
+      "sha256": "f6c82004d8b5e89701b1f4c72a7de22a4c03518fa3a196bab2f61915b22f79e1"
+    },
+    {
+      "key": "v9_yan_anim",
+      "file": "src/assets/actors/v9_yan_anim.webp",
+      "mime": "image/webp",
+      "bytes": 126766,
+      "sha256": "2e5ead686cd2aee52ef2a69bef4f11ab45d82d7230d3c98a23f34709cd8977b9"
     },
     {
       "key": "weapon_arsenal_trio",

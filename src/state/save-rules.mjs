@@ -30,7 +30,27 @@ export function createDefaultMetaState() {
     unlockedEndings: [],
     karmaAscensions: { righteous: 0, neutral: 0, demonic: 0 },
     bingjieCount: 0,
-    hallOfLives: []
+    hallOfLives: [],
+    pastLifeRelic: null
+  };
+}
+
+export function sanitizePastLifeRelic(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rawKarma = safeText(raw.karmaMode, "neutral");
+  const safeKarma = ["righteous", "demonic", "neutral"].includes(rawKarma) ? rawKarma : "neutral";
+  const swordName = safeText(raw.swordName, "").slice(0, 32);
+  const daoName = safeText(raw.daoName, "前世道友").slice(0, 24);
+  if (!swordName && !daoName) return null;
+  return {
+    lifeNum: Math.max(1, Math.floor(num(raw.lifeNum, 1))),
+    daoName: daoName || "前世道友",
+    epithet: safeText(raw.epithet, "太虚孤剑").slice(0, 32),
+    swordName: swordName || "青霜遗剑",
+    swordAffix: safeText(raw.swordAffix, "").slice(0, 28),
+    karmaMode: safeKarma,
+    quote: safeText(raw.quote, "").slice(0, 96),
+    recordedAt: Math.max(0, num(raw.recordedAt, 0))
   };
 }
 
@@ -57,6 +77,9 @@ export function sanitizeHallEntry(entry) {
     perkId: safeText(entry.perkId, "sword_bone") || "sword_bone",
     calamityTier: Math.max(0, Math.floor(num(entry.calamityTier, 0))),
     swordAura: typeof entry.swordAura === "string" ? entry.swordAura : "azure_jade",
+    pastSwordName: safeText(entry.pastSwordName, "").slice(0, 32),
+    pastSwordAffix: safeText(entry.pastSwordAffix, "").slice(0, 28),
+    pastQuote: safeText(entry.pastQuote, "").slice(0, 96),
     recordedAt: Math.max(0, num(entry.recordedAt, 0))
   };
 }
@@ -151,7 +174,13 @@ export function mergeMetaStates(local, remote) {
     unlockedEndings: strUnion(a.unlockedEndings, b.unlockedEndings),
     karmaAscensions,
     bingjieCount: Math.floor(numMax("bingjieCount")),
-    hallOfLives
+    hallOfLives,
+    pastLifeRelic: (() => {
+      const rA = sanitizePastLifeRelic(a.pastLifeRelic);
+      const rB = sanitizePastLifeRelic(b.pastLifeRelic);
+      if (rA && rB) return (rB.recordedAt || 0) >= (rA.recordedAt || 0) ? rB : rA;
+      return rA || rB || null;
+    })()
   };
 }
 

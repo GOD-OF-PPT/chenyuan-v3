@@ -425,6 +425,7 @@
           addDecal(zone.endX, zone.endY + 14, angle, 58, "spider_crack");
           arena.lotusVortexes.push({x:zone.endX, y:zone.endY, r:zone.width, life:0.55, maxLife:0.55,
             rot:angle, tickCd:0.16, dmg:Math.round(st.atk * 1.25 * shatter * heroPower)});
+          if (typeof V9Systems !== "undefined") V9Systems.onHeroCombatEvent("heavy_finisher", zone.foes[0] || target || null);
         }
       }
 
@@ -994,6 +995,7 @@
     }
     if (total > 0) {
       if (!isPracticeModeActive() && !isSanctumDojoActive()) unlockAchievement("ach_combo");
+      if (typeof V9Systems !== "undefined") V9Systems.onHeroCombatEvent("detonate", marked[0] || target || null);
       Sound.clang(0.95, 0.15);
       Sound.drum(0.18);
       registerStyleAction("爆印", Math.min(100, 40 + total * 8));
@@ -1229,6 +1231,7 @@
       const px = foe ? (startX + foe.x) * 0.5 : stop.x;
       const py = foe ? (startY + foe.y) * 0.5 - 18 : stop.y - 14;
       bladeShow.emit("parry", { x: px, y: py, angle, endX: stop.x, endY: stop.y });
+      if (typeof V9Systems !== "undefined") V9Systems.onHeroCombatEvent("parry", foe || null);
     } else if (perfectDodge) {
       bladeShow.emit("slow", { x: startX, y: startY, angle, endX: stop.x, endY: stop.y });
     } else {
@@ -1497,6 +1500,9 @@
   }
 
   function summonAllyCoop() {
+    if (typeof V9Systems !== "undefined" && typeof V9Systems.triggerEscortAssist === "function") {
+      return V9Systems.triggerEscortAssist();
+    }
     if (!game || arena.player.allyCd > 0) return;
     if (!guardActionRealm("ally")) return;
     if (!consumePlayerMp(20, "故人助阵")) return;
@@ -1568,8 +1574,9 @@
     if (!game) return;
     if (!guardActionRealm("pet")) return;
     if (!game.pet || !game.pet.id || !SPIRIT_PETS[game.pet.id]) {
-      toggleDrawer("cultivate");
-      showToast("请在【修行 → 本命灵兽】中缔结随行灵宠！");
+      if (typeof V9Systems !== "undefined") V9Systems.openDestinyScroll("destiny");
+      else toggleDrawer("cultivate");
+      showToast("请在【内视命盘 → 本命灵宠】中缔结随行灵兽！");
       return;
     }
     if ((arena.petUltCd || 0) > 0) return;
@@ -1577,6 +1584,14 @@
     const sp = SPIRIT_PETS[game.pet.id];
     const p = arena.player;
     const st = getCombatStats(game);
+    const pa = (typeof V9Systems !== "undefined" && typeof V9Systems.ensurePetActor === "function") ? V9Systems.ensurePetActor() : null;
+    if (pa) {
+      pa.animState = "attack";
+      pa.actionTimer = 0.85;
+      pa.dharmaBoost = 1.4;
+    }
+    const ox = pa ? pa.x : p.x;
+    const oy = pa ? pa.y : p.y;
     const swiftOn = hasPetSkill(game, "swift_bond");
     const furyOn = hasPetSkill(game, "fury_fang");
     const wrathOn = hasPetSkill(game, "celestial_wrath");
@@ -1585,7 +1600,8 @@
     const lvScale = (1 + ((game.pet.level || 1) - 1) * 0.20) * (furyOn ? 1.35 : 1.0) * (wrathOn ? 1.55 : 1.0);
     const posMult = furyOn ? 1.5 : 1.0;
     const forceCrit = wrathOn;
-    arena.petUltCd = Math.max(6.0, (hasLaw(game, "beast_soul") ? 11.0 : 15.5) - (swiftOn ? 2.5 : 0));
+    const daoCdMult = (st && st.daoAge && st.daoAge.cdMult) ? st.daoAge.cdMult : 1.0;
+    arena.petUltCd = Math.max(5.5, ((hasLaw(game, "beast_soul") ? 11.0 : 15.5) - (swiftOn ? 2.5 : 0)) * daoCdMult);
     arena.camZoom = Math.max(arena.camZoom || 1, 1.055);
     arena.shake = Math.max(arena.shake || 0, 10);
     Sound.fanfare();
@@ -1597,37 +1613,39 @@
     arena.currentDmgBucket = "ally_pet";
 
     if (sp.id === "fox") {
-      addFloat("🦊 青丘火狐 · 九尾焚天火莲！", p.x, p.y - 64, "#ff9f68", 21, true);
+      addFloat("青丘火狐 · 九尾焚天火莲", ox, oy - 56, "#ff9f68", 21, true);
       for (let i = 0; i < 8; i++) {
         const a = (i * Math.PI * 2) / 8;
         arena.projectiles.push({
-          friendly: true, kind: "crescent", x: p.x, y: p.y,
+          friendly: true, kind: "crescent", x: ox, y: oy - 8,
           vx: Math.cos(a) * 12.5, vy: Math.sin(a) * 8.5, ang: a, r: 54,
           dmg: Math.round(st.atk * 1.25 * lvScale), postureDmg: Math.round(16 * posMult), knock: 6, addMark: 2, life: 0.68,
           forceCrit, pierced: new Set(), color: "#ff8a5b", dmgBucket: "ally_pet"
         });
       }
     } else if (sp.id === "turtle") {
-      addFloat("🐢 玄水灵龟 · 玄武不动金钟！", p.x, p.y - 64, "#70ffe6", 21, true);
+      addFloat("玄水灵龟 · 玄武不动金钟", ox, oy - 56, "#70ffe6", 21, true);
       game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.28));
       p.shieldHp = Math.min(Math.round(st.maxHp * 0.55), (p.shieldHp || 0) + Math.round(st.maxHp * 0.26 * lvScale));
       p.invuln = Math.max(p.invuln, 1.3);
-      addRipple(p.x, p.y + 20, 190, "#70ffe6");
+      addRipple(ox, oy + 16, 195, "#70ffe6");
       arena.enemies.slice().forEach(e => {
         e.chillTimer = 4.0;
-        damageEnemy(e, Math.round(st.atk * 1.35 * lvScale), forceCrit, Math.round(24 * posMult), Math.atan2(e.y - p.y, e.x - p.x), 10, true);
+        damageEnemy(e, Math.round(st.atk * 1.35 * lvScale), forceCrit, Math.round(24 * posMult), Math.atan2(e.y - oy, e.x - ox), 10, true);
       });
     } else if (sp.id === "sword_spirit") {
-      addFloat("🗡 太虚剑灵 · 百剑归元斩！", p.x, p.y - 64, "#ffe28a", 21, true);
+      addFloat("太虚剑灵 · 百剑归元斩", ox, oy - 56, "#ffe28a", 21, true);
       game.mp = Math.min(st.maxMp, (game.mp || 0) + Math.round(st.maxMp * 0.45));
       p.recallCd = 0;
+      addRipple(ox, oy + 12, 160, "#ffe28a");
       arena.enemies.slice().forEach(e => {
         e.swordMarks = 6;
         arena.skyBolts.push({ x: e.x, y: e.y, t: 0, color: "#ffe28a" });
         damageEnemy(e, Math.round(st.atk * 1.75 * lvScale), forceCrit, Math.round(32 * posMult), 0, 6, true);
       });
     } else {
-      addFloat("🦅 九霄雷鹏 · 万雷劫狱破！", p.x, p.y - 64, "#d69eff", 21, true);
+      addFloat("九霄雷鹏 · 万雷劫狱破", ox, oy - 56, "#d69eff", 21, true);
+      addRipple(ox, oy + 12, 170, "#d69eff");
       arena.enemies.slice().forEach(e => {
         arena.skyBolts.push({ x: e.x, y: e.y, t: 0, color: "#d69eff" });
         e.swordMarks = Math.min(6, (e.swordMarks || 0) + 3);
@@ -1645,18 +1663,18 @@
           damageEnemy(tgt, Math.round(st.atk * 0.65 * lvScale), forceCrit, Math.round(14 * posMult), 0, 4, true);
         }
       }
-      addFloat("🐾 双灵连击 · 双雷追击！", p.x, p.y - 84, "#80ecff", 16, true);
+      addFloat("双灵连击 · 双雷追击", ox, oy - 78, "#80ecff", 16, true);
     }
     arena.currentDmgBucket = prevPetBucket;
     if (siphonOn) {
       game.hp = Math.min(st.maxHp, game.hp + Math.round(st.maxHp * 0.25));
       game.mp = Math.min(st.maxMp, (game.mp || 0) + 30);
       p.invuln = Math.max(p.invuln, 1.2);
-      addFloat("🐾 返璞归元 · 血+25% 灵+30 · 无敌1.2s！", p.x, p.y - 90, "#70ffe6", 16, true);
+      addFloat("返璞归元 · 血+25% 灵+30", p.x, p.y - 84, "#70ffe6", 16, true);
     }
     if (wrathOn) {
       p.petBuffTimer = 6.0;
-      addFloat("🐾 兽魂沸腾 · 攻+16% 速+15% (6s)！", p.x, p.y - 96, "#ffd166", 17, true);
+      addFloat("兽魂沸腾 · 攻+16% 速+15%", p.x, p.y - 92, "#ffd166", 17, true);
     }
     updateHud();
   }
@@ -2276,6 +2294,14 @@
       showToast(`逆天强渡 · ${qualityLabel} · 获 ${bonusStones} 灵石`);
     }
     refreshMarketStock();
+    if (typeof V9Systems !== "undefined") {
+      V9Systems.recordChronicle(
+        `realm_${game.realm}`,
+        `渡劫破境 · 证道【${newR ? newR.name : game.realm}期】`,
+        `引九霄紫霄雷劫淬炼道躯（${qualityLabel}），寿元与大道神通齐跃新境。`,
+        { kind: "realm" }
+      );
+    }
 
     const st = getCombatStats(game);
     game.hp = st.maxHp; game.mp = st.maxMp;

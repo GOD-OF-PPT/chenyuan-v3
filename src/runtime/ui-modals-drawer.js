@@ -580,6 +580,9 @@
     renderOnboardingCoach();
     updateNavNotificationBadges();
     syncPendingRewardsBadge();
+    if (typeof V9Systems !== "undefined" && typeof V9Systems.syncV9HudOrbs === "function") {
+      V9Systems.syncV9HudOrbs();
+    }
   }
 
   function syncProgressiveSkillVisibility(animateNew = false) {
@@ -1235,6 +1238,34 @@
     }
     const tipEl = document.getElementById("ling-tooltip");
     if (tipEl) tipEl.style.display = "none";
+
+    // V9.0 Retirement of legacy V5 `#jade-panel` SaaS admin drawer:
+    // Route directly to Guofeng Inner-Vision Destiny Scroll, Live Life Chronicle, Unified Satchel, World Map, or Sanctum Craft Table!
+    if (typeof V9Systems !== "undefined") {
+      if (tab === "cultivate") {
+        if (V9Systems.isDestinyOpen()) V9Systems.closeDestinyScroll();
+        else V9Systems.openDestinyScroll("destiny");
+        return;
+      }
+      if (tab === "story") {
+        V9Systems.openDestinyScroll("chronicle");
+        return;
+      }
+      if (tab === "bag") {
+        V9Systems.closeDestinyScroll();
+        if (typeof openUnifiedLootTriageModal === "function") { openUnifiedLootTriageModal("bag"); return; }
+      }
+      if (tab === "explore") {
+        V9Systems.closeDestinyScroll();
+        if (typeof openWorldMapModal === "function") { openWorldMapModal(); return; }
+      }
+      if (tab === "alchemy") {
+        V9Systems.closeDestinyScroll();
+        if (arena && arena.sanctumMode && typeof V8SanctumTables !== "undefined") { V8SanctumTables.open("alchemy"); return; }
+        if (typeof openUnifiedLootTriageModal === "function") { openUnifiedLootTriageModal("pills"); return; }
+      }
+    }
+
     if (drawerOpen && currentTab === tab) { closeDrawer(); return; }
     if (activeMatSourceJump && !activeMatSourceJump.inModal) activeMatSourceJump = null;
     if (typeof stopHoldProgression === "function") stopHoldProgression("ui_closed");

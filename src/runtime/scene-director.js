@@ -35,7 +35,7 @@
     "sanctum_scripture_stand", "sanctum_sandtable",
     "sanctum_weapon_rack", "sanctum_banner_stand", "sanctum_pet_perch",
     "field_merchant_stall", "field_traveler_altar", "shrine_relic_table",
-    "search_cache", "shen_rescue_talk"
+    "search_cache", "shen_rescue_talk", "past_life_sword_stele"
   ]);
 
   let sanctumGuideOpen = false;

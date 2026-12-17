@@ -174,6 +174,21 @@ for (const key of v80AssetKeys) {
     license: "Project artwork, no separate public licence",
   };
 }
+const v90AssetKeys = [
+  "v9_lu_anim",
+  "v9_yan_anim",
+  "v9_pet_fox_anim",
+  "v9_pet_turtle_anim",
+  "v9_pet_roc_anim",
+  "v9_pet_sword_anim",
+  "v9_mounts_sheet",
+];
+for (const key of v90AssetKeys) {
+  PROVENANCE_OVERRIDES[key] = {
+    origin: "V9.0 · Multi-frame companion combat atlases (Lu Xuansong & Yan Chen 8f), 4 living multi-frame spirit-pet atlases (Fox/Turtle/Roc/Sword Spirit 6f), & dedicated mythic mounts + Past-Life Sword Mound Stele RGBA sheet",
+    license: "Project artwork, no separate public licence",
+  };
+}
 
 const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "item_rough_jade",
@@ -192,6 +207,7 @@ const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "ui_forge_blades_sheet",
   ...v73BattlePropKeys,
   ...v80AssetKeys,
+  ...v90AssetKeys,
 ]);
 
 function parseWebpHeader(buf, label = "webp") {
