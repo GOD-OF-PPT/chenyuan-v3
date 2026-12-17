@@ -379,25 +379,39 @@
 
 
   function getPlazaCenter(w, h) {
+    if (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) {
+      const wb = V8StageSpace.getWorldBounds();
+      if (!wb.isViewportLocked) {
+        return { x: wb.w * 0.50, y: wb.h * 0.54 };
+      }
+    }
     const stg = arena.sanctumMode ? STAGES[1] : arena.towerMode ? STAGES[3] : STAGES[arena.stageIdx];
     return { x: w * 0.50, y: h * stg.cy };
   }
 
   function clampToPlaza(x, y, w, h) {
+    if (typeof V8StageSpace !== "undefined" && V8StageSpace.clampToWalkable) {
+      const wb = V8StageSpace.getWorldBounds();
+      if (!wb.isViewportLocked) {
+        const res = V8StageSpace.clampToWalkable(x, y, wb);
+        return { x: res.x, y: res.y, hitBoundary: res.hitBoundary };
+      }
+    }
     const stg = arena.sanctumMode ? STAGES[1] : arena.towerMode ? STAGES[3] : STAGES[arena.stageIdx];
     const cx = w * 0.50;
     const cy = h * stg.cy;
     const rx = w * stg.rx;
     const ry = h * stg.ry;
     let dx = x - cx, dy = y - cy;
+    let hitBoundary = false;
     if (stg.shape === "diamond") {
       const manhattan = Math.abs(dx) / rx + Math.abs(dy) / ry;
-      if (manhattan > 1.0) { dx /= manhattan; dy /= manhattan; }
+      if (manhattan > 1.0) { dx /= manhattan; dy /= manhattan; hitBoundary = true; }
     } else {
       const ell = Math.hypot(dx / rx, dy / ry);
-      if (ell > 1.0) { dx /= ell; dy /= ell; }
+      if (ell > 1.0) { dx /= ell; dy /= ell; hitBoundary = true; }
     }
-    return { x: cx + dx, y: cy + dy };
+    return { x: cx + dx, y: cy + dy, hitBoundary };
   }
 
   const LAW_SHORT_BADGE = {

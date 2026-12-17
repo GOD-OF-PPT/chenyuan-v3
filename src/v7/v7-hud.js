@@ -20,6 +20,7 @@ const V7Hud = (() => {
       bodyModeApplied = mode;
       document.body.dataset.v7StageMode = mode;
     }
+    document.body.classList.toggle("combat-hot", inCombat);
     document.body.classList.add("v7-hud-active");
   }
 

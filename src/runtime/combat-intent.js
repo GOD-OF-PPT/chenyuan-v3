@@ -82,7 +82,7 @@
       const shape = getEnemyAttackSpec(e);
       const isMirror = (e.mirrorTimer || 0) > 0 && e.state !== "windup";
       const isFlank = (e.flankTelegraph || 0) > 0 && e.state !== "windup";
-      const isLunge = e.state === "lunge" && !e.lungeHitDone;
+      const isLunge = (e.state === "lunge" && !e.lungeHitDone) || (e.state === "swing" && !e.swingHitDone);
       const kind = e.grabWindup ? "grab"
         : e.lowSweepWindup ? "low"
         : e.perilous ? "red"
@@ -204,7 +204,7 @@
       }
       for (const e of arena.enemies) {
         if (e.hp <= 0 || e.isTitan) continue;
-        if (e.state === "windup" || (e.state === "lunge" && !e.lungeHitDone) || (e.flankTelegraph || 0) > 0 || (e.mirrorTimer || 0) > 0) {
+        if (e.state === "windup" || (e.state === "lunge" && !e.lungeHitDone) || (e.state === "swing" && !e.swingHitDone) || (e.flankTelegraph || 0) > 0 || (e.mirrorTimer || 0) > 0) {
           list.push(evaluateEnemyThreat(e));
         }
       }

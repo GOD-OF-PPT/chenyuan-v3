@@ -25,7 +25,9 @@ body.v7-hud-active #hud-mp-bar {
   box-shadow: 0 0 10px rgba(72, 214, 194, 0.40);
 }
 
-/* Active Combat Minimalism: clear away non-combat tracker & system buttons so battlefield breathes! */
+/* Active Combat Minimalism: clear away non-combat tracker, build-strip & system chrome in BOTH V7 mode & combat-hot! */
+body.combat-hot #quest-tracker-hud,
+body.combat-hot #hud-build-strip,
 body.v7-hud-active[data-v7-stage-mode="combat"] #quest-tracker-hud,
 body.v7-hud-active[data-v7-stage-mode="combat"] #btn-omen-banner,
 body.v7-hud-active[data-v7-stage-mode="combat"] #btn-goals-modal,

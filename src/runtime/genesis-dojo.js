@@ -1671,10 +1671,10 @@
     if (arena.inputBuffer?.length) duelControl.flush(dt);
   }
 
-  // V6.0 Tactical Room Layout Builder (Replaces cluttered uniform hazard spawning)
+  // V8.0 Tactical Room Layout Builder (2200x1300 / 2360x1180 / 2060x1280 scrollable stages with physical solid cover & archetype differentiation!)
   function spawnRoomTacticalLayout(roomType = "outpost", stageIdx = arena.stageIdx) {
-    const canvas = document.getElementById("fx-canvas");
-    const w = (canvas && canvas.width) || 1440, h = (canvas && canvas.height) || 900;
+    const wbL = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2200, h: 1300 };
+    const w = wbL.w, h = wbL.h;
     arena.waterPools = [];
     arena.fireZones = [];
     arena.deferredRoomProps = [];
@@ -1685,28 +1685,42 @@
     arena.props = arena.props.filter(p => !p.destructible || p.kind === "ward_pylon");
 
     if (roomType === "outpost") {
-      // Pure combat opening: zero distracting mid-combat obstacles! Post-clear edge cache only.
+      // Open martial courtyard with 2 flanking stone sword-remnant pillars giving pillar-kiting & wall-splat depth while keeping central lane crystal-clear!
+      const pTop = clampToPlaza(w * 0.48, h * 0.36, w, h);
+      const pBot = clampToPlaza(w * 0.56, h * 0.72, w, h);
+      arena.props.push({
+        id: "outpost_pillar_1_" + Math.random().toString(36).slice(2, 7),
+        kind: "stone_pillar", solid: true, destructible: false, art: "world_prop_sword_remnant",
+        name: "古道残碑柱", x: pTop.x, y: pTop.y, r: 32, colR: 30
+      });
       if (!arena.bossRush && !arena.towerMode && !arena.spireMode) {
-        const cPos = clampToPlaza(w * 0.66, h * 0.36, w, h);
+        const cPos = clampToPlaza(w * 0.70, h * 0.36, w, h);
         arena.deferredRoomProps.push({
           id: "post_cache_" + Math.random().toString(36).slice(2, 7),
           kind: "search_cache", destructible: false, art: "world_prop_search_cache",
-          name: "战后秘匣", badge: "点击/Enter 开启本房藏匣",
+          name: "战后秘匣", badge: "点击/E 开启本房藏匣",
           x: cPos.x, y: cPos.y, r: 34, progress: 0
         });
       }
     } else if (roomType === "elite_loot") {
-      // Upper-flank destructible sword remnant during combat; rough jade emerges ONLY after clear.
-      const pSword = clampToPlaza(w * 0.53, h * 0.38, w, h);
+      // Twin flanking destructible sword remnants for dual-resonance shockwaves & cover; rough jade emerges ONLY after clear.
+      const pSword1 = clampToPlaza(w * 0.46, h * 0.38, w, h);
+      const pSword2 = clampToPlaza(w * 0.62, h * 0.70, w, h);
       arena.props.push({
-        id: "haz_sword_" + Math.random().toString(36).slice(2, 7),
+        id: "haz_sword_a_" + Math.random().toString(36).slice(2, 7),
         kind: "sword_remnant", destructible: true, art: "world_prop_sword_remnant",
         name: "古剑残碑", badge: "半血震鸣削势 · 击碎迸发八方剑罡",
-        x: pSword.x, y: pSword.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0,
+        x: pSword1.x, y: pSword1.y, r: 34, colR: 30, hp: propHp, maxHp: propHp, hitFlash: 0,
+        halfBurstDone: false, resonanceCharge: 0
+      }, {
+        id: "haz_sword_b_" + Math.random().toString(36).slice(2, 7),
+        kind: "sword_remnant", destructible: true, art: "world_prop_sword_remnant",
+        name: "古剑残碑", badge: "双碑共鸣 · 实体掩体",
+        x: pSword2.x, y: pSword2.y, r: 34, colR: 30, hp: propHp, maxHp: propHp, hitFlash: 0,
         halfBurstDone: false, resonanceCharge: 0
       });
       if (!arena.bossRush && !isPracticeModeActive()) {
-        const jPos = clampToPlaza(w * 0.38, h * 0.37, w, h);
+        const jPos = clampToPlaza(w * 0.36, h * 0.38, w, h);
         arena.deferredRoomProps.push({
           id: "post_jade_" + Math.random().toString(36).slice(2, 7),
           kind: "rough_jade", destructible: true, art: "item_rough_jade",
@@ -1715,61 +1729,79 @@
         });
       }
     } else if (roomType === "elemental_vault") {
-      // Tactical elemental reaction playground: 1 conductive water pool + 1 stage-matched elemental crystal/brazier + edge stele
+      // Tactical elemental reaction playground: conductive water pool + twin elemental crystals/braziers + edge stele
       const wp1 = clampToPlaza(w * 0.50, h * 0.56, w, h);
-      arena.waterPools.push({ x: wp1.x, y: wp1.y, r: 82, electroTimer: 0, frozenTimer: 0, tickCd: 0 });
+      arena.waterPools.push({ x: wp1.x, y: wp1.y, r: 105, electroTimer: 0, frozenTimer: 0, tickCd: 0 });
       const useFrost = stageIdx === 2 || stageIdx === 0;
-      const ePos = clampToPlaza(w * 0.62, h * 0.44, w, h);
+      const ePos1 = clampToPlaza(w * 0.62, h * 0.42, w, h);
+      const ePos2 = clampToPlaza(w * 0.40, h * 0.42, w, h);
       arena.props.push(useFrost ? {
         id: "haz_frost_" + Math.random().toString(36).slice(2, 7),
         kind: "frost_crystal", destructible: true, art: "prop_frost_crystal",
         name: "玄冰灵晶簇", badge: "击碎凝冰控场 · 冻结水洼",
-        x: ePos.x, y: ePos.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0
+        x: ePos1.x, y: ePos1.y, r: 34, colR: 30, hp: propHp, maxHp: propHp, hitFlash: 0
       } : {
         id: "haz_fire_" + Math.random().toString(36).slice(2, 7),
         kind: "fire_brazier", destructible: true, art: "furnace",
         name: "丹火赤铜炉", badge: "击碎燃起丹炎火海",
-        x: ePos.x, y: ePos.y, r: 34, hp: propHp, maxHp: propHp, hitFlash: 0
+        x: ePos1.x, y: ePos1.y, r: 34, colR: 30, hp: propHp, maxHp: propHp, hitFlash: 0
       });
-      const sPos = clampToPlaza(w * 0.33, h * 0.67, w, h);
+      arena.props.push(useFrost ? {
+        id: "haz_fire_aux_" + Math.random().toString(36).slice(2, 7),
+        kind: "fire_brazier", destructible: true, art: "furnace",
+        name: "赤炎铜炉", badge: "火水交融 · 实体阻挡",
+        x: ePos2.x, y: ePos2.y, r: 32, colR: 28, hp: propHp, maxHp: propHp, hitFlash: 0
+      } : {
+        id: "haz_frost_aux_" + Math.random().toString(36).slice(2, 7),
+        kind: "frost_crystal", destructible: true, art: "prop_frost_crystal",
+        name: "寒霜晶柱", badge: "冰火破障 · 实体阻挡",
+        x: ePos2.x, y: ePos2.y, r: 32, colR: 28, hp: propHp, maxHp: propHp, hitFlash: 0
+      });
+      const sPos = clampToPlaza(w * 0.30, h * 0.68, w, h);
       arena.props.push({
         id: "elem_stele_" + Math.random().toString(36).slice(2, 7),
         kind: "elem_stele", destructible: false, art: "prop_element_stele",
         elem: useFrost ? "frost" : "thunder",
-        name: "五行阵眼碑", badge: "按 Enter 催动灵阵附刃并震碎灵障",
-        x: sPos.x, y: sPos.y, r: 34, progress: 0
+        name: "五行阵眼碑", badge: "按 E 催动灵阵附刃并震碎灵障",
+        x: sPos.x, y: sPos.y, r: 34, colR: 30, progress: 0
       });
       if (!arena.bossRush && !arena.towerMode && !arena.spireMode) {
-        const cPos = clampToPlaza(w * 0.67, h * 0.35, w, h);
+        const cPos = clampToPlaza(w * 0.72, h * 0.36, w, h);
         arena.deferredRoomProps.push({
           id: "post_cache_" + Math.random().toString(36).slice(2, 7),
           kind: "search_cache", destructible: false, art: "world_prop_search_cache",
-          name: "五行秘藏匣", badge: "点击/Enter 开启秘宝藏匣",
+          name: "五行秘藏匣", badge: "点击/E 开启秘宝藏匣",
           x: cPos.x, y: cPos.y, r: 34, progress: 0
         });
       }
     } else if (roomType === "vanguard_clash") {
-      // Wide unobstructed central dueling ground + flank sword-glide zipline + rear destructible Demon War Banner Pylon!
+      // Corridor siege layout: sword-glide zipline flank + flanking fire braziers + rear Demon War Banner Pylon!
       if (!arena.bossRush) {
-        const pZip = clampToPlaza(w * 0.34, h * 0.68, w, h);
+        const pZip = clampToPlaza(w * 0.28, h * 0.68, w, h);
         arena.props.push({
           id: "ravine_zip_" + Math.random().toString(36).slice(2, 7),
           kind: "ravine_zipline", destructible: false, art: "prop_guardian_sword_pylon",
-          name: "御剑流光索道台", badge: "按 Enter / F 飞渡切入 · 直袭战旗",
+          name: "御剑流光索道台", badge: "按 E 飞渡切入 · 直袭战旗",
           x: pZip.x, y: pZip.y, r: 36, progress: 0
         });
-        const pBan = clampToPlaza(w * 0.72, h * 0.47, w, h);
+        const pFlankN = clampToPlaza(w * 0.54, h * 0.37, w, h);
+        const pFlankS = clampToPlaza(w * 0.54, h * 0.73, w, h);
+        arena.props.push(
+          { id: "van_braz_n_" + Math.random().toString(36).slice(2, 6), kind: "fire_brazier", destructible: true, art: "furnace", name: "烽火铜鼎", x: pFlankN.x, y: pFlankN.y, r: 32, colR: 28, hp: propHp, maxHp: propHp, hitFlash: 0 },
+          { id: "van_braz_s_" + Math.random().toString(36).slice(2, 6), kind: "fire_brazier", destructible: true, art: "furnace", name: "烽火铜鼎", x: pFlankS.x, y: pFlankS.y, r: 32, colR: 28, hp: propHp, maxHp: propHp, hitFlash: 0 }
+        );
+        const pBan = clampToPlaza(w * 0.78, h * 0.54, w, h);
         const banHp = Math.max(55, Math.round(propHp * 1.15));
         arena.props.push({
           id: "vanguard_banner_" + Math.random().toString(36).slice(2, 7),
           kind: "vanguard_banner", destructible: true, art: "world_prop_vanguard_banner",
           name: "妖卫聚煞战旗", badge: "斩旗断全军护盾 · 震晕群妖",
-          x: pBan.x, y: pBan.y, r: 36, hp: banHp, maxHp: banHp, hitFlash: 0
+          x: pBan.x, y: pBan.y, r: 36, colR: 32, hp: banHp, maxHp: banHp, hitFlash: 0
         });
       }
     }
     if (typeof validateRoomPropSpacing === "function") {
-      validateRoomPropSpacing(arena.props, w, h, { clearLaneY: h * 0.56, laneX0: w * 0.25, laneX1: w * 0.72 });
+      validateRoomPropSpacing(arena.props, w, h, { clearLaneY: h * 0.54, laneX0: w * 0.22, laneX1: w * 0.78 });
     }
   }
 
@@ -1789,8 +1821,8 @@
   }
 
   function spawnBossPhase2WardPylons(boss) {
-    const canvas = document.getElementById("fx-canvas");
-    const w = canvas.width || 1440, h = canvas.height || 900;
+    const wbP = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2060, h: 1280 };
+    const w = wbP.w, h = wbP.h;
     const st = getCombatStats(game);
     const pylonHp = Math.max(70, Math.round(st.atk * 3.1));
     arena.props = arena.props.filter(p => p.kind !== "ward_pylon");
@@ -2103,7 +2135,7 @@
     static:              { name: "定身测伤桩", isDrill: false, target: 0, hint: "自由测试连招伤害、DPS 与临时试装差异" },
     gold_parry:          { name: "金芒识破",   isDrill: false, target: 0, hint: "金芒亮起时按空格或切手右键触发剑反" },
     red_peril:           { name: "红危凝时",   isDrill: false, target: 0, hint: "红光【危】闪现瞬间按空格触发太虚凝时" },
-    low_sweep:           { name: "下段踏剑",   isDrill: false, target: 0, hint: "青色地裂横扫时按 Z 凌空踏剑借力" },
+    low_sweep:           { name: "下段踏剑",   isDrill: false, target: 0, hint: "青色地裂横扫时按 F/Z 凌空踏剑借力" },
     blade_clash:         { name: "拼刀破擒",   isDrill: false, target: 0, hint: "【擒】字亮起时按右键/重击迎击拼刀" },
     mixed_ward:          { name: "五行阵眼",   isDrill: false, target: 0, hint: "击碎阵眼柱与玄冰晶演练破金身逆转天象" },
     wolf_triple:         { name: "狼王三爪模演", isDrill: false, target: 0, hint: "模拟青岚妖狼王交替金芒扑击与红危重爪" },
@@ -2342,9 +2374,9 @@
       arena.dojoSession = createFreshDojoSession(arena.dojoMode || "static");
     }
     if (!isSanctumDojoActive() || !game) return;
-    const canvas = document.getElementById("fx-canvas");
-    const w = canvas.width || 1440, h = canvas.height || 900;
-    const dPos = clampToPlaza(w * 0.54, h * 0.54, w, h);
+    const wb = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2400, h: 1400 };
+    const w = wb.w, h = wb.h;
+    const dPos = clampToPlaza(w * 0.83, h * 0.65, w, h);
 
     arena.enemies = arena.enemies.filter(e => !e.isDummy);
     arena.props = arena.props.filter(p => !p.isDojoProp);
@@ -3250,6 +3282,15 @@
     }
     const validDefDoc = new Set(["sword_rain", "xuanwu_rock", "thunder_bond"]);
     g.sanctumDefenseDoctrine = (typeof raw.sanctumDefenseDoctrine === "string" && validDefDoc.has(raw.sanctumDefenseDoctrine)) ? raw.sanctumDefenseDoctrine : "sword_rain";
+    // V8.0 Diegetic Sanctum Persistence Defaults (100% backward-compatible with V3-V7.3 saves)
+    g.masteredRecipes = {};
+    if (raw.masteredRecipes && typeof raw.masteredRecipes === "object" && !Array.isArray(raw.masteredRecipes)) {
+      Object.keys(raw.masteredRecipes).forEach(rk => { if (raw.masteredRecipes[rk]) g.masteredRecipes[rk] = true; });
+    }
+    g.leylineEvents = {};
+    if (raw.leylineEvents && typeof raw.leylineEvents === "object" && !Array.isArray(raw.leylineEvents)) {
+      g.leylineEvents = safeAssignPlain({}, raw.leylineEvents);
+    }
     g.tutorialDismissed = !!raw.tutorialDismissed;
     if (typeof raw.tutorialStep === "number" && Number.isFinite(raw.tutorialStep)) {
       g.tutorialStep = Math.max(0, Math.min(4, Math.floor(raw.tutorialStep)));

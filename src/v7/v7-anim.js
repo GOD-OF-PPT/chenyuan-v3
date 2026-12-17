@@ -37,9 +37,10 @@ const V7Anim = (() => {
     v7_shen_anim:         { cols: 3, rows: 2, ax: 0.50, ay: 0.96, hScale: 1.00 },
     v7_pei_anim:          { cols: 3, rows: 2, ax: 0.50, ay: 0.96, hScale: 1.02 },
 
-    // ── Living Spirit Beasts ──
+    // ── Living Spirit Beasts & V8.0 Hand-Socket Weapons ──
     v7_crane_flight:      { cols: 4, rows: 2, ax: 0.50, ay: 0.52, hScale: 1.00 },
-    v7_carp_swim:         { cols: 4, rows: 2, ax: 0.50, ay: 0.52, hScale: 1.00 }
+    v7_carp_swim:         { cols: 4, rows: 2, ax: 0.50, ay: 0.52, hScale: 1.00 },
+    v8_weapons_sheet:     { cols: 2, rows: 2, ax: 0.24, ay: 0.50, hScale: 1.00 }
   };
 
   function hasAtlas(key) {
@@ -51,9 +52,9 @@ const V7Anim = (() => {
   // Hero animation clips: each maps to an atlas key + exact frame index list + playback style.
   // Clips gracefully fall back to the nearest loaded hero atlas if a secondary sheet is absent.
   const HERO_CLIPS = {
-    idle:            { sheet: "v7_hero_idle",         frames: [0, 1, 2, 3, 4, 5], fps: 7.5,  loop: true,  neck: [0.02, -0.78] },
-    run:             { sheet: "v7_hero_run",          frames: [0, 1, 2, 3],       fps: 11.5, loop: true,  neck: [0.08, -0.76] },
-    backstep:        { sheet: "v7_hero_run",          frames: [3, 2, 1, 0],       fps: 10.0, loop: true,  neck: [0.04, -0.76] },
+    idle:            { sheet: "v7_hero_idle",         frames: [0, 1, 2, 3, 4, 5],       fps: 7.5,  loop: true,  neck: [0.02, -0.78] },
+    run:             { sheet: "v7_hero_run",          frames: [0, 1, 2, 3, 4, 5, 6, 7], fps: 13.0, loop: true,  neck: [0.08, -0.76] },
+    backstep:        { sheet: "v7_hero_run",          frames: [7, 6, 5, 4, 3, 2, 1, 0], fps: 11.5, loop: true,  neck: [0.04, -0.76] },
     // 4-step sword combo (斜月 → 双龙 → 剑轮 → 落星)
     light1:          { sheet: "v7_hero_combo_a",      frames: [0, 1, 2, 3],       fps: 16.0, loop: false, neck: [0.08, -0.74], activeFrame: 1 },
     light2:          { sheet: "v7_hero_combo_a",      frames: [4, 5, 6, 7],       fps: 16.0, loop: false, neck: [0.06, -0.76], activeFrame: 5 },
@@ -190,10 +191,13 @@ const V7Anim = (() => {
       }
       if (focus) {
         const dxF = focus.x - p.x;
-        // When idle, strafing vertically, or backstepping near a foe (<260px), face the enemy!
+        // 18px horizontal hysteresis deadzone prevents melee facing flicker when overlapping closely!
         const movingAwayHard = p.isMoving && Math.abs(p.moveDirX || 0) > 0.65 && (p.moveDirX * dxF < 0) && hypot(dxF, focus.y - p.y) > 250;
-        if (!movingAwayHard && Math.abs(dxF) > 14) {
+        if (!movingAwayHard && Math.abs(dxF) > 18) {
           return dxF >= 0 ? 1 : -1;
+        }
+        if (!movingAwayHard && Math.abs(dxF) <= 18) {
+          return heroState.facing || ((p.facing || 1) < 0 ? -1 : 1);
         }
       }
     }
@@ -332,7 +336,8 @@ const V7Anim = (() => {
     const mountOff = onMount ? 36 : 0;
     const liftZ = p.z || 0;
     const inSanctum = Boolean(typeof arena !== "undefined" && arena.sanctumMode && !(typeof swordRoom !== "undefined" && swordRoom.active));
-    const baseH = (onMount ? 132 : inSanctum ? 142 : 164) * hScale;
+    const depthScale = (typeof V8StageSpace !== "undefined" && V8StageSpace.getDepthScale) ? V8StageSpace.getDepthScale(p.y) : 1.0;
+    const baseH = (onMount ? 132 : inSanctum ? 142 : 164) * hScale * depthScale;
     const floorY = p.y + 34 - mountOff - liftZ;
 
     // Subtle organic breathing & run bounce only on static fallback — real multi-frame atlases own their motion!
@@ -355,6 +360,67 @@ const V7Anim = (() => {
       y: floorY - baseH * 0.56
     };
 
+    // V8.0 Dynamic Hand-Socket Weapon Renderer (syncs Greatsword / Dragon Spear / Wind Chakram visually to hand & swing!)
+    const activePosture = (typeof arena !== "undefined" && arena) ? arena.weaponPosture : "qinglian";
+    const activeForm = (typeof arena !== "undefined" && arena) ? (arena.weaponForm || "sword") : "sword";
+    let weaponFrame = 0;
+    let weaponVisible = false;
+    if (isGu && !p.meditating && hasAtlas("v8_weapons_sheet")) {
+      if (activePosture === "xuanzhong") {
+        weaponFrame = 1; // Xuanzhong Heavy Greatsword
+        weaponVisible = true;
+      } else if (activeForm === "spear") {
+        weaponFrame = 2; // Dragon-Gall Spear
+        weaponVisible = true;
+      } else if (activeForm === "chakram") {
+        weaponFrame = 3; // Profound-Wind Chakram
+        weaponVisible = true;
+      }
+    }
+    const isAttackingClip = ["light1", "light2", "light3", "light4", "heavy", "thrust"].includes(clipName);
+    let weaponRot = facing > 0 ? -0.32 : (PI + 0.32);
+    let socketDx = facing * baseH * 0.14;
+    let socketDy = -baseH * 0.44;
+    if (weaponVisible) {
+      const phase = normPhase ?? 0;
+      const aimAng = (cast && Number.isFinite(cast.aim)) ? cast.aim : (facing > 0 ? 0 : PI);
+      if (weaponFrame === 3) {
+        // Chakram hovers/spins crisply around hand and whips outward during swings
+        weaponRot = nowSec * (isAttackingClip ? 18.0 : 5.2);
+        socketDx = facing * baseH * (isAttackingClip ? (0.30 + sin(phase * PI) * 0.22) : 0.20);
+        socketDy = -baseH * (0.48 + sin(nowSec * 4.0) * 0.03);
+      } else if (isAttackingClip) {
+        if (clipName === "thrust" || weaponFrame === 2) {
+          weaponRot = aimAng;
+          const lungeExt = sin(phase * PI) * baseH * 0.28;
+          socketDx = cos(aimAng) * (baseH * 0.12 + lungeExt);
+          socketDy = -baseH * 0.48 + sin(aimAng) * (baseH * 0.12 + lungeExt) * 0.65;
+        } else {
+          const swingSign = (clipName === "light2") ? -1 : 1;
+          const sweep = (-1.35 + phase * 2.75) * swingSign * facing;
+          weaponRot = aimAng + sweep;
+          socketDx = cos(weaponRot) * baseH * 0.16;
+          socketDy = -baseH * 0.48 + sin(weaponRot) * baseH * 0.12;
+        }
+      } else if (clipName === "run" || clipName === "backstep") {
+        // Swept cleanly behind hip while sprinting
+        weaponRot = facing > 0 ? (PI - 0.38 + sin(nowSec * 12) * 0.08) : (0.38 - sin(nowSec * 12) * 0.08);
+        socketDx = -facing * baseH * 0.06;
+        socketDy = -baseH * 0.40;
+      } else {
+        // Ready guard carry
+        weaponRot = facing > 0 ? (-0.42 + sin(nowSec * 2.4) * 0.05) : (PI + 0.42 - sin(nowSec * 2.4) * 0.05);
+      }
+    }
+    const weaponSocket = {
+      visible: weaponVisible,
+      frame: weaponFrame,
+      x: p.x + socketDx,
+      y: floorY + socketDy,
+      rot: weaponRot,
+      size: (weaponFrame === 1 ? 104 : weaponFrame === 2 ? 116 : 62) * depthScale
+    };
+
     const sample = {
       sheet,
       cols,
@@ -364,6 +430,7 @@ const V7Anim = (() => {
       y: floorY + breathY,
       floorY,
       height: baseH,
+      depthScale,
       ax,
       ay,
       flipX: facing < 0,
@@ -374,6 +441,7 @@ const V7Anim = (() => {
       meditating: Boolean(p.meditating),
       scarfPts,
       fingertipWorld,
+      weaponSocket,
       normPhase: normPhase ?? 0,
       isMultiFrame
     };
@@ -451,8 +519,9 @@ const V7Anim = (() => {
     const hitFlash = (e.hitFlash || 0) > 0 ? clamp(e.hitFlash / 0.14, 0, 1) : 0;
     const spec = resolveEnemyAtlasSpec(e);
 
-    // Base display height tuned for crisp commercial silhouette proportions on 1440×900 stage
-    let height = e.isTitan ? 320 : e.isBoss ? 196 : e.isTreasure ? 68 : (e.id === "pei_spar" ? 146 : e.isDummy ? 128 : (e.id === "wolf" ? 116 : 132));
+    // Base display height tuned for crisp commercial silhouette proportions + V8.0 Y-depth perspective scaling
+    const depthScale = (typeof V8StageSpace !== "undefined" && V8StageSpace.getDepthScale) ? V8StageSpace.getDepthScale(e.y) : 1.0;
+    let height = (e.isTitan ? 320 : e.isBoss ? 196 : e.isTreasure ? 68 : (e.id === "pei_spar" ? 146 : e.isDummy ? 128 : (e.id === "wolf" ? 116 : 132))) * depthScale;
     let sheet = e.art || "enemy_wolf";
     let cols = 1, rows = 1, frame = 0, ax = 0.5, ay = 0.94;
     let flipX = facing < 0;
@@ -468,7 +537,7 @@ const V7Anim = (() => {
       else if (st === "windup") {
         frame = 2;
         rim = e.perilous ? [1.0, 0.25, 0.25, 0.98] : e.lowSweepWindup ? [0.32, 0.96, 0.86, 0.96] : [1.0, 0.82, 0.32, 0.96];
-      } else if (st === "lunge" || st === "recover") frame = es.t < 0.2 ? 3 : 4;
+      } else if (st === "lunge" || st === "swing" || st === "recover") frame = (st === "swing" || es.t < 0.2) ? 3 : 4;
       else frame = Math.floor(es.t * 4.5) % 2;
       height *= d.hScale;
     } else if (spec && spec.kind === "wolf") {
@@ -525,7 +594,7 @@ const V7Anim = (() => {
     } else if (spec && spec.kind === "inner_demon") {
       rim = spec.rim;
       tint = spec.tint;
-      if (st === "windup" || st === "lunge") {
+      if (st === "windup" || st === "lunge" || st === "swing") {
         sheet = "v7_hero_combo_a";
         const d = ATLAS[sheet]; cols = d.cols; rows = d.rows; ax = d.ax; ay = d.ay;
         frame = st === "windup" ? 0 : (Math.floor(es.t * 14) % 3) + 1;
@@ -536,13 +605,13 @@ const V7Anim = (() => {
       } else if (es.speed > 35 && hasAtlas("v7_hero_run")) {
         sheet = "v7_hero_run";
         const d = ATLAS[sheet]; cols = d.cols; rows = d.rows; ax = d.ax; ay = d.ay;
-        frame = Math.floor(es.t * 12) % 4;
+        frame = Math.floor(es.t * 13) % 8;
       } else if (hasAtlas("v7_hero_idle")) {
         sheet = "v7_hero_idle";
         const d = ATLAS[sheet]; cols = d.cols; rows = d.rows; ax = d.ax; ay = d.ay;
         frame = Math.floor(es.t * 7) % 6;
       }
-      height = 172;
+      height = 172 * depthScale;
     } else if (spec && (spec.kind === "generic_sheet" || spec.kind === "roc" || spec.kind === "zhulong")) {
       sheet = spec.sheet;
       rim = spec.rim;
@@ -551,23 +620,26 @@ const V7Anim = (() => {
       const totalCells = cols * rows;
       if (totalCells === 8) {
         // Standard 4×2 Enemy Action Sheet Layout:
-        // Row 0: [0,1] walk/idle cycle, [2] coiled windup telegraph, [3] peak strike / cast
+        // Row 0: [0,1] walk/idle cycle, [2] coiled windup telegraph, [3] active downward swing / cast
         // Row 1: [4] impact / follow-through, [5] recovery guard, [6] stagger / hit, [7] posture-broken collapse
         if (st === "stun") frame = 7;
-        else if (hitFlash > 0.35 && st !== "windup" && st !== "lunge") frame = 6;
+        else if (hitFlash > 0.35 && st !== "windup" && st !== "lunge" && st !== "swing") frame = 6;
         else if (st === "windup") {
-          const total = Math.max(0.15, e.curWindupTotal || e.windupDur || 0.85);
-          const prog = clamp(1 - (e.timer || 0) / total, 0, 0.999);
-          frame = prog < 0.72 ? 2 : 3;
+          frame = 2;
           rim = e.perilous ? [1.0, 0.25, 0.25, 0.98] : e.lowSweepWindup ? [0.32, 0.96, 0.86, 0.96] : [1.0, 0.82, 0.32, 0.95];
+        } else if (st === "swing") {
+          const sDur = Math.max(0.06, e.swingDur || 0.11);
+          const sProg = clamp(1 - (e.timer || 0) / sDur, 0, 0.999);
+          frame = sProg < 0.55 ? 3 : 4;
+          rim = e.perilous ? [1.0, 0.28, 0.24, 1.0] : [1.0, 0.88, 0.42, 0.96];
         } else if (st === "lunge") frame = 3;
-        else if (st === "recover") frame = es.t < 0.16 ? 4 : 5;
+        else if (st === "recover") frame = es.t < 0.20 ? 4 : 5;
         else frame = Math.floor(es.t * (es.speed > 35 ? 6.5 : 3.2)) % 2;
       } else {
         // 3×2 Boss/Flying sheet: [0,1] idle/flap, [2] telegraph, [3,4] unleash, [5] staggered
         if (st === "stun") frame = 5;
         else if (st === "windup") frame = 2;
-        else if (st === "lunge" || st === "recover") frame = es.t < 0.22 ? 3 : 4;
+        else if (st === "swing" || st === "lunge" || st === "recover") frame = (st === "swing" || es.t < 0.22) ? 3 : 4;
         else frame = Math.floor(es.t * 6.0) % 2;
       }
       height *= d.hScale;
@@ -605,6 +677,7 @@ const V7Anim = (() => {
       x: e.x,
       y: floorY,
       height,
+      depthScale,
       ax,
       ay,
       flipX,
@@ -619,6 +692,8 @@ const V7Anim = (() => {
   }
 
   function sampleCompanion(artKey, x, floorY, facing, height, nowSec, attacking = false, moving = false, warded = false) {
+    const depthScale = (typeof V8StageSpace !== "undefined" && V8StageSpace.getDepthScale) ? V8StageSpace.getDepthScale(floorY - 24) : 1.0;
+    const scaledH = height * depthScale;
     const sheetKey = artKey === "actor_shen" ? "v7_shen_anim"
       : artKey === "actor_pei" ? "v7_pei_anim"
       : null;
@@ -629,13 +704,13 @@ const V7Anim = (() => {
       const frame = frames[Math.floor(nowSec * fps) % frames.length];
       return {
         sheet: sheetKey, cols: d.cols, rows: d.rows, frame,
-        x, y: floorY, height: height * d.hScale, ax: d.ax, ay: d.ay,
+        x, y: floorY, height: scaledH * d.hScale, ax: d.ax, ay: d.ay,
         flipX: facing < 0, isMultiFrame: true
       };
     }
     return {
       sheet: artKey, cols: 1, rows: 1, frame: 0,
-      x, y: floorY, height, ax: 0.5, ay: 0.90,
+      x, y: floorY, height: scaledH, ax: 0.5, ay: 0.90,
       flipX: facing < 0, isMultiFrame: false
     };
   }

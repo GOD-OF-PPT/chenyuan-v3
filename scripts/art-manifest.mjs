@@ -164,6 +164,16 @@ for (const key of v73BattlePropKeys) {
     license: "Project artwork, no separate public licence",
   };
 }
+const v80AssetKeys = [
+  "v8_weapons_sheet",
+  "v8_fg_canopy_sheet",
+];
+for (const key of v80AssetKeys) {
+  PROVENANCE_OVERRIDES[key] = {
+    origin: "V8.0 · Hand-socket weapon overlay sheet (Sword/Greatsword/Spear/Chakram) & 1.14x foreground parallax canopy/eave/ice/crag RGBA sheets",
+    license: "Project artwork, no separate public licence",
+  };
+}
 
 const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "item_rough_jade",
@@ -181,6 +191,7 @@ const PROTECTED_INLINE_RGBA_KEYS = Object.freeze([
   "ui_jade_boulders_sheet",
   "ui_forge_blades_sheet",
   ...v73BattlePropKeys,
+  ...v80AssetKeys,
 ]);
 
 function parseWebpHeader(buf, label = "webp") {

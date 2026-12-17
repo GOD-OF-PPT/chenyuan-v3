@@ -189,7 +189,7 @@
       }
     `,
 
-    // 3. Planar Water Reflection with Animated Rain-Ripple UV Distortion
+    // 3. Planar Water Reflection with Animated Rain-Ripple UV Distortion & Localized Water-Zone Mask
     waterReflectVert: `#version 300 es
       precision highp float;
       layout(location = 0) in vec2 aPos;
@@ -206,9 +206,27 @@
       uniform float uTime;
       uniform float uAlpha;
       uniform float uRippleStrength;
+      uniform int uWaterZoneCount;
+      uniform vec4 uWaterZones[8]; // screen UV: (cx, cy, rx, ry)
       out vec4 fragColor;
 
       void main() {
+        if (uWaterZoneCount <= 0) discard;
+        // Localized wet-puddle / spirit-pond mask: ZERO ghostly reflections on dry stairs, grass or wooden halls!
+        float mask = 0.0;
+        for (int i = 0; i < 8; i++) {
+          if (i >= uWaterZoneCount) break;
+          vec4 z = uWaterZones[i];
+          vec2 d = (vUv - z.xy) / max(vec2(0.008), z.zw);
+          float dist = length(d);
+          // Organic shoreline feather with gentle angular ripple
+          float ang = atan(d.y, d.x);
+          float edgeNoise = 0.06 * sin(ang * 3.0 + uTime * 0.6) + 0.04 * cos(ang * 5.0 - uTime * 0.5);
+          float zoneMask = 1.0 - smoothstep(0.60 + edgeNoise, 1.0 + edgeNoise, dist);
+          mask = max(mask, zoneMask);
+        }
+        if (mask < 0.015) discard;
+
         // Subtle organic raindrop water ripple + gentle horizontal breeze wave
         vec2 uv = vUv;
         float wave1 = sin(uv.y * 85.0 + uTime * 3.8 + sin(uv.x * 22.0) * 1.6) * 0.0022;
@@ -218,9 +236,9 @@
 
         vec4 c = texture(uReflectTex, clamp(uv, 0.002, 0.998));
         if (c.a < 0.01) discard;
-        // Cool rainwater reflection tint + vertical edge softness
+        // Cool rainwater reflection tint + localized shoreline softness
         vec3 wet = c.rgb * vec3(0.76, 0.90, 0.98);
-        float a = c.a * uAlpha;
+        float a = c.a * uAlpha * mask;
         fragColor = vec4(wet * a, a);
       }
     `,

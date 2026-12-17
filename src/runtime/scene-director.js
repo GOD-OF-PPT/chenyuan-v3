@@ -16,7 +16,10 @@
 
   const V6_SANCTUM_BUILDING_KINDS = new Set([
     "sanctum_spirit_eye", "sanctum_craft_wing", "sanctum_council_hall",
-    "sanctum_friends_veranda", "sanctum_dojo_terrace", "sanctum_mountain_gate"
+    "sanctum_friends_veranda", "sanctum_dojo_terrace", "sanctum_mountain_gate",
+    "sanctum_cauldron", "sanctum_anvil", "sanctum_jade_desk", "sanctum_gourd_mat",
+    "sanctum_scripture_stand", "sanctum_sandtable",
+    "sanctum_weapon_rack", "sanctum_banner_stand", "sanctum_pet_perch"
   ]);
 
   const V6_TACTICAL_COMBAT_PROPS = new Set(["ravine_zipline", "elem_stele"]);
@@ -28,6 +31,9 @@
     "sanctum_upgrade",
     "sanctum_spirit_eye", "sanctum_craft_wing", "sanctum_council_hall",
     "sanctum_friends_veranda", "sanctum_dojo_terrace", "sanctum_mountain_gate",
+    "sanctum_cauldron", "sanctum_anvil", "sanctum_jade_desk", "sanctum_gourd_mat",
+    "sanctum_scripture_stand", "sanctum_sandtable",
+    "sanctum_weapon_rack", "sanctum_banner_stand", "sanctum_pet_perch",
     "field_merchant_stall", "field_traveler_altar", "shrine_relic_table",
     "search_cache", "shen_rescue_talk"
   ]);

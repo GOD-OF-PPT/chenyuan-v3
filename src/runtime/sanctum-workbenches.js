@@ -548,9 +548,9 @@
       }
     }
 
-    const cv = document.getElementById("fx-canvas");
-    const w = (cv && cv.width) || 1440, h = (cv && cv.height) || 900;
-    const pStart = clampToPlaza(w * 0.42, h * 0.56, w, h);
+    const wb = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2400, h: 1400 };
+    const w = wb.w, h = wb.h;
+    const pStart = clampToPlaza(w * 0.72, h * 0.66, w, h);
     arena.player.x = pStart.x; arena.player.y = pStart.y; arena.player.facing = 1;
     arena.props = [];
     arena.enemies = [];
@@ -560,9 +560,10 @@
     spawnDojoDummy(arena.dojoMode);
 
     if (opts.spawnWaterPool || (game.gourd && Array.isArray(game.gourd.soaks) && game.gourd.soaks.includes("thunder_ginseng") && opts.forGourd)) {
-      const wp = clampToPlaza(w * 0.54, h * 0.58, w, h);
+      const wp = clampToPlaza(w * 0.78, h * 0.67, w, h);
       arena.waterPools.push({ x: wp.x, y: wp.y, r: 84, electroTimer: 0, frozenTimer: 0, tickCd: 0 });
     }
+    if (typeof V7CombatFeel !== "undefined" && V7CombatFeel.snapCameraToPlayer) V7CombatFeel.snapCameraToPlayer();
     showDojoControlBar();
     renderSanctumDojoBar();
     if (typeof syncSceneVisualClasses === "function") syncSceneVisualClasses();
@@ -590,25 +591,10 @@
     updateHud();
   }
 
-  // ==================== 3. SIX SANCTUM SPATIAL ZONE WORKBENCHES ====================
-  function renderSanctumZoneSwitcher(activeKey) {
-    if (!arena || !arena.sanctumMode) return "";
-    const pendingCnt = (Array.isArray(game?.pendingRewards) ? game.pendingRewards.length : 0) +
-      ((typeof pendingCompareQueue !== "undefined" && Array.isArray(pendingCompareQueue))
-        ? pendingCompareQueue.filter(it => game?.gearBag && game.gearBag.includes(it)).length
-        : 0);
-    const items = [
-      { key: "spirit_eye", label: "聚气灵眼", attr: `data-sanctum-zone="spirit_eye"` },
-      { key: "craft_wing", label: "百工院", attr: `data-sanctum-zone="craft_wing"` },
-      { key: "council_hall", label: "议事堂", attr: `data-sanctum-zone="council_hall"` },
-      { key: "friends_veranda", label: "故人廊", attr: `data-sanctum-zone="friends_veranda"` },
-      { key: "dojo_terrace", label: "试剑坪", attr: `data-sanctum-zone="dojo_terrace"` },
-      { key: "loot_triage", label: pendingCnt > 0 ? `行囊(${pendingCnt})` : "行囊", attr: `data-action="open-loot-triage"` },
-      { key: "mountain_gate", label: "出征山门", attr: `data-sanctum-zone="mountain_gate"` }
-    ];
-    return `<nav class="wb-zone-switcher" aria-label="洞府各殿快速切换">
-      ${items.map(it => `<button type="button" class="wb-zone-pill ${activeKey === it.key ? "active" : ""}" ${it.attr}>${it.label}</button>`).join("")}
-    </nav>`;
+  // ==================== 3. V8.0 DE-MODALIZED SANCTUM ROUTER (ZERO SAAS NAV BAR) ====================
+  function renderSanctumZoneSwitcher() {
+    // V8.0: Abolished 7-tab `.wb-zone-switcher` SaaS nav bar — walk the living 2400x1400 courtyard instead!
+    return "";
   }
 
   function openSanctumWorkbench(zoneKey, subTab = null) {
@@ -617,20 +603,57 @@
     closeDrawer();
     const z = zoneKey || "spirit_eye";
     v6CurrentWorkbench = { zone: z, tab: subTab };
-    if (z === "spirit_eye") { renderSpiritEyeWorkbench(subTab || v6ActiveSpiritEyeTab); return; }
-    if (z === "craft_wing") { renderCraftWingWorkbench(subTab || game.sanctumLastCraftTab || "alchemy"); return; }
-    if (z === "council_hall") { renderCouncilHallWorkbench(subTab || game.sanctumLastCouncilTab || "scripture"); return; }
-    if (z === "friends_veranda") {
-      if (subTab && hasOwn(NPC_META, subTab)) {
-        v6ActiveFriendsNpcId = subTab;
-        v6ActiveFriendsSubView = "main";
+    const hasDiegetic = typeof V8SanctumTables !== "undefined" && typeof V8SanctumTables.open === "function";
+
+    if (z === "spirit_eye") {
+      if (hasDiegetic && (!subTab || subTab === "meditate")) {
+        closeModal();
+        V8SanctumTables.open("spirit_eye");
+        return;
       }
-      renderFriendsVerandaWorkbench(v6ActiveFriendsNpcId);
+      if (hasDiegetic) V8SanctumTables.close();
+      renderSpiritEyeWorkbench(subTab || "build");
       return;
     }
+    if (z === "craft_wing") {
+      if (hasDiegetic && (subTab === "alchemy" || subTab === "forge" || subTab === "jade" || subTab === "gourd")) {
+        closeModal();
+        if (subTab === "jade" || subTab === "gourd") V8SanctumTables.open("jade_gourd", { subTab });
+        else V8SanctumTables.open(subTab);
+        return;
+      }
+      if (hasDiegetic) V8SanctumTables.close();
+      if (subTab === "relic") { renderCraftWingWorkbench("relic"); return; }
+      renderSpiritEyeWorkbench("build");
+      return;
+    }
+    if (z === "council_hall") {
+      if (hasDiegetic && (subTab === "scripture" || subTab === "expedition" || subTab === "defense")) {
+        closeModal();
+        V8SanctumTables.open("sandtable_scripture", { subTab: subTab === "scripture" ? "scripture" : "sandtable" });
+        return;
+      }
+      if (hasDiegetic) V8SanctumTables.close();
+      renderCouncilHallWorkbench(subTab || "market");
+      return;
+    }
+    if (z === "friends_veranda") {
+      const targetNpc = (subTab && hasOwn(NPC_META, subTab)) ? subTab : (v6ActiveFriendsNpcId || (typeof getFeaturedSanctumVisitor === "function" ? getFeaturedSanctumVisitor(game) : "shen"));
+      v6ActiveFriendsNpcId = targetNpc;
+      v6ActiveFriendsSubView = "main";
+      if (typeof V8SanctumTables !== "undefined" && typeof V8SanctumTables.openCompanionTeaStrip === "function") {
+        closeModal();
+        V8SanctumTables.openCompanionTeaStrip(targetNpc);
+        return;
+      }
+      renderFriendsVerandaWorkbench(targetNpc);
+      return;
+    }
+    if (hasDiegetic) V8SanctumTables.close();
     if (z === "dojo_terrace") { renderDojoPickerModal(); return; }
     if (z === "mountain_gate") { renderMountainGateModal(); return; }
-    renderSpiritEyeWorkbench();
+    if (hasDiegetic) V8SanctumTables.open("spirit_eye");
+    else renderSpiritEyeWorkbench("build");
   }
 
   // ==================== 3A. SPIRIT EYE: QI CIRCULATION, 5-BUILDING GROWTH, PETS & SOUL SEALS ====================

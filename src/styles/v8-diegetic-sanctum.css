@@ -1,0 +1,232 @@
+/* ==================== V8.0 DIEGETIC FULL-CANVAS SANCTUM WORKSHOPS & COURTYARD TEA STRIP ==================== */
+/* Abolishes SaaS multi-tab `.wb-zone-switcher` dashboards in favor of tactile painted-canvas craft tables. */
+
+.wb-zone-switcher {
+  display: none !important;
+}
+
+#v8-diegetic-station {
+  position: fixed;
+  inset: 0;
+  z-index: 86;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 48%, rgba(6, 16, 23, 0.72), rgba(3, 8, 12, 0.90));
+  backdrop-filter: blur(6px);
+  padding: 18px;
+}
+
+#v8-diegetic-station.open {
+  display: flex;
+  animation: v8StationFadeIn 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes v8StationFadeIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.v8-station-frame {
+  position: relative;
+  width: min(1140px, 96vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 14px;
+  border-radius: 12px;
+  background: linear-gradient(165deg, rgba(11, 25, 33, 0.96) 0%, rgba(6, 15, 22, 0.98) 100%);
+  border: 1px solid rgba(224, 194, 138, 0.44);
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 245, 214, 0.12);
+  overflow: hidden;
+}
+
+.v8-station-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(224, 194, 138, 0.22);
+}
+
+.v8-station-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v8-station-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #9a2727, #c93b37);
+  color: #fff6e4;
+  font-family: var(--font-serif);
+  font-size: 12px;
+  letter-spacing: 2px;
+  box-shadow: 0 2px 8px rgba(180, 42, 42, 0.45);
+}
+
+.v8-station-title {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: #f9e6ba;
+  letter-spacing: 0.08em;
+}
+
+.v8-station-sub {
+  font-size: 12px;
+  color: #9dc9c1;
+}
+
+.v8-station-exit {
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: rgba(140, 34, 34, 0.28);
+  border: 1px solid rgba(236, 128, 114, 0.48);
+  color: #ffe8d6;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.v8-station-exit:hover {
+  background: rgba(178, 46, 46, 0.48);
+  border-color: rgba(255, 178, 160, 0.80);
+}
+
+.v8-station-canvas-shell {
+  position: relative;
+  width: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(224, 194, 138, 0.34);
+  background: #061118;
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.65);
+}
+
+#v8-station-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 58vh;
+  object-fit: contain;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.v8-station-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.v8-slip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v8-slip-btn {
+  padding: 6px 12px;
+  border-radius: 5px;
+  background: rgba(13, 32, 42, 0.84);
+  border: 1px solid rgba(224, 194, 138, 0.28);
+  color: #ead8b2;
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.v8-slip-btn:hover:not(:disabled) {
+  border-color: rgba(128, 242, 224, 0.72);
+  color: #ffffff;
+  background: rgba(20, 52, 64, 0.92);
+}
+
+.v8-slip-btn.active {
+  background: linear-gradient(135deg, rgba(28, 76, 82, 0.92), rgba(16, 48, 56, 0.95));
+  border-color: #70ffe6;
+  color: #fff8e2;
+  box-shadow: 0 0 12px rgba(112, 255, 230, 0.24);
+}
+
+.v8-slip-btn.primary {
+  background: linear-gradient(135deg, #9d6f2a, #cfa252);
+  border-color: #ffe8a6;
+  color: #10191d;
+  font-weight: 700;
+}
+
+.v8-slip-btn.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.v8-station-status {
+  font-size: 12px;
+  color: #a4ebe0;
+  font-family: var(--font-serif);
+}
+
+/* Zero-Modal In-Courtyard Companion Tea Letter Strip */
+#v8-companion-strip {
+  position: fixed;
+  left: 50%;
+  bottom: 86px;
+  transform: translateX(-50%);
+  z-index: 66;
+  width: min(760px, 92vw);
+  display: none;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(10, 24, 32, 0.94), rgba(6, 15, 21, 0.96));
+  border: 1px solid rgba(226, 195, 147, 0.52);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(8px);
+}
+
+#v8-companion-strip.open {
+  display: flex;
+  animation: v8StationFadeIn 160ms ease;
+}
+
+.v8-comp-portrait {
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid rgba(226, 195, 147, 0.55);
+  background: #08151d;
+  flex-shrink: 0;
+}
+
+.v8-comp-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.v8-comp-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}

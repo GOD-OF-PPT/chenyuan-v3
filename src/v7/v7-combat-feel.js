@@ -91,61 +91,99 @@ const V7CombatFeel = (() => {
     }
   }
 
-  // Context-aware dynamic spring camera (Hades / Nine Sols framing):
-  // - Combat: frames player + nearest active threat with slight lead toward threat
-  // - Boss: pulls back smoothly (0.95) to give full boss arena sightlines
-  // - Sanctum: calm steady courtyard framing (1.0)
+  // V8.0 True 2.5D Scrollable Spring Camera (2400x1400 Sanctum / 1960-2360x1180-1300 Battle Rooms)
+  // Computes exact world-to-viewport camera offset (`tx`, `ty`, `scale`) matching both V7GL.setCamera
+  // and 2D ctx.transform (`sx = (wx - w/2) * scale + w/2 + tx`) while clamping viewport edges inside [0..worldW].
+  function computeClampedCamTarget(w, h, lookX, lookY, scale) {
+    const bounds = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds)
+      ? V8StageSpace.getWorldBounds()
+      : { w, h, isViewportLocked: true };
+    if (bounds.isViewportLocked) {
+      return { tx: 0, ty: 0, scale: 1.0 };
+    }
+    const s = scale || 1.0;
+    const rawTx = (w * 0.5 - lookX) * s;
+    const rawTy = (h * 0.5 - lookY) * s;
+
+    const maxTx = (w * 0.5) * (s - 1);
+    const minTx = w * 0.5 - (bounds.w - w * 0.5) * s;
+    const maxTy = (h * 0.5) * (s - 1);
+    const minTy = h * 0.5 - (bounds.h - h * 0.5) * s;
+
+    const tx = minTx <= maxTx ? clamp(rawTx, minTx, maxTx) : (minTx + maxTx) * 0.5;
+    const ty = minTy <= maxTy ? clamp(rawTy, minTy, maxTy) : (minTy + maxTy) * 0.5;
+    return { tx, ty, scale: s };
+  }
+
+  function snapCameraToPlayer(w, h) {
+    if (typeof arena === "undefined" || !arena || !arena.player) return;
+    const vw = w || (typeof document !== "undefined" && document.getElementById("fx-canvas")?.width) || 1440;
+    const vh = h || (typeof document !== "undefined" && document.getElementById("fx-canvas")?.height) || 900;
+    const t = computeClampedCamTarget(vw, vh, arena.player.x, arena.player.y, 1.0);
+    cam.x = t.tx;
+    cam.y = t.ty;
+    cam.zoom = t.scale;
+  }
+
   function solveCamera(w, h, dt) {
     if (typeof arena === "undefined" || !arena || !arena.player) {
       return { x: 0, y: 0, scale: 1 };
     }
     const p = arena.player;
     const rm = typeof isReducedMotionActive === "function" && isReducedMotionActive();
-    if (rm) return { x: 0, y: 0, scale: 1 };
+    const bounds = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds)
+      ? V8StageSpace.getWorldBounds()
+      : { w, h, isViewportLocked: true };
+    if (bounds.isViewportLocked) {
+      cam.x = 0; cam.y = 0; cam.zoom = 1.0;
+      return { x: 0, y: 0, scale: 1.0 };
+    }
 
     let targetZoom = 1.0;
     let lookX = p.x;
     let lookY = p.y;
 
-    if (arena.sanctumMode && !(typeof swordRoom !== "undefined" && swordRoom.active)) {
-      targetZoom = 1.0;
-      lookX = w * 0.5 + (p.x - w * 0.5) * 0.14;
-      lookY = h * 0.5 + (p.y - h * 0.5) * 0.10;
-    } else if (arena.enemies && arena.enemies.length > 0) {
-      const boss = arena.enemies.find(e => e.hp > 0 && (e.isBoss || e.isTitan));
-      if (boss) {
-        targetZoom = boss.isTitan ? 0.94 : 0.98;
-        lookX = p.x * 0.62 + boss.x * 0.38;
-        lookY = p.y * 0.65 + boss.y * 0.35;
-      } else {
-        // Frame player + centroid of active threats (max 3 closest)
-        let sx = 0, sy = 0, cnt = 0;
-        for (const e of arena.enemies) {
-          if (e.hp <= 0 || e.isTreasure) continue;
-          const d = hypot(e.x - p.x, e.y - p.y);
-          if (d < 520) { sx += e.x; sy += e.y; cnt++; }
+    if (!rm) {
+      if (arena.sanctumMode && !(typeof swordRoom !== "undefined" && swordRoom.active)) {
+        targetZoom = 1.0;
+        // Smooth courtyard tracking with subtle pointer lead for comfortable exploration
+        const ptrLeadX = (typeof pointer !== "undefined" && Number.isFinite(pointer.x)) ? clamp((pointer.x - p.x) * 0.08, -75, 75) : 0;
+        const ptrLeadY = (typeof pointer !== "undefined" && Number.isFinite(pointer.y)) ? clamp((pointer.y - p.y) * 0.06, -45, 45) : 0;
+        lookX = p.x + ptrLeadX;
+        lookY = p.y + ptrLeadY;
+      } else if (arena.enemies && arena.enemies.length > 0) {
+        const boss = arena.enemies.find(e => e.hp > 0 && (e.isBoss || e.isTitan));
+        if (boss) {
+          targetZoom = boss.isTitan ? 0.92 : 0.96;
+          lookX = p.x * 0.64 + boss.x * 0.36;
+          lookY = p.y * 0.66 + boss.y * 0.34;
+        } else {
+          let sx = 0, sy = 0, cnt = 0;
+          for (const e of arena.enemies) {
+            if (e.hp <= 0 || e.isTreasure) continue;
+            const d = hypot(e.x - p.x, e.y - p.y);
+            if (d < 540) { sx += e.x; sy += e.y; cnt++; }
+          }
+          if (cnt > 0) {
+            lookX = p.x * 0.74 + (sx / cnt) * 0.26;
+            lookY = p.y * 0.76 + (sy / cnt) * 0.24;
+            targetZoom = cnt >= 4 ? 0.97 : 1.02;
+          }
         }
-        if (cnt > 0) {
-          lookX = p.x * 0.72 + (sx / cnt) * 0.28;
-          lookY = p.y * 0.75 + (sy / cnt) * 0.25;
-          targetZoom = cnt >= 4 ? 0.985 : 1.035;
-        }
+      }
+      // Execution / diegetic station focus zoom override
+      if ((arena.camFocusT || 0) > 0 && Number.isFinite(arena.camFocusX)) {
+        lookX = arena.camFocusX;
+        lookY = arena.camFocusY;
+        targetZoom = Math.max(targetZoom, arena.camZoom || 1.14);
       }
     }
 
-    // Execution / focus zoom override
-    if ((arena.camFocusT || 0) > 0 && Number.isFinite(arena.camFocusX)) {
-      lookX = arena.camFocusX;
-      lookY = arena.camFocusY;
-      targetZoom = Math.max(targetZoom, arena.camZoom || 1.12);
-    }
-
-    const desiredX = clamp((w * 0.5 - lookX) * 0.14, -72, 72);
-    const desiredY = clamp((h * 0.5 - lookY) * 0.10, -44, 44);
-    const k = Math.min(1, (dt || 0.016) * 5.8);
-    cam.x += (desiredX - cam.x) * k;
-    cam.y += (desiredY - cam.y) * k;
-    cam.zoom += (targetZoom - cam.zoom) * Math.min(1, (dt || 0.016) * 4.5);
+    const tgt = computeClampedCamTarget(w, h, lookX, lookY, rm ? 1.0 : targetZoom);
+    const k = Math.min(1, (dt || 0.016) * (rm ? 12.0 : 6.4));
+    cam.x += (tgt.tx - cam.x) * k;
+    cam.y += (tgt.ty - cam.y) * k;
+    cam.zoom += (tgt.scale - cam.zoom) * Math.min(1, (dt || 0.016) * 4.8);
 
     return {
       x: cam.x,
@@ -160,6 +198,7 @@ const V7CombatFeel = (() => {
     clearPending,
     step,
     triggerImpactFeedback,
+    snapCameraToPlayer,
     solveCamera
   };
 })();

@@ -97,6 +97,28 @@ const V7Vfx = (() => {
           });
         }
         gl.drawRibbon(pts, 0, "add");
+      } else if (s.shape === "cleave") {
+        // Vertical overhead falling-star cleave (`落星重劈`): narrow crisp top-to-ground arc!
+        const cx = cos(s.ang), sy = sin(s.ang);
+        const headU = Math.min(1.0, t * 2.7);
+        const tailU = Math.max(0.0, t * 1.1 - 0.14);
+        const steps = 12;
+        const pts = [];
+        for (let k = 0; k <= steps; k++) {
+          const frac = k / steps;
+          const u = tailU + (headU - tailU) * frac;
+          const pitch = -1.35 + u * 2.25; // high overhead down to ground slam!
+          const horiz = cos(pitch) * s.radius * 0.95;
+          const vert = sin(pitch) * s.radius * 0.85;
+          const taper = Math.pow(sin(frac * PI), 0.65) * (0.6 + 0.65 * frac);
+          pts.push({
+            x: s.x + cx * horiz,
+            y: s.y - 16 + sy * horiz * 0.42 + vert,
+            halfW: s.halfW * 0.95 * taper * (1 - t * 0.28),
+            r: cr, g: cg, b: cb, a: alpha
+          });
+        }
+        gl.drawRibbon(pts, 0, "add");
       } else {
         const span = s.shape === "spin" ? PI * 1.88 : s.span;
         const headU = Math.min(1.0, t * 2.4);

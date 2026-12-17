@@ -1494,9 +1494,9 @@
   }
 
   // ==================== V16+V17 CONSOLE INPUT BUFFER, GAMEPAD RUMBLE, KEYBINDS, ELEMENTAL PROPS, DOJO & ULTIMATES ====================
-  const KEYBIND_STORAGE_KEY = "chenyuan_keybinds_v22";
+  const KEYBIND_STORAGE_KEY = "chenyuan_keybinds_v80";
   const DEFAULT_KEYBINDS = {
-    posture:     { label: "双姿态易剑斩", kb: "Backquote", mouseLabel: null,   padBtn: 4,    padGlyph: "LB" },
+    posture:     { label: "双姿态易剑斩", kb: "KeyE",      mouseLabel: null,   padBtn: 4,    padGlyph: "LB" },
     soul:        { label: "太虚镇妖魂印", kb: "KeyC",      mouseLabel: null,   padBtn: 5,    padGlyph: "RB" },
     slash:       { label: "四段轻剑连招", kb: "KeyI",      mouseLabel: "左键", padBtn: 2,    padGlyph: "X" },
     astral:      { label: "法天象地真身", kb: "KeyO",      mouseLabel: null,   padBtn: 11,   padGlyph: "R3" },
@@ -1506,15 +1506,15 @@
     dash:        { label: "识破剑反/一闪", kb: "Space",    mouseLabel: null,   padBtn: 0,    padGlyph: "A" },
     spiritCrest: { label: "灵契唤灵/追招", kb: "Digit0",   mouseLabel: null,   padBtn: 8,    padGlyph: "⧉" },
     stance:      { label: "三才剑阵切换", kb: "KeyY",      mouseLabel: null,   padBtn: 1,    padGlyph: "B" },
-    ult:         { label: "本命法宝剑域", kb: "KeyE",      mouseLabel: null,   padBtn: 13,   padGlyph: "↓" },
+    ult:         { label: "本命法宝/奥义", kb: "KeyR",      mouseLabel: null,   padBtn: 13,   padGlyph: "↓" },
     finisher:    { label: "流派终极奥义", kb: "KeyX",      mouseLabel: null,   padBtn: 7,    padGlyph: "RT" },
     tagSwitch:   { label: "道侣同心瞬切", kb: "KeyV",      mouseLabel: null,   padBtn: 15,   padGlyph: "→" },
-    ally:        { label: "故人真身助阵", kb: "KeyR",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
+    ally:        { label: "故人真身助阵", kb: "BracketLeft", mouseLabel: null, padBtn: null, padGlyph: "未绑" },
     pet:         { label: "灵宠觉醒绝技", kb: "KeyG",      mouseLabel: null,   padBtn: 6,    padGlyph: "LT" },
     meditate:    { label: "周天吐纳 / 满修渡劫", kb: "KeyB",      mouseLabel: null,   padBtn: 9,    padGlyph: "Menu" },
     pill:        { label: "饮仙葫 / 空葫服回春丹", kb: "KeyQ",      mouseLabel: null,   padBtn: 12,   padGlyph: "↑" },
-    jump:        { label: "御风腾跃/踏剑", kb: "KeyZ",     mouseLabel: null,   padBtn: 10,   padGlyph: "L3" },
-    swordBlink:  { label: "飞剑缩地瞬身", kb: "KeyF",      mouseLabel: "中键", padBtn: 14,   padGlyph: "←" },
+    jump:        { label: "御风腾跃/踏剑", kb: "KeyF",     mouseLabel: null,   padBtn: 10,   padGlyph: "L3" },
+    swordBlink:  { label: "飞剑缩地瞬身", kb: "Semicolon", mouseLabel: "中键", padBtn: 14,   padGlyph: "←" },
     photo:       { label: "太虚摄影模式", kb: "KeyP",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
     hub:         { label: "往返听雨洞府", kb: "KeyH",      mouseLabel: null,   padBtn: null, padGlyph: "未绑" },
     telemetry:   { label: "3A动作遥测窗", kb: "F3",        mouseLabel: null,   padBtn: null, padGlyph: "未绑" }

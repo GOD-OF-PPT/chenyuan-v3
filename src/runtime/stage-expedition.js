@@ -382,59 +382,112 @@
   }
 
   function buildSanctumRestProps(w, h) {
+    const wb = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: w || 2400, h: h || 1400 };
+    w = wb.w; h = wb.h;
     const lvMap = ensureSanctumLevels(game);
     const departureStage = Math.min(STAGES.length - 1, Math.max(0, rankOf(game.realm)));
     const departureName = (STAGES[departureStage] && STAGES[departureStage].name) || "青岚";
     const visitorId = getFeaturedSanctumVisitor(game);
     const visitorMeta = NPC_META[visitorId] || NPC_META.shen;
-    const visitorTier = getCompanionBondTier(game, visitorId);
     const props = [];
 
-    const eyePos     = clampToPlaza(w * 0.48, h * 0.50, w, h);
-    const craftPos   = clampToPlaza(w * 0.24, h * 0.49, w, h);
-    const councilPos = clampToPlaza(w * 0.72, h * 0.40, w, h);
-    const verandaPos = clampToPlaza(w * 0.35, h * 0.73, w, h);
-    const dojoPos    = clampToPlaza(w * 0.73, h * 0.64, w, h);
-    const gatePos    = clampToPlaza(w * 0.50, h * 0.24, w, h);
+    // V8.0 2400x1400 Living Courtyard Zoning — spacious garden with distinct interactive stations & zero-modal props!
+    const eyePos       = clampToPlaza(w * 0.492, h * 0.515, w, h);
+    const craftPos     = clampToPlaza(w * 0.220, h * 0.435, w, h);
+    const cauldronPos  = clampToPlaza(w * 0.190, h * 0.535, w, h);
+    const anvilPos     = clampToPlaza(w * 0.270, h * 0.560, w, h);
+    const jadePos      = clampToPlaza(w * 0.185, h * 0.655, w, h);
+    const gourdPos     = clampToPlaza(w * 0.268, h * 0.675, w, h);
+    const councilPos   = clampToPlaza(w * 0.745, h * 0.365, w, h);
+    const scripturePos = clampToPlaza(w * 0.695, h * 0.455, w, h);
+    const sandtablePos = clampToPlaza(w * 0.798, h * 0.468, w, h);
+    const verandaPos   = clampToPlaza(w * 0.295, h * 0.795, w, h);
+    const rackPos      = clampToPlaza(w * 0.700, h * 0.625, w, h);
+    const dojoPos      = clampToPlaza(w * 0.795, h * 0.655, w, h);
+    const gatePos      = clampToPlaza(w * 0.500, h * 0.235, w, h);
+    const bannerPos    = clampToPlaza(w * 0.422, h * 0.275, w, h);
+    const petPerchPos  = clampToPlaza(w * 0.578, h * 0.475, w, h);
 
+    // 1. Center: Spirit Eye Lotus Pond (walk in + B to meditate, click for Inner-Vision Meridian Scroll!)
     props.push({
       id: "sanctum_spirit_eye", kind: "sanctum_spirit_eye", art: "world_sanctum_spirit_eye",
       name: `聚气灵眼 · Lv.${lvMap.spirit_eye}`,
-      badge: "吐纳破境 · 寿元 · 洞府五殿营造",
-      x: eyePos.x, y: eyePos.y, r: 48, sanctumKey: "spirit_eye"
+      badge: "内视任督冲脉 · 实景天劫渡境 · 步入池心按 B 入定",
+      x: eyePos.x, y: eyePos.y, r: 54, sanctumKey: "spirit_eye"
     });
+
+    // 2. West Craft Wing Pavilion + 4 Physical Tactile Workstations
     props.push({
       id: "sanctum_craft_wing", kind: "sanctum_craft_wing", art: "world_sanctum_craft_wing",
-      name: `百工院 · 丹Lv.${lvMap.cauldron} 剑Lv.${lvMap.sword_forge}`,
-      badge: "紫微丹房 · 天工剑炉 · 法宝 · 仙葫 · 相玉",
-      x: craftPos.x, y: craftPos.y, r: 52, sanctumKey: "cauldron"
+      name: `百工院 · 五殿营造`,
+      badge: "洞府五殿升阶与灵脉导引 · 院前四案各司丹剑玉葫",
+      x: craftPos.x, y: craftPos.y, r: 54, sanctumKey: "cauldron"
     });
     props.push({
-      id: "sanctum_council_hall", kind: "sanctum_council_hall", art: "world_sanctum_council_hall",
-      name: `议事堂 · 藏经Lv.${lvMap.scripture_hall}`,
-      badge: "藏经创招 · 宗门悬赏 · 坊市 · 远征沙盘 · 护山布阵",
-      x: councilPos.x, y: councilPos.y, r: 52, sanctumKey: "scripture_hall"
+      id: "sanctum_cauldron", kind: "sanctum_cauldron", art: "world_furnace_taixu_alchemy",
+      name: `紫微丹鼎 · Lv.${lvMap.cauldron}`,
+      badge: "实景三段投药控火 · 镇毒收丹（上品解封丹童代炼）",
+      x: cauldronPos.x, y: cauldronPos.y, r: 44, sanctumKey: "cauldron", station: "alchemy"
     });
+    props.push({
+      id: "sanctum_anvil", kind: "sanctum_anvil", art: "world_anvil_tiangong_forge",
+      name: `天工剑炉 · Lv.${lvMap.sword_forge}`,
+      badge: "实景红铁落锤锻剑 · 寒泉淬火 · 在身仙装强化",
+      x: anvilPos.x, y: anvilPos.y, r: 44, sanctumKey: "sword_forge", station: "forge"
+    });
+    props.push({
+      id: "sanctum_jade_desk", kind: "sanctum_jade_desk", art: "item_rough_jade",
+      name: "相玉切石案",
+      badge: "灵灯透视玉脉 · 亲手挥剑划切原石解玉",
+      x: jadePos.x, y: jadePos.y, r: 40, station: "jade_gourd", subTab: "jade"
+    });
+    props.push({
+      id: "sanctum_gourd_mat", kind: "sanctum_gourd_mat", art: "item_dew",
+      name: "九转仙葫席",
+      badge: "实景药碗投材酿酒 · 混搭双泡材即时品鉴",
+      x: gourdPos.x, y: gourdPos.y, r: 40, station: "jade_gourd", subTab: "gourd"
+    });
+
+    // 3. Northeast Council Hall + Scripture Stand & Kyushu Live Sandtable
+    props.push({
+      id: "sanctum_council_hall", kind: "sanctum_council_hall", art: "world_sanctum_council_hall",
+      name: `云岚商旅 · 悬赏司`,
+      badge: "行商珍品 · 正魔特供 · 宗门悬赏委托",
+      x: councilPos.x, y: councilPos.y, r: 54, sanctumKey: "scripture_hall"
+    });
+    props.push({
+      id: "sanctum_scripture_stand", kind: "sanctum_scripture_stand", art: "world_library",
+      name: `藏经剑谱台 · Lv.${lvMap.scripture_hall}`,
+      badge: "三枚玉简流派翻牌 · 案旁四式剑招实时演练",
+      x: scripturePos.x, y: scripturePos.y, r: 44, sanctumKey: "scripture_hall", station: "sandtable_scripture", subTab: "scripture"
+    });
+    props.push({
+      id: "sanctum_sandtable", kind: "sanctum_sandtable", art: "world_bounty_jade_board",
+      name: `九州灵脉沙盘 · 护山Lv.${lvMap.guard_array}`,
+      badge: "活态魔潮异动抉择 · 驻防故人 · 启护山三波大阵",
+      x: sandtablePos.x, y: sandtablePos.y, r: 44, sanctumKey: "guard_array", station: "sandtable_scripture", subTab: "sandtable"
+    });
+
+    // 4. Southwest Bamboo Friends Veranda + Seated Bonded Companions (zero-modal tea & walk-over spar!)
     const bondedList = ["shen", "pei", "lu", "yan"].filter(cid => getCompanionBondTier(game, cid) >= 1);
     const verandaGuests = bondedList.length ? bondedList : [visitorId];
     props.push({
       id: "sanctum_friends_veranda", kind: "sanctum_friends_veranda", art: "world_sanctum_friends_veranda",
-      name: `故人廊 · ${verandaGuests.length > 1 ? `${verandaGuests.length}位故人在座` : `${visitorMeta.name}在座`}`,
-      badge: "清禾配囊 · 裴照论剑 · 玄松星图 · 砚尘慢镜",
+      name: `故人茶廊 · ${verandaGuests.length > 1 ? `${verandaGuests.length}位故人在座` : `${visitorMeta.name}在座`}`,
+      badge: "清茶话旧 · 赠礼交心 · 邀赴东坪实景论剑",
       npcId: visitorId,
       x: verandaPos.x, y: verandaPos.y, r: 48
     });
-    // V7.2 Living Courtyard: all bonded companions gather naturally around the veranda at non-overlapping spots!
     const guestOffsets = [
-      { dx: 88, dy: 10 },
-      { dx: -94, dy: 18 },
-      { dx: 132, dy: -22 },
-      { dx: -128, dy: -24 }
+      { dx: 112, dy: 14 },
+      { dx: -116, dy: 22 },
+      { dx: 168, dy: -26 },
+      { dx: -164, dy: -28 }
     ];
     verandaGuests.forEach((cid, idx) => {
       const cMeta = NPC_META[cid] || NPC_META.shen;
       const cTier = getCompanionBondTier(game, cid);
-      const off = guestOffsets[idx] || { dx: 82 + idx * 36, dy: 8 };
+      const off = guestOffsets[idx] || { dx: 96 + idx * 42, dy: 10 };
       const gPos = clampToPlaza(verandaPos.x + off.dx, verandaPos.y + off.dy, w, h);
       props.push({
         id: idx === 0 ? "hub_featured_visitor" : ("hub_visitor_" + cid),
@@ -442,38 +495,62 @@
         npcId: cid,
         art: "actor_" + cid,
         name: `${cMeta.name} · ${COMPANION_KEEPSAKES[cid].tierTitles[cTier]}`,
-        badge: cid === "shen" ? "青囊君臣配药 · 清茶赠礼"
-          : cid === "pei" ? "试剑坪三合真身论剑 · 清茶赠礼"
-          : cid === "lu" ? "九州星图推演 · 山门插旗"
-          : "太虚古镜0.75×慢镜拆招",
-        x: gPos.x, y: gPos.y, r: 34, progress: 0
+        badge: cid === "shen" ? "奉茶赠礼 · 青囊配药"
+          : cid === "pei" ? "奉茶赠礼 · 步赴东坪真身论剑"
+          : cid === "lu" ? "奉茶赠礼 · 九州星图勘破"
+          : "奉茶赠礼 · 0.75×古镜拆招",
+        x: gPos.x, y: gPos.y, r: 36, progress: 0
       });
+    });
+
+    // 5. East Dojo Terrace + Zero-Modal Weapon Rack
+    const wfNames = { sword: "青霜剑", spear: "龙胆长枪", chakram: "玄风灵轮" };
+    const curWf = wfNames[(game && game.weaponForm) || "sword"] || "青霜剑";
+    props.push({
+      id: "sanctum_weapon_rack", kind: "sanctum_weapon_rack", art: "weapon_arsenal_trio",
+      name: `百兵剑架 · 当前【${curWf}】`,
+      badge: "点击就地易兵（剑 / 枪 / 轮 · 零弹窗试手）",
+      x: rackPos.x, y: rackPos.y, r: 40
     });
     props.push({
       id: "sanctum_dojo_terrace", kind: "sanctum_dojo_terrace", art: "world_sanctum_dojo_rack",
-      name: "东侧 · 试剑坪",
-      badge: "真怪动作演武 · 0.75×慢镜 · 原装/试装双栏对比",
-      x: dojoPos.x, y: dojoPos.y, r: 48
+      name: "东侧 · 试剑演武坪",
+      badge: "就地唤出真怪演武 · 0.75×慢镜 · 试装双栏对比",
+      x: dojoPos.x, y: dojoPos.y, r: 52
     });
-    const gateBannerNames = { bulwark: "镇岳护脉旗(减伤+10%)", breaker: "破军斩将旗(首领破势+18%)", seeker: "百宝寻踪旗(掉落+20%)" };
-    const activeBannerTag = game.sanctumGateBanner && gateBannerNames[game.sanctumGateBanner] ? ` · ${gateBannerNames[game.sanctumGateBanner]}` : "";
+
+    // 6. North Mountain Gate + Zero-Modal War Banner Stand + Zero-Modal Spirit Pet Perch
+    const gateBannerNames = { bulwark: "镇岳护脉旗", breaker: "破军斩将旗", seeker: "百宝寻踪旗" };
+    const activeBannerLabel = (game.sanctumGateBanner && gateBannerNames[game.sanctumGateBanner]) || "未悬旗";
+    props.push({
+      id: "sanctum_banner_stand", kind: "sanctum_banner_stand", art: "world_prop_vanguard_banner",
+      name: `出征战旗 · ${activeBannerLabel}`,
+      badge: "点击就地轮换山门实体战旗（护盾 / 破势 / 寻宝）",
+      x: bannerPos.x, y: bannerPos.y, r: 40
+    });
+    const petSpec = (game.pet && game.pet.id && typeof SPIRIT_PETS !== "undefined" && SPIRIT_PETS[game.pet.id]) ? SPIRIT_PETS[game.pet.id] : null;
+    props.push({
+      id: "sanctum_pet_perch", kind: "sanctum_pet_perch", art: petSpec ? petSpec.art : "pet_fox",
+      name: petSpec ? `灵兽栖木 · ${petSpec.name} Lv.${game.pet.level || 1}` : "灵兽栖木 · 唤灵契",
+      badge: petSpec ? "点击就地投喂升阶（满级则轮换灵兽 · 零弹窗）" : "点击契约初阶灵兽伴行",
+      x: petPerchPos.x, y: petPerchPos.y, r: 38
+    });
     props.push({
       id: "sanctum_mountain_gate", kind: "sanctum_mountain_gate", art: "world_sanctum_mountain_gate",
-      name: `重新出征 · ${departureName}`,
-      badge: `点击直赴本卷，或按 M 展九州舆图${activeBannerTag}`,
+      name: `出征山门 · ${departureName}`,
+      badge: `点击直赴本卷秘境，或按 M 展九州舆图 · 当前${activeBannerLabel}`,
       nextIdx: departureStage, toTower: false,
-      x: gatePos.x, y: gatePos.y, r: 54
+      x: gatePos.x, y: gatePos.y, r: 58
     });
     return props;
   }
 
   function setupSanctumRestScene(opts = {}) {
     if (!game) return;
-    const canvas = document.getElementById("fx-canvas");
-    const w = (canvas && canvas.width) || window.innerWidth || 1440;
-    const h = (canvas && canvas.height) || window.innerHeight || 900;
     arena.sanctumMode = true;
     arena.sanctumScene = "rest";
+    const wb = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2400, h: 1400 };
+    const w = wb.w, h = wb.h;
     arena.dojoEngageTimer = 0;
     arena.enemies = [];
     arena.projectiles = [];
@@ -499,12 +576,13 @@
       arena.player.x = pPos.x;
       arena.player.y = pPos.y;
     } else {
-      const startPos = clampToPlaza(w * 0.48, h * 0.62, w, h);
+      const startPos = clampToPlaza(w * 0.492, h * 0.615, w, h);
       arena.player.x = startPos.x;
       arena.player.y = startPos.y;
     }
     initScarfRibbon();
     syncFlyingSwords();
+    if (typeof V7CombatFeel !== "undefined" && V7CombatFeel.snapCameraToPlayer) V7CombatFeel.snapCameraToPlayer();
     bumpRoomToken("sanctum_rest");
     renderPropInteractHud();
     if (typeof syncSceneVisualClasses === "function") syncSceneVisualClasses();
@@ -514,6 +592,7 @@
   // Enter Peaceful Immortal Sanctuary Hub (`[H] 听雨洞府` — defaults to quiet `rest` state!)
   function enterSanctumHub(opts = {}) {
     if (!game) return;
+    if (typeof V8SanctumTables !== "undefined") { V8SanctumTables.close(); V8SanctumTables.closeCompanionStrip(); }
     const wasAlreadyRest = Boolean(arena.sanctumMode && arena.sanctumScene === "rest" && !arena.sectDefense?.active);
     const wasPractice = isPracticeModeActive();
     if (arena.dojoFormalGearSnapshot && typeof restoreDojoTrialLoadout === "function") {
@@ -636,6 +715,7 @@
   }
 
   function initArenaStage(stageIdx, towerMode = false, opts = {}) {
+    if (typeof V8SanctumTables !== "undefined") { V8SanctumTables.close(); V8SanctumTables.closeCompanionStrip(); }
     const wasPractice = isPracticeModeActive();
     const wasSanctum = !!arena.sanctumMode;
     if (!wasPractice) {
@@ -806,18 +886,21 @@
     transitionStageScene(stg.arenaArt, towerMode ? "tower" : ("stg_" + arena.stageIdx));
     initAmbientEcosystem();
 
-    const startPos = clampToPlaza(w * 0.34, h * 0.54, w, h);
+    const wbStage = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w, h };
+    const sw = wbStage.w, sh = wbStage.h;
+    const startPos = clampToPlaza(sw * 0.34, sh * 0.54, sw, sh);
     arena.player.x = startPos.x;
     arena.player.y = startPos.y;
     arena.giantSword.x = startPos.x;
     arena.giantSword.y = startPos.y - 24;
     initScarfRibbon();
     syncFlyingSwords();
+    if (typeof V7CombatFeel !== "undefined" && V7CombatFeel.snapCameraToPlayer) V7CombatFeel.snapCameraToPlayer();
 
     if (arena.stageIdx === 0 && !towerMode && opts && opts.restorePrologue && game.prologueStage === "await_thanks" && !game.openingChoice) {
       // Restored mid-prologue save: 3 wolves already defeated, Shen waiting cleanly for dialogue
       bumpRoomToken("prologue_thanks_restore");
-      const shenPos = clampToPlaza(w * 0.70, h * 0.52, w, h);
+      const shenPos = clampToPlaza(sw * 0.68, sh * 0.52, sw, sh);
       arena.props.push({
         id: "shen_rescue", kind: "shen_rescue_talk", art: "actor_shen", name: "沈清禾",
         badge: "与沈清禾说话", x: shenPos.x, y: shenPos.y, r: 46, rescued: true, bubble: ""
@@ -833,12 +916,12 @@
       // Prologue Rescue Scene: Clean rainy temple courtyard with Shen Qinghe & 3 wolves (zero permanent bubble!)
       game.prologueStage = "rescue";
       bumpRoomToken("prologue_rescue");
-      const shenPos = clampToPlaza(w * 0.70, h * 0.52, w, h);
+      const shenPos = clampToPlaza(sw * 0.68, sh * 0.52, sw, sh);
       arena.props.push({
         id: "shen_rescue", kind: "npc_ward", art: "actor_shen", name: "沈清禾",
         x: shenPos.x, y: shenPos.y, r: 46, rescued: false, bubble: ""
       });
-      spawnEnemyPack(["wolf", "wolf", "wolf"], w * 0.54, h * 0.55, 78, 1.0);
+      spawnEnemyPack(["wolf", "wolf", "wolf"], sw * 0.52, sh * 0.55, 110, 1.0);
       arena.enemies.forEach((wolf, i) => {
         wolf.rescueWolf = true;
         wolf.timer = 1.25 + i * 1.05;
@@ -1437,9 +1520,11 @@
     clearCombatOverlaysAndResetCombo({ clearToasts: false, resetCombo: true, clearSettle: true });
     arena.rainIntensity = 1.0;
     renderPropInteractHud();
-    const startPos = clampToPlaza(w * 0.31, h * 0.54, w, h);
+    const wbNode = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w, h };
+    const startPos = clampToPlaza(wbNode.w * 0.28, wbNode.h * 0.54, wbNode.w, wbNode.h);
     arena.player.x = startPos.x;
     arena.player.y = startPos.y;
+    if (typeof V7CombatFeel !== "undefined" && V7CombatFeel.snapCameraToPlayer) V7CombatFeel.snapCameraToPlayer();
     addRipple(startPos.x, startPos.y + 24, 78, "#70ffe6");
     Sound.fanfare();
     spawnCurrentWave();
@@ -1628,9 +1713,9 @@
   function spawnCurrentWave(opts = {}) {
     if (!game || arena.sanctumMode) return;
     arena.waveTransitioning = false;
-    const canvas = document.getElementById("fx-canvas");
-    const w = canvas.width || window.innerWidth;
-    const h = canvas.height || window.innerHeight;
+    const wbWave = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2200, h: 1300 };
+    const w = wbWave.w;
+    const h = wbWave.h;
 
     if (arena.towerMode) {
       arena.props = [];
@@ -1964,9 +2049,8 @@
   }
 
   function spawnTreasureSpirit(x, y) {
-    const canvas = document.getElementById("fx-canvas");
-    const w = canvas.width || 1440, h = canvas.height || 900;
-    const pos = clampToPlaza(x, y, w, h);
+    const wbT = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2200, h: 1300 };
+    const pos = clampToPlaza(x, y, wbT.w, wbT.h);
     const scaledHp = Math.round(95 * (1 + (arena.stageIdx || 0) * 0.45));
     arena.enemies.push({
       uid: "treasure_" + Date.now(),
@@ -2019,9 +2103,8 @@
       metaState.seenEnemies.push(id);
       saveMeta();
     }
-    const canvas = document.getElementById("fx-canvas");
-    const w = canvas.width || 1440, h = canvas.height || 900;
-    const pos = clampToPlaza(x, y, w, h);
+    const wbE = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2200, h: 1300 };
+    const pos = clampToPlaza(x, y, wbE.w, wbE.h);
     const pactHpMult = game && hasPact(game, "frenzy_hp") ? 1.25 : 1.0;
     const pactPosMult = (isBoss && game && hasPact(game, "iron_posture")) ? 1.35 : 1.0;
     const calSpec = game ? getCalamityCycleSpec(game) : CALAMITY_CYCLES[0];

@@ -17,11 +17,16 @@
 
   function bladeAdvance(p, angle, amount) {
     if (amount <= 0) return;
-    const canvas = document.getElementById("fx-canvas");
-    const dest = clampToPlaza(p.x + Math.cos(angle) * amount, p.y + Math.sin(angle) * amount,
-      canvas.width || 1440, canvas.height || 900);
+    // V8.0 Motion-Driven Root-Motion Impulse (replaces 0ms coordinate teleport!):
+    // 18% immediate foot-plant grip + 82% smooth decaying velocity surge over ~0.11s.
+    const immediate = amount * 0.18;
+    const impulse = amount * 0.82;
+    const wb = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2200, h: 1300 };
+    const dest = clampToPlaza(p.x + Math.cos(angle) * immediate, p.y + Math.sin(angle) * immediate, wb.w, wb.h);
     p.x = dest.x;
     p.y = dest.y;
+    p.rootVx = (p.rootVx || 0) * 0.35 + Math.cos(angle) * impulse * 9.5;
+    p.rootVy = (p.rootVy || 0) * 0.35 + Math.sin(angle) * impulse * 9.5;
   }
 
   function bladeFootprint(x, y, angle, reach, arc, shape = "arc", width = 0, center = shape === "impact" ? reach - width : reach) {
@@ -51,25 +56,35 @@
     const { x, y, angle, reach, arc, shape, width, endX, endY, contact } = zone;
     const z = air ? arena.player.z || 0 : 0;
     const arcAngle = Math.atan2(Math.sin(angle) / 0.71, Math.cos(angle));
-    bladeShow.emit("swing", {x, y: y - z, angle:arcAngle, step, weapon, heavy, air, reach, duration,
-      move, endX, endY: endY - z, contact, arc, shape, width, isFollowup: Boolean(isFollowup), source});
+    const useV7Gl = typeof V7Renderer !== "undefined" && V7Renderer.ready;
+    if (!useV7Gl) {
+      bladeShow.emit("swing", {x, y: y - z, angle:arcAngle, step, weapon, heavy, air, reach, duration,
+        move, endX, endY: endY - z, contact, arc, shape, width, isFollowup: Boolean(isFollowup), source});
+    }
+    // V8.0 Single Pivot-Aligned Feibai Slash: anchored strictly at shoulder pivot, distinct swing plane per combo beat!
     if (typeof V7Vfx !== "undefined") {
+      const pFace = (arena.player && arena.player.facing) || (Math.cos(angle) >= 0 ? 1 : -1);
       const smearColor = heavy ? "#ffb84d"
         : (weapon === "chakram") ? "#d69eff"
         : (weapon === "spear") ? "#ffe89e"
         : (arena.stageElement === "frost") ? "#80ecff"
         : (arena.stageElement === "thunder") ? "#c792ff"
         : "#52ead2";
+      const isBeat4Cleave = (step === 3 || (heavy && shape === "impact"));
+      const smearShape = shape === "thrust" ? "thrust"
+        : isBeat4Cleave ? "cleave"
+        : (step === 2 ? "spin" : "arc");
       V7Vfx.pushSmear({
-        x, y: y - 20 - z,
+        x: x + pFace * 10,
+        y: y - 28 - z,
         ang: angle,
-        radius: Math.max(72, reach * 0.78),
-        span: shape === "impact" || step === 2 ? Math.PI * 1.65 : Math.min(2.5, Math.max(1.65, (arc || 1.1) * 2.1)),
-        dir: step % 2 === 1 ? -1 : 1,
-        width: heavy || step === 3 ? 52 : 34,
-        shape: shape === "thrust" ? "thrust" : (step === 2 ? "spin" : "arc"),
+        radius: Math.max(78, reach * 0.80),
+        span: smearShape === "spin" ? Math.PI * 1.68 : smearShape === "cleave" ? 1.38 : 1.96,
+        dir: step === 1 ? -1 : 1,
+        width: isBeat4Cleave ? 48 : step === 2 ? 36 : 32,
+        shape: smearShape,
         color: smearColor,
-        dur: Math.max(0.16, Math.min(0.32, (duration || 0.22) * 1.05)),
+        dur: Math.max(0.15, Math.min(0.28, (duration || 0.21) * 1.02)),
         heavy: Boolean(heavy || step === 3)
       });
     }
@@ -96,13 +111,15 @@
     e.swordMarks = Math.min(BLADE_RESPONSE.maxMarks, (e.swordMarks || 0) + amount);
   }
 
-  // Only enemies and rough jade enter the automatic flying-sword path. Destructible
-  // scenery has its own damage handler, and must never enter the enemy death path.
-  function sendCompanionBlades(p, target, step) {
+  // V8.0 Synergy-Triggered Flying Swords:
+  // Keep orbiting swords calmly poised behind Gu Changqing during beats 1-3 so the primary blade
+  // dominates visual feedback; unleash coordinated flying-sword bursts on Beat 4 finishers & Morph/Detonate/Volley!
+  function sendCompanionBlades(p, target, step, forceBurst = false) {
     if (SWORD_STANCES[arena.stanceIdx].id !== "hunt" || !arena.swords.length) return;
+    if (!forceBurst && step !== 3) return;
     if (target && !arena.enemies.includes(target) && target.kind !== "rough_jade") target = null;
     if (!target || target.hp <= 0) {
-      let best = null, bestDist = 360;
+      let best = null, bestDist = 420;
       for (const e of arena.enemies) {
         if (e.hp <= 0) continue;
         const d = Math.hypot(e.x - p.x, e.y - p.y);
@@ -112,12 +129,11 @@
     }
     if (!target) {
       target = arena.props.find(pr => pr.kind === "rough_jade" && pr.hp > 0 &&
-        Math.hypot(pr.x - pointer.x, pr.y - pointer.y) < pr.r + 36 && Math.hypot(pr.x - p.x, pr.y - p.y) < 280);
+        Math.hypot(pr.x - pointer.x, pr.y - pointer.y) < pr.r + 36 && Math.hypot(pr.x - p.x, pr.y - p.y) < 300);
     }
     if (!target || target.hp <= 0) return;
     const count = arena.swords.length;
-    let left = step === 3 ? Math.min(game.school === "sword" ? 5 : 4, count)
-      : Math.min(2, Math.max(1, Math.floor((count + 1) / 3)));
+    let left = Math.min(game.school === "sword" ? 5 : 4, count);
     for (let i = 0; i < count && left > 0; i++) {
       const sw = arena.swords[i];
       if (sw.state !== "orbit") continue;
@@ -1023,6 +1039,10 @@
       return !e.lungeHitDone && Math.hypot(dx, dy) <= e.r + 64 &&
         (dx * Math.cos(e.lungeAng || 0) + dy * Math.sin(e.lungeAng || 0)) >= -16;
     }
+    if (e.state === "swing") {
+      const sSw = e.swingSpec || getEnemyAttackSpec(e);
+      return !e.swingHitDone && Math.hypot(x - e.x, (y - (e.y + (sSw.originYOff || 14))) / (sSw.ellY || 0.56)) <= (sSw.r || e.r + 74) + 22;
+    }
     if (e.flankTelegraph > 0) return Math.hypot(x - e.flankTargetX, y - e.flankTargetY) <= e.r + 66;
     const s = getEnemyAttackSpec(e);
     const dx = x - e.x, dy = y - e.y;
@@ -1082,7 +1102,7 @@
       if (e.hp <= 0 || e.lowSweepWindup || e.grabWindup) continue;
       const windowSec = counterWindowSec(e, game);
       const nearImpact = (e.state === "windup" && e.timer <= windowSec) ||
-        e.state === "lunge" || e.mirrorTimer > 0 || (e.flankTelegraph > 0 && e.flankTelegraph <= windowSec);
+        e.state === "lunge" || (e.state === "swing" && !e.swingHitDone) || e.mirrorTimer > 0 || (e.flankTelegraph > 0 && e.flankTelegraph <= windowSec);
       if (!nearImpact) continue;
       const inDanger = threatensBladePoint(e, startX, startY) ||
         (!e.perilous && threatensBladePoint(e, startX + dx * 44, startY + dy * 44));

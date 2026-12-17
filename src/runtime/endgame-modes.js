@@ -853,8 +853,8 @@
     resetStageTransitionState();
     closeModal();
     closeDrawer();
-    const cv = document.getElementById("fx-canvas");
-    const w = (cv && cv.width) || 1440, h = (cv && cv.height) || 900;
+    const wbDef = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2400, h: 1400 };
+    const w = wbDef.w, h = wbDef.h;
 
     // V6 Whitelist Defense State: enter sanctumMode in explicit "defense" state with ZERO rest buildings/NPCs!
     arena.stageEpoch += 1;
@@ -882,8 +882,9 @@
     hideDojoControlBar();
 
     const p = arena.player;
-    const pStart = clampToPlaza(w * 0.50, h * 0.64, w, h);
+    const pStart = clampToPlaza(w * 0.50, h * 0.62, w, h);
     p.x = pStart.x; p.y = pStart.y; p.z = 0; p.vz = 0; p.facing = 1;
+    if (typeof V7CombatFeel !== "undefined" && V7CombatFeel.snapCameraToPlayer) V7CombatFeel.snapCameraToPlayer();
     const stInit = getCombatStats(game);
     game.hp = stInit.maxHp; game.mp = stInit.maxMp;
     refillImmortalGourd();
@@ -990,8 +991,8 @@
   function spawnSectDefenseWave(waveNum) {
     const sd = arena.sectDefense;
     if (!sd || !sd.active) return;
-    const cv = document.getElementById("fx-canvas");
-    const w = (cv && cv.width) || 1440, h = (cv && cv.height) || 900;
+    const wbDefW = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds) ? V8StageSpace.getWorldBounds() : { w: 2400, h: 1400 };
+    const w = wbDefW.w, h = wbDefW.h;
     const realmBase = STAGE_SCALING[Math.min(4, Math.max(1, rankOf(game.realm)))] || 3.1;
     const rScale = realmBase * (0.85 + (waveNum - 1) * 0.16);
     const edgeAngles = [0.15, 0.85, 2.25, 2.95, -0.55, -2.55];

@@ -36,6 +36,11 @@
       return;
     }
 
+    // 1b. V8.0 Diegetic Full-Canvas Sanctum Table active: block background combat shortcuts
+    if (typeof V8SanctumTables !== "undefined" && V8SanctumTables.isOpen()) {
+      return;
+    }
+
     // 2. Modal open (MUST run before cutscene so a modal over a cutscene still traps Tab and closes on Escape)
     const bd = document.getElementById("modal-backdrop");
     const modalOpen = !!(bd && bd.classList.contains("open"));
@@ -388,26 +393,28 @@
       return;
     }
 
-    const isSanctumInteractKey = Boolean(
-      typeof isSanctumRest === "function" && isSanctumRest() &&
-      (ev.code === "KeyE" || ev.code === "KeyF")
+    // V8.0 Context-Smart E Interact: interacts with nearby safe/tactical prop first, otherwise falls through to E Posture/Weapon Swap in combat!
+    const nearbyInteractiveProp = typeof pickInteractiveProp === "function" ? pickInteractiveProp("confirm") : arena.nearbyProp;
+    const isContextInteractKey = Boolean(
+      (ev.code === "KeyE" && nearbyInteractiveProp) ||
+      (typeof isSanctumRest === "function" && isSanctumRest() && (ev.code === "KeyE" || ev.code === "KeyF"))
     );
-    if ((ev.code === "Enter" || ev.code === "NumpadEnter" || isSanctumInteractKey) && (arena.nearbyProp || typeof pickInteractiveProp === "function" || typeof describeDeparture === "function")) {
+    if ((ev.code === "Enter" || ev.code === "NumpadEnter" || isContextInteractKey) && (arena.nearbyProp || typeof pickInteractiveProp === "function" || typeof describeDeparture === "function")) {
       if (!aeIsRoleButton && (!aeTag || !/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/i.test(aeTag))) {
         const heldPostOverlay = Boolean(
           (cutscene.heldKeysUntilRelease && cutscene.heldKeysUntilRelease.has(ev.code)) ||
           (modalInputGuard && modalInputGuard.heldKeysUntilRelease && modalInputGuard.heldKeysUntilRelease.has(ev.code))
         );
-        const prEnter = typeof pickInteractiveProp === "function" ? pickInteractiveProp("confirm") : arena.nearbyProp;
+        const prEnter = nearbyInteractiveProp;
         if (prEnter) {
           ev.preventDefault();
           if (ev.repeat || heldPostOverlay) return;
           interactWithProp(prEnter);
           return;
         }
-        // No nearby world prop: if departure strip is visible, focus it WITHOUT immediately departing!
+        // No nearby world prop: if departure strip is visible (and Enter pressed), focus it WITHOUT immediately departing!
         const stripFocus = document.getElementById("battle-clear-strip");
-        if (stripFocus && !stripFocus.hidden && !ev.repeat && !heldPostOverlay) {
+        if ((ev.code === "Enter" || ev.code === "NumpadEnter") && stripFocus && !stripFocus.hidden && !ev.repeat && !heldPostOverlay) {
           ev.preventDefault();
           if (stripFocus.classList.contains("is-collapsed") && typeof expandDepartureStrip === "function") {
             expandDepartureStrip(true);
@@ -426,13 +433,20 @@
     for (const [act, cfg] of Object.entries(keybinds)) {
       if (cfg.kb === ev.code) { matchedBind = act; break; }
     }
-    if (!matchedBind && (ev.code === "ShiftLeft" || ev.code === "ShiftRight")) {
-      matchedBind = "jump";
+    // V8.0 8-Key Streamlined Core + 100% Legacy Key Aliases (`Backquote -> posture`, `Z -> jump`, `X -> finisher`, `C -> soul`, `Y -> stance`)
+    if (!matchedBind) {
+      if (ev.code === "Backquote") matchedBind = "posture";
+      else if (ev.code === "KeyZ" || ev.code === "ShiftLeft" || ev.code === "ShiftRight") matchedBind = "jump";
+      else if (ev.code === "KeyX") matchedBind = "finisher";
+      else if (ev.code === "KeyC") matchedBind = "soul";
+      else if (ev.code === "KeyY") matchedBind = "stance";
     }
     if (matchedBind) {
       if (ev.code === "Space") ev.preventDefault();
       if (matchedBind === "slash") duelControl.pressLeft(true);
-      else triggerMappedAction(matchedBind);
+      else if (matchedBind === "ult" && arena.player && (arena.player.ultCd || 0) > 0 && (arena.swordIntent || 0) >= 100) {
+        triggerMappedAction("finisher");
+      } else triggerMappedAction(matchedBind);
     } else if (ev.code === "KeyB" && keybinds.meditate && keybinds.meditate.kb === "KeyB") {
       startLiveTribulation();
     } else if (ev.code === "KeyL") {

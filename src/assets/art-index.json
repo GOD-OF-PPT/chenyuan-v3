@@ -36,7 +36,9 @@
     "ui_jade_boulders_sheet",
     "ui_forge_blades_sheet",
     "world_prop_vanguard_banner",
-    "world_prop_treasure_spirit"
+    "world_prop_treasure_spirit",
+    "v8_weapons_sheet",
+    "v8_fg_canopy_sheet"
   ],
   "assets": [
     {
@@ -337,15 +339,15 @@
       "key": "v7_hero_combo_a",
       "file": "src/assets/actors/v7_hero_combo_a.webp",
       "mime": "image/webp",
-      "bytes": 120626,
-      "sha256": "a7fc68df65c52a974d13c9d68f4646d3456fad65bae9781c09d5787bcda5a77d"
+      "bytes": 135892,
+      "sha256": "a201418ed4867d5104187684d6e4758ca0c56a5ece94d5db904911b0c4ea065a"
     },
     {
       "key": "v7_hero_combo_b",
       "file": "src/assets/actors/v7_hero_combo_b.webp",
       "mime": "image/webp",
-      "bytes": 92904,
-      "sha256": "464ff38fe420cfde8b1ab7d8c4f7d070905748fdc1a4efcf7a8a1e72f8f7dda6"
+      "bytes": 137704,
+      "sha256": "8406d694e8b8b1a0667f33e4c119323b7a6639d9f88dfc552eaf7e04084e9c41"
     },
     {
       "key": "v7_hero_idle",
@@ -365,8 +367,8 @@
       "key": "v7_hero_run",
       "file": "src/assets/actors/v7_hero_run.webp",
       "mime": "image/webp",
-      "bytes": 126994,
-      "sha256": "4f417aed8393a93ea99c797ab269c773ceb9d6beb5b028e8727e8466c228a38b"
+      "bytes": 174248,
+      "sha256": "67ec1f95fceaed84b8c8bf3c3ee4dbf82642c898d4248c090ed006e975cc9917"
     },
     {
       "key": "v7_hero_spirit_cast",
@@ -428,8 +430,8 @@
       "key": "v7_warden_anim",
       "file": "src/assets/actors/v7_warden_anim.webp",
       "mime": "image/webp",
-      "bytes": 122248,
-      "sha256": "dea8de44a7846bd991a486eb479ba2fc6e8ea17a2a66047f86fc7de66ab56953"
+      "bytes": 165518,
+      "sha256": "6a64558e318fba17939b9cdfa70ae75268f053f4eb4d46f8edd38053cdef0117"
     },
     {
       "key": "v7_wolf_attack",
@@ -451,6 +453,13 @@
       "mime": "image/webp",
       "bytes": 87852,
       "sha256": "3b6de081c2df272663f069e8d0b89256d1a60c0f3d8554a7df21501b1361f97a"
+    },
+    {
+      "key": "v8_weapons_sheet",
+      "file": "src/assets/actors/v8_weapons_sheet.webp",
+      "mime": "image/webp",
+      "bytes": 33380,
+      "sha256": "467440d8f7566af598c51e409eb15c6bfbbf135a3828eb52549d969cb25d1d2b"
     },
     {
       "key": "weapon_arsenal_trio",
@@ -1326,6 +1335,13 @@
       "mime": "image/webp",
       "bytes": 293204,
       "sha256": "f2c2ae4dd0a545dd3b5e93a862bd90ee65747b26bbcea9947dd72f15c8798e27"
+    },
+    {
+      "key": "v8_fg_canopy_sheet",
+      "file": "src/assets/world/v8_fg_canopy_sheet.webp",
+      "mime": "image/webp",
+      "bytes": 104084,
+      "sha256": "608adb4e1c20596aa31d5f727bcca635bdbfdd55256fe8e1b0a88a1ac3da7676"
     },
     {
       "key": "world_anvil_tiangong_forge",

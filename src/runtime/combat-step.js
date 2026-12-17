@@ -331,14 +331,21 @@
     e.hitFlash = 0.14;
     bumpCombo(1);
     if (isHeavySkill || isCrit) Sound.fleshHit(isHeavySkill ? 2 : 1);
-    if (isHeavySkill && !e.isBoss && e.state !== "stun" && (e.poiseArmorTimer || 0) <= 0) {
+    // V8.0 Responsive Hitstun Ladder: eliminate frustrating 2-hit mob hyper-armor!
+    // Normal mobs stagger cleanly on heavy/combo hits; agile mobs perform a brief evasive hopback after 5 consecutive hits.
+    const isHeavyArmored = Boolean(e.isBoss || e.isElite || e.vanguard || e.id === "warden" || e.id === "sentinel");
+    if (!isHeavyArmored && e.state !== "stun" && e.state !== "swing" && e.state !== "lunge") {
       e.flinchCount = (e.flinchCount || 0) + 1;
-      e.flinchTimer = Math.max(e.flinchTimer || 0, 0.20);
-      if (e.flinchCount >= 2) {
+      e.flinchTimer = Math.max(e.flinchTimer || 0, isHeavySkill ? 0.26 : 0.12);
+      if (e.flinchCount >= 5 && (e.id === "wolf" || e.id === "shadow")) {
         e.flinchCount = 0;
-        e.poiseArmorTimer = 2.2;
-        addFloat("🛡 妖躯霸体!", e.x, e.y - e.r - 18, "#ffb86b", 12);
+        const awayAng = Math.atan2(e.y - arena.player.y, e.x - arena.player.x);
+        e.kx = Math.cos(awayAng) * 9.5;
+        e.ky = Math.sin(awayAng) * 6.5;
+        e.flinchTimer = 0.24;
       }
+    } else if (isHeavySkill && !e.isBoss && e.state !== "stun" && e.state !== "swing") {
+      e.flinchTimer = Math.max(e.flinchTimer || 0, 0.18);
     }
 
     const kAng = hitAng !== null ? hitAng : Math.atan2(e.y - arena.player.y, e.x - arena.player.x);
@@ -1006,8 +1013,11 @@
     if (arena.ultCineTimer > 0) arena.ultCineTimer = Math.max(0, arena.ultCineTimer - dt);
     if (!game || arena.paused || cutscene.active || document.getElementById("welcome-screen").style.display !== "none") return;
     const canvas = document.getElementById("fx-canvas");
-    const w = (canvas && canvas.width) || window.innerWidth;
-    const h = (canvas && canvas.height) || window.innerHeight;
+    const wbStep = (typeof V8StageSpace !== "undefined" && V8StageSpace.getWorldBounds)
+      ? V8StageSpace.getWorldBounds()
+      : { w: (canvas && canvas.width) || window.innerWidth || 1440, h: (canvas && canvas.height) || window.innerHeight || 900 };
+    const w = wbStep.w;
+    const h = wbStep.h;
     if (!arena.sanctumMode && arena.encounterTelemetry) arena.encounterTelemetry.elapsedSec += dt;
     if ((arena.impactFrames || 0) > 0) {
       arena.impactFrames = Math.max(0, arena.impactFrames - dt * 60);
@@ -1349,11 +1359,22 @@
     let moveDirX = 0;
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
+      p.rootVx = 0; p.rootVy = 0;
       p.x += p.vx; p.y += p.vy;
       moveDirX = p.vx;
       moving = true;
       p.afterimages.push({ x: p.x, y: p.y, facing: p.facing, a: 0.58 });
     } else {
+      // V8.0 Smooth Root-Motion Velocity Integration (replaces 0ms teleport steps!)
+      if (Math.abs(p.rootVx || 0) > 1.5 || Math.abs(p.rootVy || 0) > 1.5) {
+        p.x += (p.rootVx || 0) * dt;
+        p.y += (p.rootVy || 0) * dt;
+        const rmDecay = Math.exp(-13.0 * dt);
+        p.rootVx = (p.rootVx || 0) * rmDecay;
+        p.rootVy = (p.rootVy || 0) * rmDecay;
+      } else {
+        p.rootVx = 0; p.rootVy = 0;
+      }
       const twoPActive = Boolean(arena.coop2P && arena.coop2P.active);
       let mx = (keysDown["KeyD"] || (!twoPActive && keysDown["ArrowRight"]) ? 1 : 0) - (keysDown["KeyA"] || (!twoPActive && keysDown["ArrowLeft"]) ? 1 : 0) + GamepadSystem.moveX;
       let my = (keysDown["KeyS"] || (!twoPActive && keysDown["ArrowDown"]) ? 1 : 0) - (keysDown["KeyW"] || (!twoPActive && keysDown["ArrowUp"]) ? 1 : 0) + GamepadSystem.moveY;
@@ -1376,12 +1397,16 @@
       if (mx !== 0 || my !== 0) {
         const len = Math.hypot(mx, my) || 1;
         const mSpd = (arena.mountState && arena.mountState.active) ? (MYTHIC_MOUNTS[arena.mountState.mountId || "qilin"].spdMult || 1.45) : 1.0;
-        p.x += (mx / len) * st.speed * mSpd;
-        p.y += (my / len) * st.speed * mSpd;
-        p.facing = mx >= 0 ? 1 : -1;
+        // V8.0 Ground Attack-Commitment Braking Friction (eliminates horse-stance ice-skating!)
+        const curCast = (typeof playerAction !== "undefined" && playerAction.isOccupyingBody()) ? playerAction.current : null;
+        const inAttackCommit = Boolean(curCast && curCast.elapsed < (curCast.recoverAt || curCast.duration * 0.72) && (p.z || 0) <= 4);
+        const atkBrake = inAttackCommit ? ((arena.weaponPosture === "xuanzhong" || curCast.step === 3) ? 0.16 : 0.28) : 1.0;
+        p.x += (mx / len) * st.speed * mSpd * atkBrake;
+        p.y += (my / len) * st.speed * mSpd * atkBrake;
+        if (!inAttackCommit) p.facing = mx >= 0 ? 1 : -1;
         moveDirX = mx / len;
-        moving = true;
-        p.bob += dt * 11.5;
+        moving = !inAttackCommit;
+        p.bob += dt * (inAttackCommit ? 4.0 : 11.5);
       } else {
         p.bob += dt * 3.2;
       }
@@ -1410,6 +1435,11 @@
           p.animDur = 0.4;
         }
       }
+    }
+    // V8.0 Solid Obstacle Pushout + Polygon Walkable NavMesh Clamping!
+    if (typeof V8StageSpace !== "undefined" && V8StageSpace.resolveObstacleCollisions) {
+      const obsP = V8StageSpace.resolveObstacleCollisions(p.x, p.y, 18, { ignoreSolid: (p.z || 0) > 22 });
+      p.x = obsP.x; p.y = obsP.y;
     }
     const clampedP = clampToPlaza(p.x, p.y, w, h);
     p.x = clampedP.x; p.y = clampedP.y;
@@ -1609,7 +1639,7 @@
             arena.currentDmgBucket = prevSwB;
           }
         } else if (sw.state === "orbit") {
-          // Hunt idle formation: lift cleanly above waist & behind back (p.y - 46 +/- 18 -> >= 62px above boots at p.y + 34!)
+          // V8.0 Quiet Poised Back-Arc Formation: swords breathe calmly behind Gu Changqing until active player synergy triggers them!
           const phase = sw.angle + (idx * Math.PI * 2) / totalSw;
           const sinP = Math.sin(phase);
           const backDir = -(p.facing || 1);
@@ -1620,32 +1650,6 @@
           sw.restAng = backDir < 0 ? (Math.PI - 0.28) : 0.28;
           sw.x += (homeX - sw.x) * 0.24;
           sw.y += (homeY - sw.y) * 0.24;
-          // Single slow probing sword every ~2.2s to seed sword marks; bulk sword launches come from active player LMB/RMB!
-          if (!dojoIdle && !probeDispatchedThisFrame && (arena.autoProbeCd || 0) <= 0) {
-            let best = null, bestDist = 290;
-            for (const e of arena.enemies) {
-              const d = Math.hypot(e.x - p.x, e.y - p.y);
-              if (d < bestDist) { bestDist = d; best = e; }
-            }
-            if (!best && (typeof canAutoTargetWorldObjects !== "function" || canAutoTargetWorldObjects())) {
-              for (const pr of arena.props) {
-                if (pr.kind === "rough_jade" && pr.hp > 0 && Math.hypot(pr.x - p.x, pr.y - p.y) < 250) { best = pr; break; }
-              }
-            }
-            if (best) {
-              probeDispatchedThisFrame = true;
-              arena.autoProbeCd = (hasLaw(game, "void_haste") ? 1.85 : 2.25) / Math.min(1.35, st.atkHaste);
-              sw.state = "strike";
-              sw.target = best;
-              sw.isActiveSynergy = false;
-              sw.timer = 0.42;
-              sw.maxStrikeT = 0.42;
-              sw.curveSign = (idx % 2 === 0 ? 1 : -1) * (0.65 + (idx % 3) * 0.22);
-              sw.zDepth = 1;
-            } else {
-              arena.autoProbeCd = 0.35;
-            }
-          }
         } else if (sw.state === "strike") {
           sw.zDepth = 1;
           const tgt = sw.target;
@@ -2140,6 +2144,51 @@
         if (e.id === "warden") { targetSx = 0.90; targetSy = 1.16; }
         else if (e.id === "wolf") { targetSx = 1.15; targetSy = 0.82; }
         else { targetSx = 1.14; targetSy = 0.86; }
+      } else if (e.state === "swing") {
+        // V8.0 Active Physical Weapon Swing Phase (95-125ms): forward commitment step + live impact frame!
+        const sDur = Math.max(0.06, e.swingDur || 0.11);
+        const sAng = Number.isFinite(e.swingAng) ? e.swingAng : (e.facing < 0 ? Math.PI : 0);
+        const stepSpd = (34 / sDur) * dt * witchMult;
+        e.x += Math.cos(sAng) * stepSpd;
+        e.y += Math.sin(sAng) * stepSpd * 0.68;
+        e.timer -= dt * witchMult;
+        if (!e.swingHitDone && e.timer <= sDur * 0.52) {
+          e.swingHitDone = true;
+          const sSpec = e.swingSpec || getEnemyAttackSpec(e);
+          const offY = sSpec.originYOff || 14;
+          const ellY = sSpec.ellY || 0.56;
+          const hitR = sSpec.r || (e.r + 74);
+          Sound.drum(e.swingIsBossWarden ? 0.24 : 0.18);
+          Sound.slash(true);
+          addDecal(e.x, e.y + offY, 0, e.swingIsBossWarden ? 72 : hitR * 0.72, e.swingIsBossWarden ? "spider_crack" : "scorch");
+          if (e.swingIsBossWarden) {
+            arena.shockRings.push({ x: e.x, y: e.y + offY, r: 22, maxR: e.partSevered ? 135 : 310, spd: 205, hitPlayer: false, color: "#ffb142", sourceName: e.name || "守山石卫" });
+          } else {
+            arena.slashes.push({ x: e.x, y: e.y, r: hitR, ang: sAng, t: 0, color: "#ff6b6b", heavy: false });
+          }
+          const isoDist = Math.hypot(p.x - e.x, (p.y - (e.y + offY)) / ellY);
+          if (p.invuln <= 0 && (p.z || 0) < 22 && isoDist <= hitR) {
+            hurtPlayer(e.heavy, { sourceName: e.name || "妖兽", moveName: e.swingIsBossWarden ? "陨岳重击" : "重劈震地", isHeavy: true });
+            if (!arena.enemies.includes(e)) continue;
+          }
+          if (!e.swingIsBossWarden && e.enraged) {
+            for (let k = 0; k < 6; k++) {
+              const oa = (k * Math.PI * 2) / 6 + 0.3;
+              arena.projectiles.push({
+                friendly: false, kind: "orb", x: e.x, y: e.y,
+                vx: Math.cos(oa) * 5.6, vy: Math.sin(oa) * 5.6 * 0.75,
+                ang: oa, r: 12, dmg: e.atk, life: 2.0, color: "#ff6b81",
+                sourceName: e.name || "狂暴妖兽", moveName: "妖元散射"
+              });
+            }
+          }
+        }
+        if (e.timer <= 0) {
+          const wasBossW = Boolean(e.swingIsBossWarden);
+          e.perilous = false;
+          e.swingIsBossWarden = false;
+          enterEnemyRecover(e, wasBossW ? (e.vanguard ? 1.05 : e.enraged ? 0.52 : 0.76) : (e.enraged ? 0.44 : (e.id === "warden" ? 0.64 : 0.50)));
+        }
       } else if (e.state === "lunge") {
         if (e.id === "wolf") { targetSx = 1.24; targetSy = 0.80; }
         else { targetSx = 0.88; targetSy = 1.14; }
@@ -2306,7 +2355,7 @@
           e.timer = e.enraged ? 0.36 : 0.48;
         }
       } else if (e.state === "chase") {
-        if (Math.abs(dx) > 6) e.facing = dx >= 0 ? 1 : -1;
+        if (Math.abs(dx) > 18) e.facing = dx >= 0 ? 1 : -1;
         const moveSpd = (e.isBoss ? 2.15 : 2.35) * slowMult;
         const v7Goal = (typeof V7AIDirector !== "undefined") ? V7AIDirector.getChaseTarget(e, p) : { x: p.x, y: p.y, stalking: false };
         const gdx = v7Goal.x - e.x, gdy = v7Goal.y - e.y;
@@ -2415,13 +2464,15 @@
                 });
               });
             } else if (e.id === "warden") {
-              // Mountain Colossus: Isometric Ellipse Slam matching visual telegraph!
-              addDecal(e.x, e.y + atkSpec.originYOff, 0, 72, "spider_crack");
-              arena.shockRings.push({ x: e.x, y: e.y + atkSpec.originYOff, r: 22, maxR: e.partSevered ? 135 : 310, spd: 205, hitPlayer: false, color: "#ffb142", sourceName: e.name || "守山石卫" });
-              if (p.invuln <= 0 && Math.hypot(p.x - e.x, (p.y - (e.y + atkSpec.originYOff)) / atkSpec.ellY) <= atkSpec.r) {
-                hurtPlayer(e.heavy, { sourceName: e.name || "守山石卫", moveName: "陨岳重击", isHeavy: true });
-                if (!arena.enemies.includes(e)) continue;
-              }
+              // V8.0 3-Phase Physical Boss Slam: transition from windup -> active downward swing!
+              e.state = "swing";
+              e.swingDur = 0.125;
+              e.timer = e.swingDur;
+              e.swingHitDone = false;
+              e.swingIsBossWarden = true;
+              e.swingSpec = atkSpec;
+              e.swingAng = bAng;
+              continue;
             } else if (e.id === "serpent") {
               if (!e.partSevered) arena.frostPools.push({ x: e.aimX, y: e.aimY, r: 92, life: 5.5 });
               for (let k = -2; k <= 2; k++) {
@@ -2468,29 +2519,15 @@
             e.state = "lunge";
             e.timer = cSpec.dur;
           } else if (e.attackType === "slam") {
+            // V8.0 3-Phase Physical Slam (`windup -> swing -> recover`): weapon visually swings downward before landing impact!
             const sSpec = getEnemyAttackSpec(e);
-            Sound.drum(0.18);
-            Sound.slash(true);
-            addDecal(e.x, e.y + sSpec.originYOff, 0, sSpec.r * 0.72, "scorch");
-            arena.slashes.push({ x: e.x, y: e.y, r: sSpec.r, ang: 0, t: 0, color: "#ff6b6b", heavy: false });
-            // Exact isometric ellipse hit check matching telegraph!
-            const isoDist = Math.hypot(p.x - e.x, (p.y - (e.y + sSpec.originYOff)) / sSpec.ellY);
-            if (p.invuln <= 0 && isoDist <= sSpec.r) {
-              hurtPlayer(e.heavy, { sourceName: e.name || "妖兽", moveName: "重劈震地", isHeavy: true });
-              if (!arena.enemies.includes(e)) continue;
-            }
-            if (e.enraged) {
-              for (let k = 0; k < 6; k++) {
-                const oa = (k * Math.PI * 2) / 6 + 0.3;
-                arena.projectiles.push({
-                  friendly: false, kind: "orb", x: e.x, y: e.y,
-                  vx: Math.cos(oa) * 5.6, vy: Math.sin(oa) * 5.6 * 0.75,
-                  ang: oa, r: 12, dmg: e.atk, life: 2.0, color: "#ff6b81",
-                  sourceName: e.name || "狂暴妖兽", moveName: "妖元散射"
-                });
-              }
-            }
-            enterEnemyRecover(e, e.enraged ? 0.40 : (e.id === "warden" ? 0.56 : 0.44));
+            e.state = "swing";
+            e.swingDur = (e.id === "warden" || e.isBoss) ? 0.12 : 0.095;
+            e.timer = e.swingDur;
+            e.swingHitDone = false;
+            e.swingIsBossWarden = false;
+            e.swingSpec = sSpec;
+            e.swingAng = Math.atan2((e.aimY || p.y) - e.y, (e.aimX || p.x) - e.x);
           } else {
             const baseAng = Math.atan2(e.aimY - e.y, e.aimX - e.x);
             const angles = e.enraged ? [-0.44, -0.22, 0, 0.22, 0.44] : [-0.24, 0, 0.24];
@@ -2505,6 +2542,51 @@
             });
             enterEnemyRecover(e, e.enraged ? 0.36 : 0.46);
           }
+        }
+      } else if (e.state === "swing") {
+        // V8.0 Active Physical Weapon Swing Phase (95-125ms): forward commitment step + live impact frame!
+        const sDur = Math.max(0.06, e.swingDur || 0.11);
+        const sAng = Number.isFinite(e.swingAng) ? e.swingAng : (e.facing < 0 ? Math.PI : 0);
+        const stepSpd = (34 / sDur) * dt * witchMult;
+        e.x += Math.cos(sAng) * stepSpd;
+        e.y += Math.sin(sAng) * stepSpd * 0.68;
+        e.timer -= dt * witchMult;
+        if (!e.swingHitDone && e.timer <= sDur * 0.52) {
+          e.swingHitDone = true;
+          const sSpec = e.swingSpec || getEnemyAttackSpec(e);
+          const offY = sSpec.originYOff || 14;
+          const ellY = sSpec.ellY || 0.56;
+          const hitR = sSpec.r || (e.r + 74);
+          Sound.drum(e.swingIsBossWarden ? 0.24 : 0.18);
+          Sound.slash(true);
+          addDecal(e.x, e.y + offY, 0, e.swingIsBossWarden ? 72 : hitR * 0.72, e.swingIsBossWarden ? "spider_crack" : "scorch");
+          if (e.swingIsBossWarden) {
+            arena.shockRings.push({ x: e.x, y: e.y + offY, r: 22, maxR: e.partSevered ? 135 : 310, spd: 205, hitPlayer: false, color: "#ffb142", sourceName: e.name || "守山石卫" });
+          } else {
+            arena.slashes.push({ x: e.x, y: e.y, r: hitR, ang: sAng, t: 0, color: "#ff6b6b", heavy: false });
+          }
+          const isoDist = Math.hypot(p.x - e.x, (p.y - (e.y + offY)) / ellY);
+          if (p.invuln <= 0 && (p.z || 0) < 22 && isoDist <= hitR) {
+            hurtPlayer(e.heavy, { sourceName: e.name || "妖兽", moveName: e.swingIsBossWarden ? "陨岳重击" : "重劈震地", isHeavy: true });
+            if (!arena.enemies.includes(e)) continue;
+          }
+          if (!e.swingIsBossWarden && e.enraged) {
+            for (let k = 0; k < 6; k++) {
+              const oa = (k * Math.PI * 2) / 6 + 0.3;
+              arena.projectiles.push({
+                friendly: false, kind: "orb", x: e.x, y: e.y,
+                vx: Math.cos(oa) * 5.6, vy: Math.sin(oa) * 5.6 * 0.75,
+                ang: oa, r: 12, dmg: e.atk, life: 2.0, color: "#ff6b81",
+                sourceName: e.name || "狂暴妖兽", moveName: "妖元散射"
+              });
+            }
+          }
+        }
+        if (e.timer <= 0) {
+          const wasBossW = Boolean(e.swingIsBossWarden);
+          e.perilous = false;
+          e.swingIsBossWarden = false;
+          enterEnemyRecover(e, wasBossW ? (e.vanguard ? 1.05 : e.enraged ? 0.52 : 0.76) : (e.enraged ? 0.44 : (e.id === "warden" ? 0.64 : 0.50)));
         }
       } else if (e.state === "lunge") {
         // Frame-rate-independent dt-scaled lunge matching shared telegraph corridor!
@@ -2538,8 +2620,52 @@
           enterEnemyRecover(e, e.enraged ? 0.36 : 0.42);
         }
       }
+      if (typeof V8StageSpace !== "undefined" && V8StageSpace.resolveObstacleCollisions && !e.isTitan && (e.airborneZ || 0) < 20) {
+        const obsE = V8StageSpace.resolveObstacleCollisions(e.x, e.y, (e.r || 28) * 0.68);
+        e.x = obsE.x; e.y = obsE.y;
+      }
       const ce = clampToPlaza(e.x, e.y, w, h);
       e.x = ce.x; e.y = ce.y;
+    }
+
+    // V8.0 Actor-vs-Actor Circular Body Separation (prevents zero-distance paper-cutout overlap & enemy stacking!)
+    if (!arena.cloudFlight?.active && arena.enemies.length > 0) {
+      const liveGround = arena.enemies.filter(e => e && e.hp > 0 && !e.isTreasure && !e.isTitan && (e.airborneZ || 0) < 18);
+      // 1. Pairwise enemy-vs-enemy anti-stacking
+      for (let i = 0; i < liveGround.length; i++) {
+        for (let j = i + 1; j < liveGround.length; j++) {
+          const a = liveGround[i], b = liveGround[j];
+          const dx = b.x - a.x, dy = (b.y - a.y) / 0.72;
+          const dist = Math.hypot(dx, dy);
+          const minD = ((a.r || 28) + (b.r || 28)) * 0.74;
+          if (dist < minD) {
+            const ang = dist > 0.01 ? Math.atan2(dy, dx) : (i * 1.7 + j);
+            const push = (minD - dist) * 0.42;
+            const px = Math.cos(ang) * push, py = Math.sin(ang) * push * 0.72;
+            a.x -= px; a.y -= py; b.x += px; b.y += py;
+          }
+        }
+      }
+      // 2. Player-vs-enemy solid body separation (disabled during invulnerable dash-through or aerial jump)
+      if ((p.dashTimer || 0) <= 0 && (p.z || 0) < 18) {
+        for (const e of liveGround) {
+          const dx = p.x - e.x, dy = (p.y - e.y) / 0.72;
+          const dist = Math.hypot(dx, dy);
+          const minD = (18 + (e.r || 28)) * 0.84;
+          if (dist < minD) {
+            const ang = dist > 0.01 ? Math.atan2(dy, dx) : (p.facing < 0 ? 0 : Math.PI);
+            const overlap = minD - dist;
+            const eShare = e.isBoss ? 0.12 : 0.44;
+            const pShare = 1 - eShare;
+            p.x += Math.cos(ang) * overlap * pShare;
+            p.y += Math.sin(ang) * overlap * pShare * 0.72;
+            e.x -= Math.cos(ang) * overlap * eShare;
+            e.y -= Math.sin(ang) * overlap * eShare * 0.72;
+          }
+        }
+        const cpSep = clampToPlaza(p.x, p.y, w, h);
+        p.x = cpSep.x; p.y = cpSep.y;
+      }
     }
 
     for (let i = arena.projectiles.length - 1; i >= 0; i--) {
@@ -2823,9 +2949,108 @@
     const st = getCombatStats(game);
     const p = arena.player;
 
-    if (pr.kind === "sanctum_spirit_eye" || pr.kind === "sanctum_craft_wing" || pr.kind === "sanctum_council_hall" ||
+    if (pr.kind === "sanctum_weapon_rack") {
+      // V8.0 Zero-Modal Courtyard Prop: Weapon Rack direct cycle
+      if (typeof cycleWeaponArsenalForm === "function") cycleWeaponArsenalForm();
+      const wfNames = { sword: "青霜剑", spear: "龙胆长枪", chakram: "玄风灵轮" };
+      const curWf = wfNames[(game && game.weaponForm) || "sword"] || "青霜剑";
+      pr.name = `百兵剑架 · 当前【${curWf}】`;
+      Sound.clang(1.35, 0.11);
+      addRipple(pr.x, pr.y + 18, 92, "#70ffe6");
+      addFloat(`易兵【${curWf}】· 可就地挥剑试手`, pr.x, pr.y - 42, "#9effec", 16, true);
+      renderPropInteractHud();
+      return true;
+    } else if (pr.kind === "sanctum_banner_stand") {
+      // V8.0 Zero-Modal Courtyard Prop: War Banner Stand direct cycle
+      const order = ["bulwark", "breaker", "seeker"];
+      const meta = {
+        bulwark: { name: "镇岳护脉旗", col: "#70ffe6", tip: "出征自动展开 16% 护体真气盾" },
+        breaker: { name: "破军斩将旗", col: "#ff9e78", tip: "出征开局预蓄 45% 无上剑意" },
+        seeker:  { name: "百宝寻踪旗", col: "#ffe28a", tip: "出征直赐 +20 探脉灵石" }
+      };
+      const curIdx = order.indexOf(game.sanctumGateBanner);
+      const nextId = order[(curIdx + 1) % order.length];
+      game.sanctumGateBanner = nextId;
+      const spec = meta[nextId];
+      pr.name = `出征战旗 · ${spec.name}`;
+      const gateProp = arena.props.find(x => x && x.kind === "sanctum_mountain_gate");
+      if (gateProp) gateProp.badge = `点击直赴本卷秘境，或按 M 展九州舆图 · 当前${spec.name}`;
+      Sound.bianzhong(523.25, 0.10);
+      addRipple(pr.x, pr.y + 18, 108, spec.col);
+      addFloat(`山门升旗【${spec.name}】· ${spec.tip}`, pr.x, pr.y - 46, spec.col, 16, true);
+      saveGame();
+      updateHud();
+      renderPropInteractHud();
+      return true;
+    } else if (pr.kind === "sanctum_pet_perch") {
+      // V8.0 Zero-Modal Courtyard Prop: Spirit Pet Perch direct adopt / feed / cycle
+      if (!guardNotInTribulation("灵兽栖木")) return false;
+      const petOrder = Object.keys(SPIRIT_PETS);
+      if (!game.pet || !game.pet.id || !hasOwn(SPIRIT_PETS, game.pet.id)) {
+        game.pet = { id: petOrder[0] || "fox", level: 1, skills: { tier3: null, tier5: null } };
+        const sp = SPIRIT_PETS[game.pet.id];
+        pr.art = sp.art;
+        pr.name = `灵兽栖木 · ${sp.name} Lv.1`;
+        pr.badge = "点击就地投喂升阶（满级则轮换灵兽 · 零弹窗）";
+        Sound.fanfare();
+        addRipple(pr.x, pr.y + 16, 98, "#70ffe6");
+        addFloat(`契约本命灵兽【${sp.name}】随行！`, pr.x, pr.y - 44, "#9effec", 16, true);
+        saveGame(); updateHud(); renderPropInteractHud();
+        return true;
+      }
+      const curLv = Math.max(1, Math.min(5, Math.floor(num(game.pet.level, 1))));
+      const cost = curLv < 5 && typeof getPetNextFeedCost === "function" ? getPetNextFeedCost(curLv) : null;
+      if (cost && typeof canAffordPetFeed === "function" && canAffordPetFeed(game) && !isPracticeModeActive()) {
+        Object.entries(cost.mats).forEach(([mk, req]) => {
+          game.inventory[mk] = Math.max(0, Math.floor(num(game.inventory[mk], 0)) - req);
+        });
+        game.pet.level = cost.nextLevel;
+        if (!game.pet.skills || typeof game.pet.skills !== "object") game.pet.skills = { tier3: null, tier5: null };
+        if (game.pet.level >= 3) unlockAchievement("ach_pet3");
+        const sp = SPIRIT_PETS[game.pet.id];
+        pr.name = `灵兽栖木 · ${sp.name} Lv.${game.pet.level}`;
+        Sound.fanfare();
+        addRipple(pr.x, pr.y + 16, 118, "#ffe28a");
+        addFloat(`${sp.name} 投喂晋升 Lv.${game.pet.level}！`, pr.x, pr.y - 46, "#ffe89e", 17, true);
+        saveGame(); updateHud(); renderPropInteractHud();
+        const pendTier = typeof getPendingPetSkillTier === "function" ? getPendingPetSkillTier(game) : null;
+        if (pendTier && typeof openPetSkillChoiceModal === "function") openPetSkillChoiceModal(pendTier);
+        return true;
+      }
+      const nextPetId = petOrder[(petOrder.indexOf(game.pet.id) + 1) % petOrder.length];
+      game.pet.id = nextPetId;
+      const nextSp = SPIRIT_PETS[nextPetId];
+      pr.art = nextSp.art;
+      pr.name = `灵兽栖木 · ${nextSp.name} Lv.${curLv}`;
+      Sound.qiOrb(3);
+      addRipple(pr.x, pr.y + 16, 94, "#70ffe6");
+      const miss = curLv < 5 && typeof getPetFeedMissingSummary === "function" ? `（升阶缺 ${getPetFeedMissingSummary(game)}）` : "";
+      addFloat(`换携灵兽【${nextSp.name}】${miss}`, pr.x, pr.y - 44, "#9effec", 15, true);
+      saveGame(); updateHud(); renderPropInteractHud();
+      return true;
+    } else if (pr.kind === "sanctum_cauldron" || pr.kind === "sanctum_anvil" || pr.kind === "sanctum_jade_desk" ||
+        pr.kind === "sanctum_gourd_mat" || pr.kind === "sanctum_scripture_stand" || pr.kind === "sanctum_sandtable") {
+      if (!guardNotInTribulation("洞府工坊")) return false;
+      if (typeof V8SanctumTables !== "undefined" && typeof V8SanctumTables.open === "function") {
+        const stationMap = {
+          sanctum_cauldron:        { st: "alchemy",             sub: null },
+          sanctum_anvil:           { st: "forge",               sub: null },
+          sanctum_jade_desk:       { st: "jade_gourd",          sub: "jade" },
+          sanctum_gourd_mat:       { st: "jade_gourd",          sub: "gourd" },
+          sanctum_scripture_stand: { st: "sandtable_scripture", sub: "scripture" },
+          sanctum_sandtable:       { st: "sandtable_scripture", sub: "sandtable" }
+        };
+        const cfg = stationMap[pr.kind];
+        V8SanctumTables.open(cfg.st, { subTab: cfg.sub, propX: pr.x, propY: pr.y });
+        return true;
+      }
+    } else if (pr.kind === "sanctum_spirit_eye" || pr.kind === "sanctum_craft_wing" || pr.kind === "sanctum_council_hall" ||
         pr.kind === "sanctum_friends_veranda" || pr.kind === "sanctum_dojo_terrace" || pr.kind === "sanctum_mountain_gate") {
       if (!guardNotInTribulation("洞府设施")) return false;
+      if (pr.kind === "sanctum_friends_veranda" && typeof V8SanctumTables !== "undefined" && typeof V8SanctumTables.openCompanionTeaStrip === "function") {
+        V8SanctumTables.openCompanionTeaStrip(pr.npcId || (typeof getFeaturedSanctumVisitor === "function" ? getFeaturedSanctumVisitor(game) : "shen"));
+        return true;
+      }
       const zoneKey = pr.workbench || pr.kind.replace(/^sanctum_/, "");
       if (typeof openSanctumWorkbench === "function") openSanctumWorkbench(zoneKey);
       else openSanctumUpgradeModal();
@@ -2891,8 +3116,13 @@
       openSanctumUpgradeModal();
     } else if (pr.kind === "companion_npc") {
       if (!guardNotInTribulation("故人交互")) return false;
-      if (pr.npcId && NPC_META[pr.npcId]) openCompanionInteractModal(pr.npcId);
-      else toggleDrawer("story");
+      if (arena.sanctumMode && typeof V8SanctumTables !== "undefined" && typeof V8SanctumTables.openCompanionTeaStrip === "function") {
+        V8SanctumTables.openCompanionTeaStrip(pr.npcId || (typeof getFeaturedSanctumVisitor === "function" ? getFeaturedSanctumVisitor(game) : "shen"));
+      } else if (pr.npcId && NPC_META[pr.npcId]) {
+        openCompanionInteractModal(pr.npcId);
+      } else {
+        toggleDrawer("story");
+      }
     } else if (pr.kind === "bounty_board") {
       openObjectivesModal("bounties");
     } else if (pr.kind === "taixu_craft_alchemy") {

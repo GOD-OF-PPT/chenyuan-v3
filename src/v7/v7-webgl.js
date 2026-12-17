@@ -163,7 +163,7 @@
           "uResolution", "uCam", "uTime", "uMode"
         ]);
         progReflect = link(V7_SHADERS.waterReflectVert, V7_SHADERS.waterReflectFrag, [
-          "uReflectTex", "uTime", "uAlpha", "uRippleStrength"
+          "uReflectTex", "uTime", "uAlpha", "uRippleStrength", "uWaterZoneCount", "uWaterZones"
         ]);
         progFloor = link(V7_SHADERS.diegeticFloorVert, V7_SHADERS.diegeticFloorFrag, [
           "uResolution", "uCam", "uOriginSize", "uDir", "uMode",
@@ -298,8 +298,8 @@
       setBlend("normal");
     }
 
-    function compositeReflections(alpha = 0.24, rippleStrength = 1.0) {
-      if (!ready || !reflTex || alpha <= 0.005) return;
+    function compositeReflections(alpha = 0.24, rippleStrength = 1.0, waterZonesBuf = null, waterZoneCount = 0) {
+      if (!ready || !reflTex || alpha <= 0.005 || waterZoneCount <= 0 || !waterZonesBuf) return;
       gl.useProgram(progReflect.prog);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, reflTex);
@@ -307,6 +307,8 @@
       gl.uniform1f(progReflect.loc.uTime, curTime);
       gl.uniform1f(progReflect.loc.uAlpha, alpha);
       gl.uniform1f(progReflect.loc.uRippleStrength, rippleStrength);
+      gl.uniform1i(progReflect.loc.uWaterZoneCount, Math.min(8, waterZoneCount));
+      gl.uniform4fv(progReflect.loc.uWaterZones, waterZonesBuf);
       setBlend("normal");
       gl.bindVertexArray(vaoQuadClip);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -465,6 +467,7 @@
       get ready() { return ready; },
       get width() { return width; },
       get height() { return height; },
-      get time() { return curTime; }
+      get time() { return curTime; },
+      getCamMat3() { return curCam; }
     };
   })();
