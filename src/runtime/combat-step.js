@@ -134,7 +134,7 @@
       } else {
         Sound.clang(1.5, 0.08);
         spawnSparks(e.x, e.y - 12, 6, hitAng || 0, 2.0, "#ffe28a");
-        addFloat("镜反! 用空格一闪/爆剑破镜", e.x, e.y - e.r - 14, "#ffe28a", 13);
+        addFloat("铜镜反震", e.x, e.y - e.r - 14, "#ffe28a", 13);
         rawDmg = Math.round(rawDmg * 0.35);
       }
     }
@@ -1922,11 +1922,10 @@
             if ((p.dashTimer || 0) > 0 && prevInv <= 0.55) p.invuln = 0; // Low seismic fissure catches ground rolls!
             hurtPlayer(gs.dmg, { sourceName: (gs.owner && gs.owner.name) || "镇守妖兽", moveName: "下段裂地危招", isHeavy: true });
             p.invuln = Math.max(p.invuln || 0, prevInv, 0.35);
-            addFloat("⚠ 下段裂地波！(按Z凌空踏剑可反制)", p.x, p.y - 58, "#38f9d7", 14, true);
           }
         } else {
           gs.hitPlayer = true;
-          addFloat("未跃起！（试在下段青紫波近身时按 Z 踏剑借力）", p.x, p.y - 46, "#38f9d7", 13.5);
+          addFloat("未跃起！（试在下段青紫波近身时按 F/Shift 踏剑借力）", p.x, p.y - 46, "#38f9d7", 13.5);
         }
       }
       if (gs.r >= gs.maxR) arena.groundSweeps.splice(gi, 1);
@@ -2225,7 +2224,6 @@
             e.flankTargetX = behind.x;
             e.flankTargetY = behind.y;
             e.flankTelegraph = 0.68;
-            addFloat("⚠ 影袭绕背 · 空格一闪反杀！", e.x, e.y - e.r - 26, "#ff8787", 14, true, { banner: true, perilous: true });
           }
         }
       }
@@ -2235,12 +2233,11 @@
           e.beamCd = 4.2;
           const bAng = Math.atan2(p.y - e.y, p.x - e.x) - 0.52;
           arena.bossBeams.push({
-            x: e.x, y: e.y - 6, startAng: bAng, curAng: bAng, sweep: 1.04,
+            owner: e, x: e.x, y: e.y - 28, startAng: bAng, curAng: bAng, sweep: 1.04,
             t: -0.55, dur: 0.95, len: 390, dmg: Math.round(e.atk * 1.15),
             color: arena.stageIdx === 2 ? "#70ffe6" : "#ff6b6b", hitCd: 0, sourceName: e.name || "狂暴首领"
           });
           arena.shockRings.push({ x: e.x, y: e.y + 14, r: 24, maxR: 290, spd: 185, hitPlayer: false, color: "#ffb142", sourceName: e.name || "秘境首领" });
-          addFloat("⚠ 旋空妖光 · 空格一闪穿波！", e.x, e.y - e.r - 24, "#ffe28a", 15, true, { banner: true, perilous: true });
         }
       }
       const enterEnemyRecover = (en, durOverride = null) => {
@@ -2325,11 +2322,7 @@
           e.curWindupTotal = e.timer;
           if ((e.id === "puppet" || e.variantTrait === "mirror_pulse") && !e.perilous && !e.lowSweepWindup && !e.grabWindup && !e.partSevered) e.mirrorTimer = e.timer;
           Sound.perilousGong(e.grabWindup ? "grab" : e.lowSweepWindup ? "low" : e.perilous ? "red" : "gold");
-          if (e.grabWindup) {
-            addFloat("🤜【擒】暗金夺命投 · 出重击/易剑/C魂印正面拼刀反制！", e.x, e.y - e.r - 40, "#ffae33", 16.5, true, { banner: true, perilous: true });
-          } else if (e.lowSweepWindup) {
-            addFloat("🌊【下段危】地脉裂波 · 按 Z 踏剑跃破！", e.x, e.y - e.r - 38, "#38f9d7", 16.5, true, { banner: true, perilous: true });
-          } else if (e.perilous) {
+          if (e.perilous) {
             const sig = BOSS_SIGNATURE_MOVES[e.id];
             if (e.isBoss && sig) addFloat(sig.perilousName, e.x, e.y - e.r - 36, "#ff5e57", 17, true, { banner: true, perilous: true });
           }

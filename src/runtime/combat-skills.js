@@ -61,7 +61,7 @@
       bladeShow.emit("swing", {x, y: y - z, angle:arcAngle, step, weapon, heavy, air, reach, duration,
         move, endX, endY: endY - z, contact, arc, shape, width, isFollowup: Boolean(isFollowup), source});
     }
-    // V8.0 Single Pivot-Aligned Feibai Slash: anchored strictly at shoulder pivot, distinct swing plane per combo beat!
+    // V9.0.1 Blade-Hugging Sword-Qi Smear: aligns strictly to active weapon swing plane (never a detached vertical bracket!)
     if (typeof V7Vfx !== "undefined") {
       const pFace = (arena.player && arena.player.facing) || (Math.cos(angle) >= 0 ? 1 : -1);
       const smearColor = heavy ? "#ffb84d"
@@ -70,21 +70,22 @@
         : (arena.stageElement === "frost") ? "#80ecff"
         : (arena.stageElement === "thunder") ? "#c792ff"
         : "#52ead2";
-      const isBeat4Cleave = (step === 3 || (heavy && shape === "impact"));
-      const smearShape = shape === "thrust" ? "thrust"
+      const isAirThrust = Boolean(air && step === 0);
+      const isBeat4Cleave = (!isAirThrust && (step === 3 || (heavy && shape === "impact")));
+      const smearShape = (shape === "thrust" || isAirThrust) ? "thrust"
         : isBeat4Cleave ? "cleave"
         : (step === 2 ? "spin" : "arc");
       V7Vfx.pushSmear({
-        x: x + pFace * 10,
-        y: y - 28 - z,
+        x: isAirThrust ? (x + Math.cos(angle) * 22) : (x + pFace * 10),
+        y: isAirThrust ? (y - 34 - z) : (y - 28 - z),
         ang: angle,
-        radius: Math.max(78, reach * 0.80),
-        span: smearShape === "spin" ? Math.PI * 1.68 : smearShape === "cleave" ? 1.38 : 1.96,
+        radius: isAirThrust ? 74 : Math.min(82, Math.max(54, reach * 0.54)),
+        span: smearShape === "spin" ? Math.PI * 1.55 : smearShape === "cleave" ? 1.32 : 1.72,
         dir: step === 1 ? -1 : 1,
-        width: isBeat4Cleave ? 48 : step === 2 ? 36 : 32,
+        width: isAirThrust ? 16 : isBeat4Cleave ? 34 : step === 2 ? 24 : 20,
         shape: smearShape,
         color: smearColor,
-        dur: Math.max(0.15, Math.min(0.28, (duration || 0.21) * 1.02)),
+        dur: isAirThrust ? 0.14 : Math.max(0.12, Math.min(0.19, (duration || 0.18) * 0.82)),
         heavy: Boolean(heavy || step === 3)
       });
     }

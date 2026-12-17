@@ -194,7 +194,6 @@
     p.airComboStep = 0;
     p.plunging = false;
     Sound.skyLeapWhoosh();
-    addRipple(p.x, p.y + 30, 52, "#70ffe6");
 
     // Check if Vaulting over an active or imminent Cyan-Violet Low Ground Sweep (`踏剑借力 Vault Counter`)!
     const st = getCombatStats(game);
@@ -274,7 +273,6 @@
       }
     } else {
       pushTelemetryInput("🕊御风腾跃", false);
-      addFloat("🕊 御风腾跃 · 凌空剑势", p.x, p.y - 62, "#80ecff", 16, true);
     }
     updateHud();
   }

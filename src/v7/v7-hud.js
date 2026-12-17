@@ -270,6 +270,8 @@ const V7Hud = (() => {
       if (!txt) continue;
       const isNumeric = /^[-+]?\d+[!?]?$/.test(txt) || /^暴\s*-?\d+/.test(txt) || /^\d+\s*暴击/.test(txt);
       if (bodyModeApplied === "combat" && !isNumeric && !keptStamps.has(f)) continue;
+      const isKeyTutorialSpam = !isNumeric && !(typeof arena !== "undefined" && arena && arena.sanctumMode) && /(空格|右键|左键|按\s*[A-Z]|凌空剑势)/.test(txt);
+      if (isKeyTutorialSpam) continue;
 
       const pt = worldTransform ? worldTransform.transformPoint({ x: f.x, y: f.y }) : { x: f.x, y: f.y };
       const sz = isNumeric

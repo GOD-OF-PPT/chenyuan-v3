@@ -120,22 +120,24 @@ const V7Vfx = (() => {
         }
         gl.drawRibbon(pts, 0, "add");
       } else {
-        const span = s.shape === "spin" ? PI * 1.88 : s.span;
-        const headU = Math.min(1.0, t * 2.4);
-        const tailU = Math.max(0.0, t * 1.05 - 0.15);
+        const span = s.shape === "spin" ? PI * 1.65 : s.span;
+        const headU = Math.min(1.0, t * 2.5);
+        const tailU = Math.max(0.0, t * 1.15 - 0.14);
         const steps = 14;
         const pts = [];
         for (let k = 0; k <= steps; k++) {
           const frac = k / steps;
           const u = tailU + (headU - tailU) * frac;
           const a = s.ang + (u - 0.5) * span * s.dir;
-          const rad = s.radius * (0.94 + 0.12 * sin(frac * PI));
-          const taper = Math.pow(sin(frac * PI), 0.72) * (0.55 + 0.65 * frac);
+          // Inward-to-outward crescent spiral + 2.5D diagonal slash-plane cant so blade smear flows organically!
+          const rad = s.radius * (0.66 + 0.34 * frac);
+          const taper = Math.pow(sin(frac * PI), 1.25) * (0.50 + 0.65 * frac);
+          const tiltY = sin(a) * rad * 0.48 - cos(a - s.ang) * (s.dir * 8 * (frac - 0.5));
           pts.push({
             x: s.x + cos(a) * rad,
-            y: s.y + sin(a) * rad * 0.64,
-            halfW: s.halfW * 1.15 * taper * (1 - t * 0.32),
-            r: cr, g: cg, b: cb, a: alpha
+            y: s.y + tiltY,
+            halfW: s.halfW * 1.05 * taper * (1 - t * 0.35),
+            r: cr, g: cg, b: cb, a: alpha * 0.85
           });
         }
         gl.drawRibbon(pts, 0, "add");
@@ -672,14 +674,16 @@ const V7Vfx = (() => {
       }
       const foe = duelControl.subject;
       if (foe && foe.hp > 0 && (!arena.sanctumMode || arena.dojoEngageTimer > 0)) {
-        const r = (foe.r || 24) + 12;
         const isExec = typeof bladeExecutionReady === "function" && bladeExecutionReady(foe, p);
-        const fullMarks = (foe.swordMarks || 0) >= 6;
-        const lc = isExec ? [1.0, 0.34, 0.34] : fullMarks ? [1.0, 0.88, 0.46] : [0.48, 0.96, 0.88];
-        const la = (duelControl.locked || isExec ? 0.88 : 0.52) * dim;
-        for (let j = 0; j < 3; j++) {
-          const a0 = j * (PI * 2 / 3) + (rm ? 0 : nowSec * 0.45) - 0.50;
-          drawArcRibbon(gl, foe.x, foe.y + 20, r, r * 0.52, a0, a0 + 1.0, duelControl.locked || isExec ? 2.4 : 1.5, lc[0], lc[1], lc[2], la, 6, "add");
+        // Only draw understated target floor crescents on explicit player hard-lock or execution-ready (never passive soft-target clutter!)
+        if (duelControl.locked || isExec) {
+          const r = (foe.r || 24) + 12;
+          const lc = isExec ? [1.0, 0.34, 0.34] : [0.48, 0.96, 0.88];
+          const la = (isExec ? 0.82 : 0.58) * dim;
+          for (let j = 0; j < 3; j++) {
+            const a0 = j * (PI * 2 / 3) + (rm ? 0 : nowSec * 0.45) - 0.45;
+            drawArcRibbon(gl, foe.x, foe.y + 20, r, r * 0.52, a0, a0 + 0.9, isExec ? 2.2 : 1.6, lc[0], lc[1], lc[2], la, 6, "add");
+          }
         }
       }
     }
@@ -729,10 +733,71 @@ const V7Vfx = (() => {
     }
   }
 
-  // 10. V7.3 Foreground Combat VFX (Giant Sword, Hover Chakrams, Sky Bolts, Thunder Orbs, Blink Streaks, Blade Clash, Warship Strike)
-  function drawForegroundCombatFx(gl, nowSec, dWeight = 0) {
+  // 10. V7.3/V9.0.1 Foreground Combat VFX (Giant Sword, Hover Chakrams, Sky Bolts, Thunder Orbs, Boss Breath Plumes, Blink Streaks, Blade Clash, Warship Strike)
+  function drawForegroundCombatFx(gl, nowSec, dWeight = 0, enemySamples = null) {
     if (!gl || !gl.ready || typeof arena === "undefined" || !arena) return;
     const dim = 1 - clamp(dWeight * 0.32, 0, 0.36);
+
+    // Organic Boss Breath / Spirit Torrent (`arena.bossBeams` — replaces old flat 2D square-capped cyan bar!)
+    if (arena.bossBeams && arena.bossBeams.length) {
+      for (const bm of arena.bossBeams) {
+        const owner = bm.owner || (arena.enemies || []).find(e => e && e.hp > 0 && e.isBoss);
+        const es = (owner && enemySamples && enemySamples.get) ? enemySamples.get(owner) : null;
+        const ox = es?.eyeWorld ? es.eyeWorld.x : ((owner ? owner.x + (owner.facing || 1) * 18 : bm.x));
+        const oy = es?.eyeWorld ? (es.eyeWorld.y + 10) : ((owner ? owner.y - 42 : bm.y - 24));
+        const ang = bm.t < 0 ? bm.startAng : bm.curAng;
+        const [br, bg, bb] = hexToRgb(bm.color || "#ff6b6b");
+        const ux = cos(ang), uy = sin(ang);
+        const px = -uy, py = ux;
+
+        if (bm.t < 0) {
+          // Windup breath-gathering glow at boss jaw + short soft wisp (NO 390px ruler line!)
+          const wProg = clamp(1 + bm.t / 0.55, 0, 1);
+          const wLen = 42 + wProg * 48;
+          gl.drawRibbon([
+            { x: ox, y: oy, halfW: 3.5 + wProg * 4.5, r: br, g: bg, b: bb, a: 0.42 * wProg },
+            { x: ox + ux * wLen * 0.55, y: oy + uy * wLen * 0.55, halfW: 5.0 * wProg, r: br, g: bg, b: bb, a: 0.28 * wProg },
+            { x: ox + ux * wLen, y: oy + uy * wLen, halfW: 0.6, r: br, g: bg, b: bb, a: 0.0 }
+          ], 1, "add");
+          gl.pushLight(ox, oy, 95 + wProg * 65, br, bg, bb, 0.65 * wProg, 1.3);
+        } else {
+          // Active undulating organic beast-breath plume tapering cleanly at mouth & tip!
+          const lifeU = clamp(bm.t / Math.max(0.1, bm.dur || 0.95), 0, 1);
+          const fade = clamp(lifeU * 6.0, 0, 1) * clamp((1 - lifeU) * 4.5, 0, 1);
+          if (fade > 0.02) {
+            const len = (bm.len || 380) * (0.28 + 0.72 * Math.min(1, lifeU * 5.0));
+            const outerPts = [];
+            const corePts = [];
+            const segs = 14;
+            for (let k = 0; k <= segs; k++) {
+              const u = k / segs;
+              const d = u * len;
+              const sway = sin(nowSec * 21.0 - u * 8.5) * (7.5 * u);
+              const bx = ox + ux * d + px * sway;
+              const by = oy + uy * d + py * sway;
+              const env = sin(Math.pow(u, 0.62) * PI);
+              const pulse = 1.0 + 0.16 * sin(nowSec * 28.0 - u * 11.0);
+              outerPts.push({
+                x: bx, y: by,
+                halfW: Math.max(1.0, 2.5 + env * 15.5 * pulse),
+                r: br, g: bg, b: bb,
+                a: env * 0.62 * fade
+              });
+              corePts.push({
+                x: bx, y: by,
+                halfW: Math.max(0.5, 1.0 + env * 5.2),
+                r: Math.min(1, br * 0.45 + 0.55), g: Math.min(1, bg * 0.45 + 0.55), b: Math.min(1, bb * 0.45 + 0.55),
+                a: env * 0.66 * fade
+              });
+            }
+            gl.drawRibbon(outerPts, 1, "add");
+            gl.drawRibbon(corePts, 1, "add");
+            gl.pushLight(ox, oy, 150, br, bg, bb, 0.75 * fade, 1.3);
+            gl.pushLight(ox + ux * len * 0.65, oy + uy * len * 0.65, 195, br, bg, bb, 0.55 * fade, 1.2);
+          }
+        }
+      }
+    }
 
     // Giant Sword stance colossal blade (`巨阙镇岳`)
     const curStance = typeof SWORD_STANCES !== "undefined" ? SWORD_STANCES[arena.stanceIdx]?.id : "orbit";

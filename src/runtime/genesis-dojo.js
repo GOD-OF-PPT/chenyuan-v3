@@ -2552,7 +2552,7 @@
           addFloat("🤜【擒】暗金夺命投 · 按右键/重击迎击拼刀！", e.x, e.y - 74, "#ffae33", 15, true);
         } else if (isLowMode) {
           Sound.perilousGong();
-          addFloat("🌊【下段危】地裂横扫 · 按 Z 凌空踏剑借力！", e.x, e.y - 74, "#38f9d7", 15, true);
+          addFloat("🌊【下段危】地裂横扫 · 按 F/Shift 凌空踏剑借力！", e.x, e.y - 74, "#38f9d7", 15, true);
         } else if (e.perilous) {
           Sound.perilousGong();
           addFloat("【危】重招蓄势 · 练习空格太虚凝时！", e.x, e.y - 72, "#ff6b6b", 15, true);
@@ -3339,6 +3339,7 @@
       Object.keys(raw.burnedLifespanRealms).forEach(rk => { if (raw.burnedLifespanRealms[rk]) g.burnedLifespanRealms[rk] = true; });
     }
     g.pastLifeSteleResolved = !!raw.pastLifeSteleResolved;
+    g._v7CounterSeen = Boolean(raw._v7CounterSeen || g.openingChoice || rankOf(g.realm) >= 1);
     g.tutorialDismissed = !!raw.tutorialDismissed;
     if (typeof raw.tutorialStep === "number" && Number.isFinite(raw.tutorialStep)) {
       g.tutorialStep = Math.max(0, Math.min(4, Math.floor(raw.tutorialStep)));

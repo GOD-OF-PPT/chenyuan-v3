@@ -147,21 +147,18 @@
         float centerDist = abs(v - 0.5) * 2.0; // 0 at spine, 1 at edge
 
         if (uMode < 0.5) {
-          // Feibai Calligraphy Blade Smear: razor bright leading edge + dry-brush bristle streaks + dark ink rim!
+          // Feibai Calligraphy Blade Smear: translucent flowing sword-qi mist with subtle core highlight (ZERO opaque sticker border!)
           float bristle = vnoise(vec2(u * 14.0 - uTime * 7.5, v * 26.0));
           float bristle2 = vnoise(vec2(u * 6.0 - uTime * 3.0, v * 11.0));
-          float tailFade = smoothstep(0.0, 0.24, u) * smoothstep(1.0, 0.86, u);
-          float feibaiCut = smoothstep(0.18 + (1.0 - u) * 0.42, 0.72, bristle * 0.65 + bristle2 * 0.35 + (1.0 - centerDist) * 0.55);
-          float edgeMask = smoothstep(1.0, 0.12, centerDist) * tailFade * feibaiCut;
+          float tailFade = smoothstep(0.0, 0.26, u) * smoothstep(1.0, 0.84, u);
+          float feibaiCut = smoothstep(0.22 + (1.0 - u) * 0.44, 0.78, bristle * 0.65 + bristle2 * 0.35 + (1.0 - centerDist) * 0.52);
+          float edgeMask = pow(smoothstep(1.0, 0.08, centerDist), 1.35) * tailFade * feibaiCut;
           if (edgeMask < 0.02) discard;
 
-          // Leading core white-hot blade highlight near v = 0.22..0.46
-          float hotCore = smoothstep(0.45, 0.0, abs(v - 0.36)) * smoothstep(0.25, 0.92, u);
-          // Subtle ink-wash dark border on trailing back edge (v > 0.68)
-          float inkBack = smoothstep(0.58, 0.95, v) * 0.72;
-          vec3 col = mix(vColor.rgb, vec3(1.0, 0.99, 0.93), hotCore * 0.88);
-          col = mix(col, vec3(0.025, 0.08, 0.12), inkBack);
-          float a = edgeMask * vColor.a;
+          // Subtle luminous leading sword-edge core (no dark opaque rim!)
+          float hotCore = smoothstep(0.28, 0.0, abs(v - 0.38)) * smoothstep(0.28, 0.90, u);
+          vec3 col = mix(vColor.rgb, vec3(0.98, 0.99, 0.96), hotCore * 0.42);
+          float a = edgeMask * vColor.a * 0.84;
           fragColor = vec4(col * a, a);
         } else if (uMode < 1.5) {
           // Silky wind stream / Verlet celadon scarf cloth
@@ -254,21 +251,34 @@
       uniform float uMode;      // 0=lunge furrow, 1=cone sweep, 2=ellipse ripple/slam, 3=crane wind corridor
       out vec2 vLocal;          // normalized shape coords
       void main() {
-        vec2 pLocal;
+        vec2 wp;
         if (uMode < 0.5 || (uMode > 2.5 && uMode < 3.5)) {
           // Corridor starting at origin (0..len) x (-halfW..+halfW)
           float u = aQuad.x * 0.5 + 0.5;
-          pLocal = vec2(u * uOriginSize.z, aQuad.y * uOriginSize.w);
+          vec2 pLocal = vec2(u * uOriginSize.z, aQuad.y * uOriginSize.w);
           vLocal = vec2(u, aQuad.y); // x: 0..1, y: -1..1
+          wp = uOriginSize.xy + vec2(
+            pLocal.x * uDir.x - pLocal.y * uDir.y,
+            pLocal.x * uDir.y + pLocal.y * uDir.x
+          );
+        } else if (uMode < 1.5) {
+          // 2.5D ground-plane projected cone sector (rotates in polar ground space, then foreshortens Y onto floor!)
+          vec2 rawOff = vec2(aQuad.x * uOriginSize.z, aQuad.y * uOriginSize.z);
+          vec2 rotOff = vec2(
+            rawOff.x * uDir.x - rawOff.y * uDir.y,
+            rawOff.x * uDir.y + rawOff.y * uDir.x
+          );
+          wp = uOriginSize.xy + vec2(rotOff.x, rotOff.y * 0.58);
+          vLocal = aQuad; // -1..1 in un-skewed sector space
         } else {
-          // Centered ellipse / cone bounding box
-          pLocal = vec2(aQuad.x * uOriginSize.z, aQuad.y * uOriginSize.w);
+          // Centered ellipse / ground slam
+          vec2 pLocal = vec2(aQuad.x * uOriginSize.z, aQuad.y * uOriginSize.w);
           vLocal = aQuad; // -1..1
+          wp = uOriginSize.xy + vec2(
+            pLocal.x * uDir.x - pLocal.y * uDir.y,
+            pLocal.x * uDir.y + pLocal.y * uDir.x
+          );
         }
-        vec2 wp = uOriginSize.xy + vec2(
-          pLocal.x * uDir.x - pLocal.y * uDir.y,
-          pLocal.x * uDir.y + pLocal.y * uDir.x
-        );
         vec3 sp = uCam * vec3(wp, 1.0);
         vec2 clip = (sp.xy / uResolution) * 2.0 - 1.0;
         clip.y = -clip.y;
@@ -335,7 +345,7 @@
           col = mix(mix(inkCol, uColor.rgb, 0.78), hotCol, isHot * 0.72);
           a = mask * uColor.a;
         } else if (uMode < 1.5) {
-          // 1: Cone Claw / Breath Disturbance (natural fan of swept embers & wet-stone ink edge)
+          // 1: Organic 2.5D Ground Wind / Breath Ripples (ZERO straight protractor walls, radial spokes, or opaque peach rim!)
           float r = length(vLocal);
           if (r > 1.0 || r < 0.06) discard;
           float ang = atan(vLocal.y, vLocal.x);
@@ -343,18 +353,22 @@
           float angNorm = abs(ang) / spread;
           if (angNorm > 1.0) discard;
 
-          float flow = noise(vec2(r * 10.0 - uTime * 4.8, ang * 6.0));
-          float wash = (1.0 - smoothstep(0.65, 1.0, r)) * (1.0 - smoothstep(0.75, 1.0, angNorm)) * (0.14 + 0.16 * flow) * (0.5 + 0.5 * uProgress);
-          float rimArc = smoothstep(0.84, 0.96, r) * smoothstep(1.0, 0.97, r) * (0.55 + 0.35 * flow + uAssist * 0.4);
-          float sideEdge = smoothstep(0.84, 0.96, angNorm) * smoothstep(1.0, 0.97, angNorm) * (0.45 + 0.35 * flow + uAssist * 0.4);
-          float progArc = exp(-abs(r - uProgress) * 18.0) * (0.45 + 0.45 * uReady);
-          // 3 delicate claw wind filaments inside fan
-          float clawRibs = (exp(-abs(angNorm) * 26.0) + exp(-abs(angNorm - 0.55) * 26.0)) * smoothstep(0.12, 0.88, r) * 0.28;
+          float flow = noise(vec2(r * 9.0 - uTime * 5.0, ang * 5.0));
+          float fine = noise(vec2(r * 18.0 - uTime * 8.2, ang * 9.0));
+          // Feathered organic angular & radial masks so no geometric pie-slice edges appear
+          float angFade = smoothstep(1.0, 0.30, angNorm + (flow - 0.5) * 0.22);
+          float radFade = smoothstep(0.06, 0.22, r) * smoothstep(1.0, 0.72, r);
+          float mistWash = radFade * angFade * (0.14 + 0.16 * flow) * (0.55 + 0.45 * uProgress);
+          // Flowing wind/frost pressure wave-crests skimming outward across wet stone
+          float ripples = (0.5 + 0.5 * sin(r * 18.0 - uTime * 7.6 + flow * 2.4)) * radFade * angFade * (0.18 + 0.14 * fine);
+          float progWave = exp(-abs(r - (0.16 + 0.74 * uProgress)) * 14.0) * angFade * (0.30 + 0.26 * uReady);
+          // Only add crisp outer hairline when Accessibility Assist Telegraph mode is explicitly enabled
+          float assistArc = uAssist * smoothstep(0.92, 0.97, r) * smoothstep(1.0, 0.985, r) * angFade * 0.55;
 
-          float mask = clamp(wash + rimArc + sideEdge + progArc + clawRibs, 0.0, 1.0);
+          float mask = clamp(mistWash + ripples + progWave + assistArc, 0.0, 0.85);
           if (mask < 0.015) discard;
-          col = mix(uColor.rgb, hotCol, clamp(progArc * 1.2 + uReady * 0.35, 0.0, 0.85));
-          a = mask * uColor.a;
+          col = mix(mix(inkCol, uColor.rgb, 0.82), hotCol, clamp(progWave * 0.45 + uReady * 0.14, 0.0, 0.38));
+          a = mask * uColor.a * 0.60;
         } else if (uMode < 2.5) {
           // 2: Radial Ground Slam / Low Sweep Shock-Crest / Carp Pool
           float r = length(vLocal);

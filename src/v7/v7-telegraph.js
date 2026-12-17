@@ -70,12 +70,12 @@ const V7Telegraph = (() => {
           x: ox,
           y: oy,
           rx: rad,
-          ry: rad * 0.72,
+          ry: rad,
           angle: ang,
           progress: prog,
           readyFlag,
           assist,
-          r: pal.rgb[0], g: pal.rgb[1], b: pal.rgb[2], a: alpha,
+          r: pal.rgb[0], g: pal.rgb[1], b: pal.rgb[2], a: sig.primary ? 0.68 : 0.48,
           spread: sh.spread || 0.56
         });
         gl.pushLight(ox, oy, 140 + prog * 100, pal.light[0], pal.light[1], pal.light[2], 0.38 + prog * 0.65, 1.2);
@@ -185,11 +185,10 @@ const V7Telegraph = (() => {
     }
   }
 
-  // Minimal 2D Canvas Overlay — ONLY renders off-screen crescent needles + Assist/First-Time whisper!
+  // Minimal 2D Canvas Overlay — ONLY renders off-screen crescent needles + explicit Accessibility Assist labels!
   function drawAssistOverlay2D(ctx2d, signals, worldTransform, w, h) {
     if (!ctx2d || !signals || !signals.length) return;
     const assist = isAssistEnabled();
-    const firstHint = Boolean(typeof game !== "undefined" && game && !game._v7CounterSeen && !arena.sanctumMode);
 
     // Subtle offscreen edge crescent (8px, never giant yellow arrows)
     for (const sig of signals) {
@@ -216,7 +215,7 @@ const V7Telegraph = (() => {
       }
     }
 
-    if (!assist && !firstHint) return;
+    if (!assist) return;
     const primary = signals.find(s => s.primary) || signals[0];
     if (!primary || !primary.e) return;
     const pal = PALETTES[primary.kind] || PALETTES.gold;
@@ -224,7 +223,7 @@ const V7Telegraph = (() => {
     ctx2d.save();
     const label = primary.kind === "gold" ? `${primary.key || "空格"} · 识破`
       : primary.kind === "red" ? `${primary.key || "空格"} · 疾闪`
-      : primary.kind === "low" ? `${primary.key || "Z"} · 跃破`
+      : primary.kind === "low" ? `${primary.key || "F"} · 跃破`
       : `${primary.key || "右键"} · 截击`;
     const pt = worldTransform
       ? worldTransform.transformPoint({ x: primary.e.x, y: primary.e.y - (primary.e.r || 28) - 72 })

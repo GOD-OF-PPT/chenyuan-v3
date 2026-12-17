@@ -686,18 +686,9 @@ const V7Renderer = (() => {
             rot: nowSec * 5.0, a: 0.92, rimR: 1.0, rimG: 0.90, rimB: 0.52, rimA: 0.85
           });
         }
-        // Boss Weakpoint Core Reticle (`本命妖丹破核准星`)
-        if (!inPhoto && e.isBoss && !e.isTitan && !e.partSevered && (e.partHp || 0) > 0 && (e.weakpointExposed || e.state === "windup" || e.state === "stun" || e.enraged)) {
-          const isH = arena.weaponPosture === "xuanzhong";
-          const wc = isH ? [1.0, 0.40, 0.36] : [1.0, 0.84, 0.42];
-          V7Vfx.drawArcRibbon(V7GL, e.x, e.y - 38 - lift, 18, 18, 0, PI * 2, 2.0, wc[0], wc[1], wc[2], 0.88, 14, "add");
-          for (let q = 0; q < 4; q++) {
-            const qa = -nowSec * 3.2 + q * PI * 0.5;
-            V7GL.drawRibbon([
-              { x: e.x + cos(qa) * 12, y: e.y - 38 - lift + sin(qa) * 12, halfW: 1.6, r: wc[0], g: wc[1], b: wc[2], a: 0.92 },
-              { x: e.x + cos(qa) * 25, y: e.y - 38 - lift + sin(qa) * 25, halfW: 1.0, r: 1, g: 0.96, b: 0.84, a: 0.85 }
-            ], 1, "add");
-          }
+        // Boss Weakpoint Exposed subtle diegetic spirit glow (ZERO spinning geometric 4-tick sniper crosshairs!)
+        if (!inPhoto && e.isBoss && !e.isTitan && !e.partSevered && (e.partHp || 0) > 0 && e.weakpointExposed) {
+          V7GL.pushLight(e.x, e.y - 36 - lift, 95, 1.0, 0.78, 0.36, 0.55, 1.2);
         }
         // Inner Demon 8 Orbiting Mirror Swords & Parry Stance Ring (`太虚心魔镜像`)
         if (e.isInnerDemon) {
@@ -840,16 +831,12 @@ const V7Renderer = (() => {
             });
           }
         }
-        // Grounded shadow + invulnerability / posture / shield rim on floor (depth-scaled!)
+        // Grounded shadow (depth & height scaled; zero neon floor rings for jump/invuln/posture — rim light & greatsword express state diegetically!)
         const pDepth = heroSample.depthScale || 1.0;
         const shScale = Math.max(0.45, 1 - heroSample.liftZ / 150) * pDepth;
         drawContactShadowGL(p.x, p.y + 34, 38 * shScale, 14 * shScale, 0.62 * Math.min(1, shScale));
-        if (p.invuln > 0) {
-          V7GL.drawDiegeticFloor({ mode: 2, x: p.x, y: p.y + 34, rx: 42, ry: 18, progress: 0.9, readyFlag: 1, isSweep: 1, liveRatio: 0.92, r: 0.54, g: 1.0, b: 0.92, a: 0.85 });
-        } else if (arena.weaponPosture === "xuanzhong" || (p.hyperArmorTimer || 0) > 0) {
-          V7GL.drawDiegeticFloor({ mode: 2, x: p.x, y: p.y + 34, rx: 40, ry: 16, progress: 0.7, isSweep: 1, liveRatio: 0.9, r: 1.0, g: 0.72, b: 0.30, a: 0.74 });
-        } else if ((p.shieldHp || 0) > 0) {
-          V7Vfx.drawArcRibbon(V7GL, p.x, p.y + 24, 44, 21, 0, PI * 2, 2.2, 1.0, 0.88, 0.52, 0.72, 16, "add");
+        if ((p.shieldHp || 0) > 0) {
+          V7Vfx.drawArcRibbon(V7GL, p.x, heroSample.y - heroSample.height * 0.42, 34, 42, -0.9, 0.9, 1.8, 1.0, 0.90, 0.58, 0.28, 12, "add");
         }
 
         // Flowing Verlet Celadon Scarf trailing smoothly from Gu Changqing's shoulder!
@@ -904,13 +891,24 @@ const V7Renderer = (() => {
       const ang = pr.ang || atan2(pr.vy || 0, pr.vx || 1);
       const len = pr.kind === "crescent" || pr.kind === "twin_x" ? (pr.r || 42) * 1.15 : (pr.r || 16) * 2.1;
       if (pr.kind === "crescent" || pr.kind === "twin_x") {
+        // Sleek 2.5D forward-swept horizontal sword-qi wave (never a stiff vertical UI bracket!)
+        const ux = cos(ang), uy = sin(ang);
+        const px = -uy, py = ux;
+        const spanR = Math.min(48, Math.max(22, (pr.r || 38) * 0.76));
         const pts = [];
         for (let k = 0; k <= 8; k++) {
           const u = k / 8;
-          const a = ang + (u - 0.5) * 1.9;
-          pts.push({ x: pr.x + cos(a) * (pr.r || 42) * 0.78, y: pr.y + sin(a) * (pr.r || 42) * 0.58, halfW: 9.5 * sin(u * PI), r: cr, g: cg, b: cb, a: 0.95 });
+          const s = (u - 0.5) * 2.0; // -1..+1 across wings
+          const fwd = (1.0 - s * s) * spanR * 0.58 - spanR * 0.18;
+          const lat = s * spanR * 0.78;
+          pts.push({
+            x: pr.x + ux * fwd + px * lat,
+            y: pr.y + (uy * fwd + py * lat) * 0.44,
+            halfW: 5.2 * Math.pow(sin(u * PI), 1.2),
+            r: cr, g: cg, b: cb, a: 0.78
+          });
         }
-        V7GL.drawRibbon(pts, 0, "add");
+        V7GL.drawRibbon(pts, 1, "add");
       } else {
         V7GL.drawRibbon([
           { x: pr.x - cos(ang) * len, y: pr.y - sin(ang) * len, halfW: 1.0, r: cr, g: cg, b: cb, a: 0.1 },
@@ -925,7 +923,7 @@ const V7Renderer = (() => {
     V7Vfx.drawLivingSpirits(V7GL, nowSec, false);
     V7Vfx.drawSpiritDragons(V7GL, nowSec);
     V7Vfx.drawBladeSmears(V7GL, dWeight);
-    V7Vfx.drawForegroundCombatFx(V7GL, nowSec, dWeight);
+    V7Vfx.drawForegroundCombatFx(V7GL, nowSec, dWeight, enemySamples);
 
     // 5i. Diegetic Eye/Blade Glint Stars right over telegraphing enemies!
     V7Telegraph.drawGlintPass(V7GL, signals, enemySamples, nowSec);
@@ -992,21 +990,6 @@ const V7Renderer = (() => {
         ctx2d.stroke();
       }
       ctx2d.restore();
-    }
-    if (arena.bossBeams && arena.bossBeams.length) {
-      for (const bm of arena.bossBeams) {
-        ctx2d.save();
-        ctx2d.translate(bm.x, bm.y);
-        ctx2d.rotate(bm.t < 0 ? bm.startAng : bm.curAng);
-        ctx2d.strokeStyle = bm.t < 0 ? "rgba(255, 110, 100, 0.58)" : (bm.color || "#ff6b6b");
-        ctx2d.lineWidth = bm.t < 0 ? 2.2 : 14;
-        ctx2d.beginPath(); ctx2d.moveTo(0, 0); ctx2d.lineTo(bm.len, 0); ctx2d.stroke();
-        if (bm.t >= 0) {
-          ctx2d.strokeStyle = "#fff8e8"; ctx2d.lineWidth = 4;
-          ctx2d.beginPath(); ctx2d.moveTo(0, 0); ctx2d.lineTo(bm.len * 0.9, 0); ctx2d.stroke();
-        }
-        ctx2d.restore();
-      }
     }
     // Sanctum / Portal / Shen crisp architectural plaques (drawn directly in screen space — never dropped!)
     ctx2d.restore();
