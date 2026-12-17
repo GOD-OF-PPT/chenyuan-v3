@@ -48559,50 +48559,8 @@ const ART = {
         else if (e.id === "wolf") { targetSx = 1.15; targetSy = 0.82; }
         else { targetSx = 1.14; targetSy = 0.86; }
       } else if (e.state === "swing") {
-        // V8.0 Active Physical Weapon Swing Phase (95-125ms): forward commitment step + live impact frame!
-        const sDur = Math.max(0.06, e.swingDur || 0.11);
-        const sAng = Number.isFinite(e.swingAng) ? e.swingAng : (e.facing < 0 ? Math.PI : 0);
-        const stepSpd = (34 / sDur) * dt * witchMult;
-        e.x += Math.cos(sAng) * stepSpd;
-        e.y += Math.sin(sAng) * stepSpd * 0.68;
-        e.timer -= dt * witchMult;
-        if (!e.swingHitDone && e.timer <= sDur * 0.52) {
-          e.swingHitDone = true;
-          const sSpec = e.swingSpec || getEnemyAttackSpec(e);
-          const offY = sSpec.originYOff || 14;
-          const ellY = sSpec.ellY || 0.56;
-          const hitR = sSpec.r || (e.r + 74);
-          Sound.drum(e.swingIsBossWarden ? 0.24 : 0.18);
-          Sound.slash(true);
-          addDecal(e.x, e.y + offY, 0, e.swingIsBossWarden ? 72 : hitR * 0.72, e.swingIsBossWarden ? "spider_crack" : "scorch");
-          if (e.swingIsBossWarden) {
-            arena.shockRings.push({ x: e.x, y: e.y + offY, r: 22, maxR: e.partSevered ? 135 : 310, spd: 205, hitPlayer: false, color: "#ffb142", sourceName: e.name || "守山石卫" });
-          } else {
-            arena.slashes.push({ x: e.x, y: e.y, r: hitR, ang: sAng, t: 0, color: "#ff6b6b", heavy: false });
-          }
-          const isoDist = Math.hypot(p.x - e.x, (p.y - (e.y + offY)) / ellY);
-          if (p.invuln <= 0 && (p.z || 0) < 22 && isoDist <= hitR) {
-            hurtPlayer(e.heavy, { sourceName: e.name || "妖兽", moveName: e.swingIsBossWarden ? "陨岳重击" : "重劈震地", isHeavy: true });
-            if (!arena.enemies.includes(e)) continue;
-          }
-          if (!e.swingIsBossWarden && e.enraged) {
-            for (let k = 0; k < 6; k++) {
-              const oa = (k * Math.PI * 2) / 6 + 0.3;
-              arena.projectiles.push({
-                friendly: false, kind: "orb", x: e.x, y: e.y,
-                vx: Math.cos(oa) * 5.6, vy: Math.sin(oa) * 5.6 * 0.75,
-                ang: oa, r: 12, dmg: e.atk, life: 2.0, color: "#ff6b81",
-                sourceName: e.name || "狂暴妖兽", moveName: "妖元散射"
-              });
-            }
-          }
-        }
-        if (e.timer <= 0) {
-          const wasBossW = Boolean(e.swingIsBossWarden);
-          e.perilous = false;
-          e.swingIsBossWarden = false;
-          enterEnemyRecover(e, wasBossW ? (e.vanguard ? 1.05 : e.enraged ? 0.52 : 0.76) : (e.enraged ? 0.44 : (e.id === "warden" ? 0.64 : 0.50)));
-        }
+        if (e.id === "warden") { targetSx = 1.16; targetSy = 0.86; }
+        else { targetSx = 1.20; targetSy = 0.84; }
       } else if (e.state === "lunge") {
         if (e.id === "wolf") { targetSx = 1.24; targetSy = 0.80; }
         else { targetSx = 0.88; targetSy = 1.14; }
